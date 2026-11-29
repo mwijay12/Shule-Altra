@@ -456,72 +456,82 @@ abstract final class ShulePdfService {
       child: pw.Container(
         decoration: pw.BoxDecoration(
           color: _soft,
-          border: pw.Border.all(color: _line, width: 0.6),
+          border: pw.Border(
+            left: pw.BorderSide(color: accent, width: 3),
+            top: pw.BorderSide(color: _line, width: 0.6),
+            right: pw.BorderSide(color: _line, width: 0.6),
+            bottom: pw.BorderSide(color: _line, width: 0.6),
+          ),
         ),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        padding: const pw.EdgeInsets.fromLTRB(9, 8, 8, 8),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          mainAxisSize: pw.MainAxisSize.min,
           children: [
-            pw.Container(width: 3, color: accent),
-            pw.Expanded(
-              child: pw.Padding(
-                padding: const pw.EdgeInsets.fromLTRB(9, 8, 8, 8),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  mainAxisAlignment: pw.MainAxisAlignment.center,
-                  children: [
-                    pw.Text(
-                      _ascii(label.toUpperCase()),
-                      style: pw.TextStyle(
-                        color: _muted,
-                        fontSize: 6.5,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                    pw.SizedBox(height: 3),
-                    pw.Text(
-                      _ascii(value),
-                      style: pw.TextStyle(
-                        color: _navy,
-                        fontSize: 11.5,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                    if (caption != null) ...[
-                      pw.SizedBox(height: 2),
-                      pw.Text(
-                        _ascii(caption),
-                        style: pw.TextStyle(color: _muted, fontSize: 6.5),
-                      ),
-                    ],
-                  ],
-                ),
+            pw.Text(
+              _ascii(label.toUpperCase()),
+              style: pw.TextStyle(
+                color: _muted,
+                fontSize: 6.5,
+                fontWeight: pw.FontWeight.bold,
               ),
             ),
+            pw.SizedBox(height: 3),
+            pw.Text(
+              _ascii(value),
+              style: pw.TextStyle(
+                color: _navy,
+                fontSize: 11.5,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            if (caption != null) ...[
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii(caption),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// Crisp 15pt Navy-header Zebra table matching `fee-ledger-2026-11-29.pdf`
-  /// (borderless alternating `#F7F7F7` rows, clean horizontal padding).
+  /// Wraps a non-spanning single block with the exact 44pt website body margin
+  /// while keeping `MultiPage(margin: zero)` full-bleed for headers & footers.
+  static pw.Widget _padded(pw.Widget child) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+        child: child,
+      );
+
+  /// Crisp 15pt Navy-header Zebra table matching `fee-ledger-2026-11-29.pdf`.
+  /// Emits a direct `SpanningWidget` (`pw.Table`) with 44pt transparent outer
+  /// columns so `MultiPage` paginates seamlessly across pages and repeats the
+  /// deep navy header row on every continuation page (`repeat: true`).
   static pw.Widget _zebraTable({
     required List<String> headers,
     required List<List<String>> rows,
     Map<int, pw.TableColumnWidth>? columnWidths,
     Set<int> rightAlignColumns = const {},
   }) {
+    final shiftedWidths = <int, pw.TableColumnWidth>{
+      0: const pw.FixedColumnWidth(_pageMarginH),
+      for (var c = 0; c < headers.length; c++)
+        c + 1: columnWidths?[c] ?? const pw.FlexColumnWidth(1),
+      headers.length + 1: const pw.FixedColumnWidth(_pageMarginH),
+    };
+
     return pw.Table(
-      columnWidths: columnWidths,
-      border: pw.TableBorder(
-        bottom: pw.BorderSide(color: _line, width: 0.7),
-      ),
+      columnWidths: shiftedWidths,
       children: [
         pw.TableRow(
-          decoration: pw.BoxDecoration(color: _navy),
+          repeat: true,
           children: [
+            pw.SizedBox(),
             for (var c = 0; c < headers.length; c++)
-              pw.Padding(
+              pw.Container(
+                color: _navy,
                 padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
                 child: pw.Text(
                   _ascii(headers[c].toUpperCase()),
@@ -535,16 +545,21 @@ abstract final class ShulePdfService {
                   ),
                 ),
               ),
+            pw.SizedBox(),
           ],
         ),
         for (var r = 0; r < rows.length; r++)
           pw.TableRow(
-            decoration: pw.BoxDecoration(
-              color: r.isOdd ? _soft : PdfColors.white,
-            ),
             children: [
+              pw.SizedBox(),
               for (var c = 0; c < rows[r].length; c++)
-                pw.Padding(
+                pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: r.isOdd ? _soft : PdfColors.white,
+                    border: r == rows.length - 1
+                        ? pw.Border(bottom: pw.BorderSide(color: _line, width: 0.7))
+                        : null,
+                  ),
                   padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
                   child: pw.Text(
                     _ascii(rows[r][c]),
@@ -557,6 +572,7 @@ abstract final class ShulePdfService {
                     ),
                   ),
                 ),
+              pw.SizedBox(),
             ],
           ),
       ],
@@ -616,6 +632,7 @@ abstract final class ShulePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
         margin: pw.EdgeInsets.zero,
         header: (ctx) => ctx.pageNumber == 1
             ? _fullBleedLetterhead(
@@ -626,70 +643,66 @@ abstract final class ShulePdfService {
             : _continuationHeader(title: 'Fee Collection Ledger'),
         footer: (ctx) => _fullBleedFooter(ctx, stamp),
         build: (ctx) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          _padded(_sectionTitle('Report Parameters')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Institution', value: SchoolProfile.schoolName),
+              (label: 'Cohort', value: '$cohortSize learners'),
+              (label: 'Term', value: SchoolProfile.termLabel),
+              (label: 'Generated', value: _shortDate()),
+              (label: 'Prepared By', value: 'Institutional Registry'),
+              (label: 'Currency', value: 'TZS'),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
               children: [
-                _sectionTitle('Report Parameters'),
-                _keyValueGrid([
-                  (label: 'Institution', value: SchoolProfile.schoolName),
-                  (label: 'Cohort', value: '$cohortSize learners'),
-                  (label: 'Term', value: SchoolProfile.termLabel),
-                  (label: 'Generated', value: _shortDate()),
-                  (label: 'Prepared By', value: 'Institutional Registry'),
-                  (label: 'Currency', value: 'TZS'),
-                ]),
-                pw.SizedBox(height: 6),
-                pw.Row(
-                  children: [
-                    _kpiCard(
-                      label: 'Verified Value',
-                      value: formatTzs(verifiedTotal),
-                      accent: _success,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'Awaiting Verification',
-                      value: formatTzs(awaitingTotal),
-                      accent: _warning,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'Receipts In Window',
-                      value: '${transactions.length}',
-                      accent: _primary,
-                    ),
-                  ],
+                _kpiCard(
+                  label: 'Verified Value',
+                  value: formatTzs(verifiedTotal),
+                  accent: _success,
                 ),
-                _sectionTitle('Ledger Entries'),
-                _zebraTable(
-                  headers: const ['Date', 'Reference', 'Learner', 'Class', 'Method', 'Status', 'Amount'],
-                  columnWidths: const {
-                    0: pw.FlexColumnWidth(1.2),
-                    1: pw.FlexColumnWidth(1.9),
-                    2: pw.FlexColumnWidth(2.6),
-                    3: pw.FlexColumnWidth(1.0),
-                    4: pw.FlexColumnWidth(1.4),
-                    5: pw.FlexColumnWidth(1.1),
-                    6: pw.FlexColumnWidth(1.5),
-                  },
-                  rightAlignColumns: const {6},
-                  rows: [
-                    for (final tx in transactions)
-                      [
-                        tx.dateLabel,
-                        tx.controlNumber,
-                        tx.studentName,
-                        tx.className,
-                        tx.paymentMethod,
-                        tx.status,
-                        formatTzs(tx.amount),
-                      ],
-                  ],
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Awaiting Verification',
+                  value: formatTzs(awaitingTotal),
+                  accent: _warning,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Receipts In Window',
+                  value: '${transactions.length}',
+                  accent: _primary,
                 ),
               ],
             ),
+          ),
+          _padded(_sectionTitle('Ledger Entries')),
+          _zebraTable(
+            headers: const ['Date', 'Reference', 'Learner', 'Class', 'Method', 'Status', 'Amount'],
+            columnWidths: const {
+              0: pw.FlexColumnWidth(1.2),
+              1: pw.FlexColumnWidth(1.9),
+              2: pw.FlexColumnWidth(2.6),
+              3: pw.FlexColumnWidth(1.0),
+              4: pw.FlexColumnWidth(1.4),
+              5: pw.FlexColumnWidth(1.1),
+              6: pw.FlexColumnWidth(1.5),
+            },
+            rightAlignColumns: const {6},
+            rows: [
+              for (final tx in transactions)
+                [
+                  tx.dateLabel,
+                  tx.controlNumber,
+                  tx.studentName,
+                  tx.className,
+                  tx.paymentMethod,
+                  tx.status,
+                  formatTzs(tx.amount),
+                ],
+            ],
           ),
         ],
       ),
@@ -709,6 +722,7 @@ abstract final class ShulePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
         margin: pw.EdgeInsets.zero,
         header: (ctx) => ctx.pageNumber == 1
             ? _fullBleedLetterhead(
@@ -719,104 +733,102 @@ abstract final class ShulePdfService {
             : _continuationHeader(title: 'Academic Progress Report'),
         footer: (ctx) => _fullBleedFooter(ctx, stamp),
         build: (ctx) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          _padded(_sectionTitle('Candidate Particulars')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Learner Name', value: learner.name),
+              (label: 'Admission No', value: learner.id),
+              (label: 'Class & Stream', value: '${learner.className} ${learner.stream}'),
+              (label: 'Residence', value: learner.type),
+              (label: 'Guardian', value: learner.guardianName),
+              (label: 'Academic Term', value: SchoolProfile.termLabel),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
               children: [
-                _sectionTitle('Candidate Particulars'),
-                _keyValueGrid([
-                  (label: 'Learner Name', value: learner.name),
-                  (label: 'Admission No', value: learner.id),
-                  (label: 'Class & Stream', value: '${learner.className} ${learner.stream}'),
-                  (label: 'Residence', value: learner.type),
-                  (label: 'Guardian', value: learner.guardianName),
-                  (label: 'Academic Term', value: SchoolProfile.termLabel),
-                ]),
-                pw.SizedBox(height: 6),
-                pw.Row(
-                  children: [
-                    _kpiCard(
-                      label: 'Mean Score',
-                      value: '${result.average.toStringAsFixed(1)}%',
-                      accent: _primary,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'NECTA Division',
-                      value: result.division,
-                      accent: _success,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'Best 7 Points',
-                      value: '${result.points} PTS',
-                      accent: _accent,
-                    ),
-                  ],
+                _kpiCard(
+                  label: 'Mean Score',
+                  value: '${result.average.toStringAsFixed(1)}%',
+                  accent: _primary,
                 ),
-                _sectionTitle('Subject Performance'),
-                _zebraTable(
-                  headers: const ['Subject', 'Score (%)', 'Grade', 'Points', 'Remarks'],
-                  columnWidths: const {
-                    0: pw.FlexColumnWidth(2.8),
-                    1: pw.FlexColumnWidth(1.1),
-                    2: pw.FlexColumnWidth(0.9),
-                    3: pw.FlexColumnWidth(0.9),
-                    4: pw.FlexColumnWidth(1.8),
-                  },
-                  rightAlignColumns: const {1, 3},
-                  rows: [
-                    for (final entry in scores.entries)
-                      [
-                        entry.key,
-                        '${entry.value}',
-                        NectaGrading.gradeLetter(entry.value),
-                        '${NectaGrading.gradePoints(entry.value)}',
-                        entry.value >= 75
-                            ? 'Excellent'
-                            : entry.value >= 65
-                                ? 'Very Good'
-                                : entry.value >= 45
-                                    ? 'Good'
-                                    : entry.value >= 30
-                                        ? 'Satisfactory'
-                                        : 'Needs Support',
-                      ],
-                  ],
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'NECTA Division',
+                  value: result.division,
+                  accent: _success,
                 ),
-                pw.SizedBox(height: 12),
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(10),
-                  decoration: pw.BoxDecoration(
-                    color: _soft,
-                    border: pw.Border.all(color: _line, width: 0.7),
-                  ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'CLASS MASTER REMARKS',
-                        style: pw.TextStyle(
-                          color: _navy,
-                          fontSize: 7.5,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                      ),
-                      pw.SizedBox(height: 3),
-                      pw.Text(
-                        _ascii(
-                          '${learner.name} achieved ${result.division} (${result.average.toStringAsFixed(1)}% average, ${result.points} points). Continue consistent revision ahead of NECTA CSEE.',
-                        ),
-                        style: pw.TextStyle(color: _ink, fontSize: 8.2),
-                      ),
-                    ],
-                  ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Best 7 Points',
+                  value: '${result.points} PTS',
+                  accent: _accent,
                 ),
-                _signatureRow(const ['Class Teacher', 'Academic Master', 'Head Master']),
               ],
             ),
           ),
+          _padded(_sectionTitle('Subject Performance')),
+          _zebraTable(
+            headers: const ['Subject', 'Score (%)', 'Grade', 'Points', 'Remarks'],
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2.8),
+              1: pw.FlexColumnWidth(1.1),
+              2: pw.FlexColumnWidth(0.9),
+              3: pw.FlexColumnWidth(0.9),
+              4: pw.FlexColumnWidth(1.8),
+            },
+            rightAlignColumns: const {1, 3},
+            rows: [
+              for (final entry in scores.entries)
+                [
+                  entry.key,
+                  '${entry.value}',
+                  NectaGrading.gradeLetter(entry.value),
+                  '${NectaGrading.gradePoints(entry.value)}',
+                  entry.value >= 75
+                      ? 'Excellent'
+                      : entry.value >= 65
+                          ? 'Very Good'
+                          : entry.value >= 45
+                              ? 'Good'
+                              : entry.value >= 30
+                                  ? 'Satisfactory'
+                                  : 'Needs Support',
+                ],
+            ],
+          ),
+          pw.SizedBox(height: 12),
+          _padded(
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: _soft,
+                border: pw.Border.all(color: _line, width: 0.7),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'CLASS MASTER REMARKS',
+                    style: pw.TextStyle(
+                      color: _navy,
+                      fontSize: 7.5,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Text(
+                    _ascii(
+                      '${learner.name} achieved ${result.division} (${result.average.toStringAsFixed(1)}% average, ${result.points} points). Continue consistent revision ahead of NECTA CSEE.',
+                    ),
+                    style: pw.TextStyle(color: _ink, fontSize: 8.2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _padded(_signatureRow(const ['Class Teacher', 'Academic Master', 'Head Master'])),
         ],
       ),
     );
@@ -838,6 +850,7 @@ abstract final class ShulePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
         margin: pw.EdgeInsets.zero,
         header: (ctx) => ctx.pageNumber == 1
             ? _fullBleedLetterhead(
@@ -848,72 +861,70 @@ abstract final class ShulePdfService {
             : _continuationHeader(title: 'Student Fee Statement'),
         footer: (ctx) => _fullBleedFooter(ctx, stamp),
         build: (ctx) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          _padded(_sectionTitle('Account Particulars')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Learner Name', value: learner.name),
+              (label: 'Admission No', value: learner.id),
+              (label: 'Class & Residence', value: '${learner.className} | ${learner.type}'),
+              (label: 'Guardian', value: learner.guardianName),
+              (label: 'Guardian Phone', value: learner.guardianPhone),
+              (label: 'Currency', value: 'TZS'),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
               children: [
-                _sectionTitle('Account Particulars'),
-                _keyValueGrid([
-                  (label: 'Learner Name', value: learner.name),
-                  (label: 'Admission No', value: learner.id),
-                  (label: 'Class & Residence', value: '${learner.className} | ${learner.type}'),
-                  (label: 'Guardian', value: learner.guardianName),
-                  (label: 'Guardian Phone', value: learner.guardianPhone),
-                  (label: 'Currency', value: 'TZS'),
-                ]),
-                pw.SizedBox(height: 6),
-                pw.Row(
-                  children: [
-                    _kpiCard(
-                      label: 'Annual Billed',
-                      value: formatTzs(annualFee),
-                      accent: _navy,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'Total Paid',
-                      value: formatTzs(paid),
-                      accent: _success,
-                    ),
-                    pw.SizedBox(width: 10),
-                    _kpiCard(
-                      label: 'Balance Due',
-                      value: balance == 0 ? 'CLEARED' : formatTzs(balance),
-                      accent: balance == 0 ? _success : _danger,
-                    ),
-                  ],
+                _kpiCard(
+                  label: 'Annual Billed',
+                  value: formatTzs(annualFee),
+                  accent: _navy,
                 ),
-                _sectionTitle('Payment Receipts'),
-                if (studentTx.isEmpty)
-                  pw.Container(
-                    padding: const pw.EdgeInsets.all(10),
-                    color: _soft,
-                    child: pw.Text(
-                      'No payments recorded for this learner in the current window.',
-                      style: pw.TextStyle(color: _muted, fontSize: 8),
-                    ),
-                  )
-                else
-                  _zebraTable(
-                    headers: const ['Date', 'Control / Ref', 'Category', 'Method', 'Status', 'Amount'],
-                    rightAlignColumns: const {5},
-                    rows: [
-                      for (final tx in studentTx)
-                        [
-                          tx.dateLabel,
-                          tx.controlNumber,
-                          tx.feeType,
-                          tx.paymentMethod,
-                          tx.status,
-                          formatTzs(tx.amount),
-                        ],
-                    ],
-                  ),
-                _signatureRow(const ['School Bursar', 'Accounts Officer', 'Head Master']),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Total Paid',
+                  value: formatTzs(paid),
+                  accent: _success,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Balance Due',
+                  value: balance == 0 ? 'CLEARED' : formatTzs(balance),
+                  accent: balance == 0 ? _success : _danger,
+                ),
               ],
             ),
           ),
+          _padded(_sectionTitle('Payment Receipts')),
+          if (studentTx.isEmpty)
+            _padded(
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                color: _soft,
+                child: pw.Text(
+                  'No payments recorded for this learner in the current window.',
+                  style: pw.TextStyle(color: _muted, fontSize: 8),
+                ),
+              ),
+            )
+          else
+            _zebraTable(
+              headers: const ['Date', 'Control / Ref', 'Category', 'Method', 'Status', 'Amount'],
+              rightAlignColumns: const {5},
+              rows: [
+                for (final tx in studentTx)
+                  [
+                    tx.dateLabel,
+                    tx.controlNumber,
+                    tx.feeType,
+                    tx.paymentMethod,
+                    tx.status,
+                    formatTzs(tx.amount),
+                  ],
+              ],
+            ),
+          _padded(_signatureRow(const ['School Bursar', 'Accounts Officer', 'Head Master'])),
         ],
       ),
     );
@@ -1112,6 +1123,7 @@ abstract final class ShulePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
         margin: pw.EdgeInsets.zero,
         header: (ctx) => ctx.pageNumber == 1
             ? _fullBleedLetterhead(
@@ -1122,42 +1134,36 @@ abstract final class ShulePdfService {
             : _continuationHeader(title: title),
         footer: (ctx) => _fullBleedFooter(ctx, stamp),
         build: (ctx) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                _sectionTitle('Report Parameters'),
-                _keyValueGrid([
-                  (label: 'Institution', value: SchoolProfile.schoolName),
-                  (label: 'Records', value: '${learners.length} learners'),
-                  (label: 'Term', value: SchoolProfile.termLabel),
-                  (label: 'Present Today', value: '$present'),
-                  (label: 'Absent Today', value: '$absent'),
-                  (label: 'Generated', value: _shortDate()),
-                ]),
-                _sectionTitle('Register Entries'),
-                _zebraTable(
-                  headers: includeBalances
-                      ? const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Balance']
-                      : const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Guardian Phone'],
-                  rightAlignColumns: includeBalances ? const {5} : const {},
-                  rows: [
-                    for (final l in learners)
-                      [
-                        l.id,
-                        l.name,
-                        '${l.className} ${l.stream}',
-                        l.type,
-                        attendanceOf(l.id),
-                        includeBalances
-                            ? ((l.balance ?? 0) == 0 ? 'Cleared' : formatTzs(l.balance))
-                            : l.guardianPhone,
-                      ],
-                  ],
-                ),
-              ],
-            ),
+          _padded(_sectionTitle('Report Parameters')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Institution', value: SchoolProfile.schoolName),
+              (label: 'Records', value: '${learners.length} learners'),
+              (label: 'Term', value: SchoolProfile.termLabel),
+              (label: 'Present Today', value: '$present'),
+              (label: 'Absent Today', value: '$absent'),
+              (label: 'Generated', value: _shortDate()),
+            ]),
+          ),
+          _padded(_sectionTitle('Register Entries')),
+          _zebraTable(
+            headers: includeBalances
+                ? const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Balance']
+                : const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Guardian Phone'],
+            rightAlignColumns: includeBalances ? const {5} : const {},
+            rows: [
+              for (final l in learners)
+                [
+                  l.id,
+                  l.name,
+                  '${l.className} ${l.stream}',
+                  l.type,
+                  attendanceOf(l.id),
+                  includeBalances
+                      ? ((l.balance ?? 0) == 0 ? 'Cleared' : formatTzs(l.balance))
+                      : l.guardianPhone,
+                ],
+            ],
           ),
         ],
       ),
@@ -1179,6 +1185,7 @@ abstract final class ShulePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
+        maxPages: 60,
         margin: pw.EdgeInsets.zero,
         header: (ctx) => _fullBleedLetterhead(
           title: 'Weekly Class Timetable',
@@ -1187,27 +1194,19 @@ abstract final class ShulePdfService {
         ),
         footer: (ctx) => _fullBleedFooter(ctx, stamp),
         build: (ctx) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                _sectionTitle('$className Stream $stream Schedule'),
-                _zebraTable(
-                  headers: ['Time', ...days],
-                  rows: [
-                    for (var i = 0; i < slotTimes.length; i++)
-                      [
-                        slotTimes[i],
-                        for (final day in days)
-                          i < (sampleTimetable[day]?.length ?? 0)
-                              ? '${sampleTimetable[day]![i].subject} (${sampleTimetable[day]![i].teacher})'
-                              : '-',
-                      ],
-                  ],
-                ),
-              ],
-            ),
+          _padded(_sectionTitle('$className Stream $stream Schedule')),
+          _zebraTable(
+            headers: ['Time', ...days],
+            rows: [
+              for (var i = 0; i < slotTimes.length; i++)
+                [
+                  slotTimes[i],
+                  for (final day in days)
+                    i < (sampleTimetable[day]?.length ?? 0)
+                        ? '${sampleTimetable[day]![i].subject} (${sampleTimetable[day]![i].teacher})'
+                        : '-',
+                ],
+            ],
           ),
         ],
       ),
