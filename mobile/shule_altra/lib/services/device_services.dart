@@ -641,28 +641,26 @@ abstract final class ShulePdfService {
                   (label: 'Currency', value: 'TZS'),
                 ]),
                 pw.SizedBox(height: 6),
-                pw.IntrinsicHeight(
-                  child: pw.Row(
-                    children: [
-                      _kpiCard(
-                        label: 'Verified Value',
-                        value: formatTzs(verifiedTotal),
-                        accent: _success,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'Awaiting Verification',
-                        value: formatTzs(awaitingTotal),
-                        accent: _warning,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'Receipts In Window',
-                        value: '${transactions.length}',
-                        accent: _primary,
-                      ),
-                    ],
-                  ),
+                pw.Row(
+                  children: [
+                    _kpiCard(
+                      label: 'Verified Value',
+                      value: formatTzs(verifiedTotal),
+                      accent: _success,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'Awaiting Verification',
+                      value: formatTzs(awaitingTotal),
+                      accent: _warning,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'Receipts In Window',
+                      value: '${transactions.length}',
+                      accent: _primary,
+                    ),
+                  ],
                 ),
                 _sectionTitle('Ledger Entries'),
                 _zebraTable(
@@ -703,7 +701,7 @@ abstract final class ShulePdfService {
   static Future<Uint8List> buildReportCardPdf({
     required Learner learner,
     required Map<String, int> scores,
-    required NectaResult result,
+    required NectaSummary result,
   }) async {
     final doc = pw.Document();
     final stamp = _docStamp();
@@ -736,28 +734,26 @@ abstract final class ShulePdfService {
                   (label: 'Academic Term', value: SchoolProfile.termLabel),
                 ]),
                 pw.SizedBox(height: 6),
-                pw.IntrinsicHeight(
-                  child: pw.Row(
-                    children: [
-                      _kpiCard(
-                        label: 'Mean Score',
-                        value: '${result.average.toStringAsFixed(1)}%',
-                        accent: _primary,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'NECTA Division',
-                        value: result.division,
-                        accent: _success,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'Best 7 Points',
-                        value: '${result.points} PTS',
-                        accent: _accent,
-                      ),
-                    ],
-                  ),
+                pw.Row(
+                  children: [
+                    _kpiCard(
+                      label: 'Mean Score',
+                      value: '${result.average.toStringAsFixed(1)}%',
+                      accent: _primary,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'NECTA Division',
+                      value: result.division,
+                      accent: _success,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'Best 7 Points',
+                      value: '${result.points} PTS',
+                      accent: _accent,
+                    ),
+                  ],
                 ),
                 _sectionTitle('Subject Performance'),
                 _zebraTable(
@@ -867,28 +863,26 @@ abstract final class ShulePdfService {
                   (label: 'Currency', value: 'TZS'),
                 ]),
                 pw.SizedBox(height: 6),
-                pw.IntrinsicHeight(
-                  child: pw.Row(
-                    children: [
-                      _kpiCard(
-                        label: 'Annual Billed',
-                        value: formatTzs(annualFee),
-                        accent: _navy,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'Total Paid',
-                        value: formatTzs(paid),
-                        accent: _success,
-                      ),
-                      pw.SizedBox(width: 10),
-                      _kpiCard(
-                        label: 'Balance Due',
-                        value: balance == 0 ? 'CLEARED' : formatTzs(balance),
-                        accent: balance == 0 ? _success : _danger,
-                      ),
-                    ],
-                  ),
+                pw.Row(
+                  children: [
+                    _kpiCard(
+                      label: 'Annual Billed',
+                      value: formatTzs(annualFee),
+                      accent: _navy,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'Total Paid',
+                      value: formatTzs(paid),
+                      accent: _success,
+                    ),
+                    pw.SizedBox(width: 10),
+                    _kpiCard(
+                      label: 'Balance Due',
+                      value: balance == 0 ? 'CLEARED' : formatTzs(balance),
+                      accent: balance == 0 ? _success : _danger,
+                    ),
+                  ],
                 ),
                 _sectionTitle('Payment Receipts'),
                 if (studentTx.isEmpty)
@@ -1178,10 +1172,9 @@ abstract final class ShulePdfService {
   }) async {
     final doc = pw.Document();
     final stamp = _docStamp();
-    final days = const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-    final slotTimes = <String>[
-      for (final p in SampleTimetable.forDay('Monday')) p.time,
-    ];
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    final mondaySlots = sampleTimetable['Monday'] ?? const <SampleLesson>[];
+    final slotTimes = <String>[for (final p in mondaySlots) p.time];
 
     doc.addPage(
       pw.MultiPage(
@@ -1207,8 +1200,8 @@ abstract final class ShulePdfService {
                       [
                         slotTimes[i],
                         for (final day in days)
-                          i < SampleTimetable.forDay(day).length
-                              ? '${SampleTimetable.forDay(day)[i].subject} (${SampleTimetable.forDay(day)[i].teacher})'
+                          i < (sampleTimetable[day]?.length ?? 0)
+                              ? '${sampleTimetable[day]![i].subject} (${sampleTimetable[day]![i].teacher})'
                               : '-',
                       ],
                   ],
@@ -1303,6 +1296,12 @@ class DevicePermissionSnapshot {
     required this.photos,
   });
 
+  static const initial = DevicePermissionSnapshot(
+    notifications: 'Ready on Android',
+    camera: 'Ready on Android',
+    photos: 'Ready on Android',
+  );
+
   final String notifications;
   final String camera;
   final String photos;
@@ -1316,6 +1315,8 @@ abstract final class ShuleMediaService {
     if (status.isPermanentlyDenied) return 'Open Settings';
     return 'Not enabled';
   }
+
+  static Future<DevicePermissionSnapshot> readStatus() => readPermissions();
 
   static Future<DevicePermissionSnapshot> readPermissions() async {
     if (!_isMobilePlatform) {
