@@ -43,7 +43,9 @@ void main() {
 
     testWidgets('Hostel Warden learner dossier hides NECTA grades and tuition fees', (tester) async {
       final workspace = SchoolWorkspace();
-      workspace.setRole('HOSTEL');
+      workspace.setActiveStaff(
+        SchoolProfile.demoRoles.firstWhere((r) => r.role == 'HOSTEL'),
+      );
       final boarder = workspace.learners.firstWhere((l) => l.type == 'Boarder');
 
       await tester.pumpWidget(
@@ -116,7 +118,9 @@ void main() {
 
     testWidgets('CampusScreen renders Admin People & Role Governance controls', (tester) async {
       final workspace = SchoolWorkspace();
-      workspace.setRole('ADMIN');
+      workspace.setActiveStaff(
+        SchoolProfile.demoRoles.firstWhere((r) => r.role == 'ADMIN'),
+      );
       await tester.pumpWidget(
         MaterialApp(
           theme: buildTheme(Brightness.light),
