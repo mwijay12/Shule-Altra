@@ -15,7 +15,6 @@ import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
 import 'learner_detail.dart';
-import 'modules.dart';
 
 enum SchoolDayTab { attendance, finance, academics, timetable }
 
