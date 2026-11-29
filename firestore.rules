@@ -6,14 +6,15 @@ rules_version = '2';
  * The shape of the data is `schools/{schoolId}/{collection}/{docId}`, and the
  * only source of authority is the staff record at `schools/{schoolId}/staff/{uid}`
  * whose `role` field is one of SUPER_ADMIN | ADMIN | TEACHER | ACCOUNTANT |
- * BURSAR | VIEWER, plus the install owner identified by a verified Google email.
+ * BURSAR | HOSTEL | TRANSPORT | CANTEEN | VIEWER, plus the install owner
+ * identified by a verified Google email.
  * Nothing is trusted from the client: no role in localStorage, no role in a
  * request body, no role from a custom claim that was never set.
  *
  * The same three bands the document registry uses:
- *   money   → ADMIN, BURSAR, ACCOUNTANT
+ *   money   → ADMIN, BURSAR, ACCOUNTANT (canteen_sales also CANTEEN)
  *   learning→ ADMIN, TEACHER
- *   estate  → ADMIN, BURSAR, ACCOUNTANT (assets, hostel, transport)
+ *   estate  → ADMIN, BURSAR, ACCOUNTANT (assets; hostels also HOSTEL; routes also TRANSPORT)
  *   identity→ ADMIN only (staff records, settings)
  */
 service cloud.firestore {
@@ -99,6 +100,21 @@ service cloud.firestore {
             && assignmentId == request.resource.data.className + '|' + request.resource.data.subject;
           allow delete: if inRole(['ADMIN']);
         }
+        match /devices/{tokenId} {
+          function validDevice(data) {
+            return data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+              && data.token is string
+              && data.token.size() > 0
+              && data.token.size() <= 512
+              && data.platform is string
+              && data.platform.size() > 0
+              && data.platform.size() <= 40
+              && data.updatedAt == request.time;
+          }
+          allow read, delete: if signedIn() && isStaff() && request.auth.uid == uid;
+          allow create, update: if signedIn() && isStaff() && request.auth.uid == uid
+            && validDevice(request.resource.data);
+        }
       }
 
       // Role changes made through the staff tool leave an append-only note.
@@ -107,8 +123,8 @@ service cloud.firestore {
         allow read: if inRole(['ADMIN']);
         allow create: if inRole(['ADMIN']) && request.resource.data.actorUid == request.auth.uid
           && request.resource.data.staffId is string
-          && request.resource.data.from in ['VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'ADMIN']
-          && request.resource.data.to in ['VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'ADMIN']
+          && request.resource.data.from in ['VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'HOSTEL', 'TRANSPORT', 'CANTEEN', 'ADMIN']
+          && request.resource.data.to in ['VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'HOSTEL', 'TRANSPORT', 'CANTEEN', 'ADMIN']
           && request.resource.data.reason is string && request.resource.data.reason.size() >= 5 && request.resource.data.reason.size() <= 500
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
@@ -116,7 +132,7 @@ service cloud.firestore {
 
       // ── learner records ──────────────────────────────────────────────────
       match /students/{studentId} {
-        allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'VIEWER']);
+        allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'VIEWER', 'HOSTEL', 'TRANSPORT', 'CANTEEN']);
         allow create: if learning();
         // Finance roles may update only the fields changed by a payment entry.
         allow update: if inRole(['ADMIN'])
@@ -247,7 +263,7 @@ service cloud.firestore {
         allow read, write: if money();
       }
       match /canteen_sales/{saleId} {
-        allow read, write: if money();
+        allow read, write: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'CANTEEN']);
       }
       match /fees/{feeId} {
         allow read: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'TEACHER']);
@@ -259,10 +275,10 @@ service cloud.firestore {
         allow read, write: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT']);
       }
       match /hostels/{hostelId} {
-        allow read, write: if inRole(['ADMIN', 'BURSAR']);
+        allow read, write: if inRole(['ADMIN', 'BURSAR', 'HOSTEL']);
       }
       match /routes/{routeId} {
-        allow read, write: if inRole(['ADMIN', 'BURSAR']);
+        allow read, write: if inRole(['ADMIN', 'BURSAR', 'TRANSPORT']);
       }
 
       // ── communication audit ──────────────────────────────────────────────
@@ -271,6 +287,32 @@ service cloud.firestore {
       match /mail_log/{entryId} {
         allow read: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT']);
         allow write: if false;
+      }
+
+      match /announcements/{announcementId} {
+        function validAnnouncement() {
+          return request.resource.data.keys().hasOnly([
+              'title', 'body', 'audience', 'createdBy', 'createdByUid', 'createdAt'
+            ])
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.title.size() <= 140
+            && request.resource.data.body is string
+            && request.resource.data.body.size() > 0
+            && request.resource.data.body.size() <= 1000
+            && request.resource.data.audience is string
+            && request.resource.data.audience.size() > 0
+            && request.resource.data.audience.size() <= 60
+            && request.resource.data.createdBy is string
+            && request.resource.data.createdBy.size() > 0
+            && request.resource.data.createdBy.size() <= 120
+            && request.resource.data.createdByUid == request.auth.uid
+            && request.resource.data.createdAt == request.time;
+        }
+        allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'VIEWER', 'HOSTEL', 'TRANSPORT', 'CANTEEN']);
+        allow create: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'HOSTEL', 'TRANSPORT', 'CANTEEN'])
+          && validAnnouncement();
+        allow update, delete: if inRole(['ADMIN']);
       }
 
       // Public marketing content for the landing page. It names no learner and

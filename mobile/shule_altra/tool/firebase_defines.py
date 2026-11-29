@@ -10,7 +10,13 @@ from pathlib import Path
 PACKAGE = 'com.shulealtra.shule_altra_mobile'
 
 
-def make_defines(config: dict, expected_project: str, web_client_id: str) -> dict:
+def make_defines(
+    config: dict,
+    expected_project: str,
+    web_client_id: str,
+    cloudinary_cloud_name: str = '',
+    cloudinary_upload_preset: str = '',
+) -> dict:
     if not isinstance(config, dict) or 'private_key' in config:
         raise ValueError('Expected an Android google-services.json, not a service-account key.')
     project = config.get('project_info') or {}
@@ -39,6 +45,10 @@ def make_defines(config: dict, expected_project: str, web_client_id: str) -> dic
         raise ValueError('A required client value is missing or has surrounding whitespace.')
     if not web_client_id.endswith('.apps.googleusercontent.com'):
         raise ValueError('OAuth client ID must end in .apps.googleusercontent.com.')
+    if cloudinary_cloud_name.strip():
+        values['CLOUDINARY_CLOUD_NAME'] = cloudinary_cloud_name.strip()
+    if cloudinary_upload_preset.strip():
+        values['CLOUDINARY_UPLOAD_PRESET'] = cloudinary_upload_preset.strip()
     return values
 
 
@@ -47,10 +57,18 @@ def main() -> None:
     parser.add_argument('config', type=Path, help='Downloaded Android google-services.json')
     parser.add_argument('--expected-project', required=True, help='Independently verified school Firebase project ID')
     parser.add_argument('--web-client-id', required=True, help='Web OAuth client ID for this Firebase project')
+    parser.add_argument('--cloudinary-cloud-name', default='', help='Cloudinary cloud name for student photos')
+    parser.add_argument('--cloudinary-upload-preset', default='', help='Unsigned Cloudinary upload preset name')
     args = parser.parse_args()
     output = Path(__file__).resolve().parent.parent / '.local' / 'firebase-defines.json'
     try:
-        defines = make_defines(json.loads(args.config.read_text()), args.expected_project, args.web_client_id)
+        defines = make_defines(
+            json.loads(args.config.read_text()),
+            args.expected_project,
+            args.web_client_id,
+            cloudinary_cloud_name=args.cloudinary_cloud_name,
+            cloudinary_upload_preset=args.cloudinary_upload_preset,
+        )
         output.parent.mkdir(exist_ok=True)
         # Avoid unexpectedly replacing an existing configuration.
         with output.open('x') as file:

@@ -44,6 +44,26 @@ class AndroidConfigurationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             configure(self.gradle.replace('flutter.minSdkVersion', '22'), self.manifest)
 
+    def test_fcm_default_channel_metadata_injected_idempotently(self):
+        full_manifest = (
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <application\n'
+            '        android:label="shule_altra_mobile">\n'
+            '        <activity android:name=".MainActivity" />\n'
+            '    </application>\n'
+            '</manifest>'
+        )
+        gradle, manifest = configure(self.gradle, full_manifest)
+        self.assertIn('com.google.firebase.messaging.default_notification_channel_id', manifest)
+        self.assertIn('android:value="shule_altra_alerts"', manifest)
+        self.assertEqual((gradle, manifest), configure(gradle, manifest))
+
+    def test_java17_template_enables_desugaring(self):
+        java17_gradle = self.gradle.replace('JavaVersion.VERSION_11', 'JavaVersion.VERSION_17')
+        gradle, _ = configure(java17_gradle, self.manifest)
+        self.assertIn('targetCompatibility = JavaVersion.VERSION_17', gradle)
+        self.assertIn('isCoreLibraryDesugaringEnabled = true', gradle)
+
 
 if __name__ == '__main__':
     unittest.main()

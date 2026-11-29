@@ -626,11 +626,12 @@ class HostelHubView extends StatelessWidget {
       listenable: workspace,
       builder: (context, _) {
         final staff = workspace.activeStaff;
+        final hostelList = workspace.hostels;
         final boarders = workspace.learners.where((l) => l.type == 'Boarder').toList();
         final presentBoarders =
             boarders.where((l) => workspace.attendanceFor(l.id) != 'Absent').length;
         final totalCapacity =
-            SchoolProfile.hostels.fold<int>(0, (sum, h) => sum + h.capacity);
+            hostelList.fold<int>(0, (sum, h) => sum + h.capacity);
         final occupancyPct =
             totalCapacity == 0 ? 0.0 : (boarders.length / totalCapacity) * 100.0;
 
@@ -650,7 +651,7 @@ class HostelHubView extends StatelessWidget {
               eyebrow: 'HOSTEL COMMAND · ${SchoolProfile.termLabel.toUpperCase()}',
               title: 'Boarding Wings & Occupancy',
               body:
-                  '${boarders.length} boarders housed across ${SchoolProfile.hostels.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). $presentBoarders of ${boarders.length} boarders checked in today.',
+                  '${boarders.length} boarders housed across ${hostelList.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). $presentBoarders of ${boarders.length} boarders checked in today.',
               actionLabel: 'View ${boarders.length} Boarders',
               onAction: onOpenBoarders,
             ),
@@ -685,8 +686,11 @@ class HostelHubView extends StatelessWidget {
             const SizedBox(height: Space.lg),
             Row(
               children: [
-                const Expanded(
-                  child: SectionHead(title: '5 Hostel wings', trailing: 'Live occupancy'),
+                Expanded(
+                  child: SectionHead(
+                    title: '${hostelList.length} Hostel wings',
+                    trailing: 'Live occupancy',
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: () => ShulePdfService.printDocument(
@@ -704,10 +708,10 @@ class HostelHubView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.sm),
-            for (var i = 0; i < SchoolProfile.hostels.length; i++) ...[
+            for (var i = 0; i < hostelList.length; i++) ...[
               Builder(
                 builder: (context) {
-                  final wing = SchoolProfile.hostels[i];
+                  final wing = hostelList[i];
                   final occupied = workspace.hostelOccupancy(wing.name);
                   final ratio = wing.capacity == 0 ? 0.0 : occupied / wing.capacity;
                   return ShuleGlassCard(
@@ -780,6 +784,7 @@ class TransportHubView extends StatelessWidget {
     return ListenableBuilder(
       listenable: workspace,
       builder: (context, _) {
+        final routeList = workspace.routes;
         final riders = workspace.learners.where((l) => l.type != 'Boarder').toList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
@@ -797,15 +802,18 @@ class TransportHubView extends StatelessWidget {
               eyebrow: 'CAMPUS FLEET · ${SchoolProfile.termLabel.toUpperCase()}',
               title: 'School Bus Routes & Riders',
               body:
-                  '${riders.length} day scholars assigned across ${SchoolProfile.routes.length} school bus corridors.',
+                  '${riders.length} day scholars assigned across ${routeList.length} school bus corridors.',
               actionLabel: 'View ${riders.length} Riders',
               onAction: onOpenRiders,
             ),
             const SizedBox(height: Space.lg),
             Row(
               children: [
-                const Expanded(
-                  child: SectionHead(title: '5 Bus corridors', trailing: 'Live manifest'),
+                Expanded(
+                  child: SectionHead(
+                    title: '${routeList.length} Bus corridors',
+                    trailing: 'Live manifest',
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: () => ShulePdfService.printDocument(
@@ -823,10 +831,10 @@ class TransportHubView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.sm),
-            for (var i = 0; i < SchoolProfile.routes.length; i++) ...[
+            for (var i = 0; i < routeList.length; i++) ...[
               Builder(
                 builder: (context) {
-                  final route = SchoolProfile.routes[i];
+                  final route = routeList[i];
                   final count = workspace.routeRiders(route.name);
                   return ShuleGlassCard(
                     padding: const EdgeInsets.all(Space.md),

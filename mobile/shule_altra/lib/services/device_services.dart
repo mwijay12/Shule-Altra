@@ -14,6 +14,9 @@
 ///  * Strictly branded **Shule Altra** (zero purple, zero Mwalimu Nyerere).
 library;
 
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -26,6 +29,7 @@ import 'package:printing/printing.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../data/sample_timetable.dart';
+import '../data/school_repository.dart';
 import '../format.dart';
 
 bool get _isMobilePlatform =>
@@ -1230,20 +1234,47 @@ abstract final class ShulePdfService {
   }
 }
 
+@pragma('vm:entry-point')
+Future<void> shuleFcmBackgroundHandler(RemoteMessage message) async {
+  // Handled natively by Android notification tray when notification payload is
+  // present; data-only background messages wake up cleanly here without crashing.
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Local Notifications                                                       */
 /* -------------------------------------------------------------------------- */
 
 abstract final class ShuleNotificationService {
+  static const String channelId = 'shule_altra_alerts';
+  static const String channelName = 'Shule Altra School Alerts';
+  static const String channelDescription =
+      'Attendance, fee receipts, and staff broadcasts';
+
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _ready = false;
+  static int _nextId = 1000;
 
   static Future<void> initialize() async {
     if (_ready || !_isMobilePlatform) return;
     try {
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-      await _plugin.initialize(const InitializationSettings(android: android));
+      const darwin = DarwinInitializationSettings();
+      await _plugin.initialize(
+        const InitializationSettings(android: android, iOS: darwin),
+      );
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          channelId,
+          channelName,
+          description: channelDescription,
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+        ),
+      );
       _ready = true;
     } on MissingPluginException {
       _ready = false;
@@ -1259,17 +1290,28 @@ abstract final class ShuleNotificationService {
     if (!_isMobilePlatform) return false;
     try {
       await initialize();
-      const details = NotificationDetails(
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.requestNotificationsPermission();
+      final details = NotificationDetails(
         android: AndroidNotificationDetails(
-          'shule_altra_alerts',
-          'Shule Altra School Alerts',
-          channelDescription: 'Attendance, fee receipts, and staff broadcasts',
-          importance: Importance.high,
+          channelId,
+          channelName,
+          channelDescription: channelDescription,
+          importance: Importance.max,
           priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+          styleInformation: BigTextStyleInformation(body),
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
         ),
       );
       await _plugin.show(
-        DateTime.now().millisecondsSinceEpoch % 100000,
+        _nextId++,
         title,
         body,
         details,
@@ -1408,6 +1450,137 @@ abstract final class ShuleMediaService {
       return null;
     } catch (_) {
       return null;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Firebase Cloud Messaging (FCM) Device Token & Foreground Alert Bridge     */
+/* -------------------------------------------------------------------------- */
+
+abstract final class ShulePushService {
+  static StreamSubscription<RemoteMessage>? _messageSub;
+  static StreamSubscription<RemoteMessage>? _openedSub;
+  static StreamSubscription<String>? _tokenSub;
+  static String? _registeredToken;
+  static String? _registeredUid;
+  static final List<String> _subscribedTopics = <String>[];
+  static bool _backgroundRegistered = false;
+
+  static Future<void> register({
+    required SchoolRepository repository,
+    required String uid,
+    String schoolId = 'school-001',
+    String role = '',
+  }) async {
+    if (!_isMobilePlatform || uid.isEmpty) return;
+    try {
+      await ShuleNotificationService.initialize();
+      if (!_backgroundRegistered) {
+        FirebaseMessaging.onBackgroundMessage(shuleFcmBackgroundHandler);
+        _backgroundRegistered = true;
+      }
+
+      final messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      final token = await messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        _registeredToken = token;
+        _registeredUid = uid;
+        await repository.registerFcmToken(
+          uid: uid,
+          token: token,
+          platform: defaultTargetPlatform.name,
+        );
+      }
+
+      final safeSchool = schoolId.trim().replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final topics = <String>['school_${safeSchool}_all'];
+      final cleanRole = role.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '');
+      if (cleanRole.isNotEmpty) {
+        topics.add('school_${safeSchool}_$cleanRole');
+      }
+      for (final topic in topics) {
+        if (!_subscribedTopics.contains(topic)) {
+          await messaging.subscribeToTopic(topic);
+          _subscribedTopics.add(topic);
+        }
+      }
+
+      await _tokenSub?.cancel();
+      _tokenSub = messaging.onTokenRefresh.listen((newToken) {
+        if (newToken.isEmpty) return;
+        _registeredToken = newToken;
+        _registeredUid = uid;
+        unawaited(
+          repository
+              .registerFcmToken(
+                uid: uid,
+                token: newToken,
+                platform: defaultTargetPlatform.name,
+              )
+              .catchError((_) {}),
+        );
+      });
+
+      await _messageSub?.cancel();
+      _messageSub = FirebaseMessaging.onMessage.listen((message) {
+        final title = message.notification?.title ??
+            (message.data['title'] is String ? message.data['title'] as String : 'Shule Altra');
+        final body = message.notification?.body ??
+            (message.data['body'] is String ? message.data['body'] as String : '');
+        if (body.isNotEmpty) {
+          unawaited(ShuleNotificationService.sendAlert(title: title, body: body));
+        }
+      });
+
+      await _openedSub?.cancel();
+      _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((_) {});
+      await messaging.getInitialMessage();
+    } on MissingPluginException {
+      // Ignored in tests or platforms without FCM.
+    } catch (_) {
+      // Never block sign-in if FCM registration fails.
+    }
+  }
+
+  static Future<void> unregister({SchoolRepository? repository}) async {
+    final token = _registeredToken;
+    final uid = _registeredUid;
+    _registeredToken = null;
+    _registeredUid = null;
+    await _tokenSub?.cancel();
+    _tokenSub = null;
+    await _messageSub?.cancel();
+    _messageSub = null;
+    await _openedSub?.cancel();
+    _openedSub = null;
+    if (_isMobilePlatform && _subscribedTopics.isNotEmpty) {
+      final topics = List<String>.of(_subscribedTopics);
+      _subscribedTopics.clear();
+      try {
+        final messaging = FirebaseMessaging.instance;
+        for (final topic in topics) {
+          await messaging.unsubscribeFromTopic(topic);
+        }
+      } catch (_) {}
+    } else {
+      _subscribedTopics.clear();
+    }
+    if (repository != null && uid != null && token != null) {
+      try {
+        await repository.removeFcmToken(uid: uid, token: token);
+      } catch (_) {}
     }
   }
 }

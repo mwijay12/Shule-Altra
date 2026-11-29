@@ -35,18 +35,17 @@ def configure(gradle: str, manifest: str) -> tuple[str, str]:
     gradle = replace_once(gradle, 'ndkVersion = flutter.ndkVersion', 'ndkVersion = "27.0.12077973"')
 
     if 'isCoreLibraryDesugaringEnabled = true' not in gradle:
-        if 'targetCompatibility = JavaVersion.VERSION_11' in gradle:
-            gradle = replace_once(
-                gradle,
-                'targetCompatibility = JavaVersion.VERSION_11',
-                'targetCompatibility = JavaVersion.VERSION_11\n        isCoreLibraryDesugaringEnabled = true',
-            )
-        elif 'targetCompatibility = JavaVersion.VERSION_1_8' in gradle:
-            gradle = replace_once(
-                gradle,
-                'targetCompatibility = JavaVersion.VERSION_1_8',
-                'targetCompatibility = JavaVersion.VERSION_1_8\n        isCoreLibraryDesugaringEnabled = true',
-            )
+        for java_ver in ('JavaVersion.VERSION_17', 'JavaVersion.VERSION_11', 'JavaVersion.VERSION_1_8'):
+            target_line = f'targetCompatibility = {java_ver}'
+            if target_line in gradle:
+                gradle = replace_once(
+                    gradle,
+                    target_line,
+                    f'{target_line}\n        isCoreLibraryDesugaringEnabled = true',
+                )
+                break
+        else:
+            raise ValueError('Unexpected Android template; targetCompatibility not found for desugaring.')
 
     if 'coreLibraryDesugaring(' not in gradle and 'flutter {' in gradle:
         gradle = gradle.rstrip() + '\n\n' + DESUGARING_DEP + '\n'
@@ -67,6 +66,20 @@ def configure(gradle: str, manifest: str) -> tuple[str, str]:
         manifest,
         count=1,
     )
+    fcm_channel_meta = (
+        '        <meta-data\n'
+        '            android:name="com.google.firebase.messaging.default_notification_channel_id"\n'
+        '            android:value="shule_altra_alerts" />'
+    )
+    if (
+        'com.google.firebase.messaging.default_notification_channel_id' not in manifest
+        and '</application>' in manifest
+    ):
+        manifest = manifest.replace(
+            '</application>',
+            f'{fcm_channel_meta}\n    </application>',
+            1,
+        )
     return gradle, manifest
 
 

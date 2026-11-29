@@ -19,6 +19,9 @@ analyzer:
     missing_return: error
     # Prefer a build failure over an assertion in release mode.
     avoid_print: error
+  exclude:
+    - build/**
+    - android/**
 
 linter:
   rules:

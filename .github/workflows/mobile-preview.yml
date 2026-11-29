@@ -98,8 +98,27 @@ jobs:
           fi
 
       - name: Build debug APK (prototype only)
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_EXPECTED_PROJECT_ID: ${{ vars.FIREBASE_EXPECTED_PROJECT_ID || secrets.FIREBASE_EXPECTED_PROJECT_ID }}
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_GOOGLE_WEB_CLIENT_ID: ${{ secrets.FIREBASE_GOOGLE_WEB_CLIENT_ID }}
+          CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME || secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_UPLOAD_PRESET: ${{ vars.CLOUDINARY_UPLOAD_PRESET || secrets.CLOUDINARY_UPLOAD_PRESET }}
         run: |
-          if ! flutter build apk --debug > "$RUNNER_TEMP/flutter-build.log" 2>&1; then
+          define_args=()
+          for key in FIREBASE_PROJECT_ID FIREBASE_EXPECTED_PROJECT_ID FIREBASE_ANDROID_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_API_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_UPLOAD_PRESET; do
+            val="${!key}"
+            if [ -n "$val" ]; then
+              define_args+=("--dart-define=${key}=${val}")
+            fi
+          done
+          if [ -n "${FIREBASE_GOOGLE_WEB_CLIENT_ID}" ]; then
+            define_args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=${FIREBASE_GOOGLE_WEB_CLIENT_ID}")
+          fi
+          if ! flutter build apk --debug "${define_args[@]}" > "$RUNNER_TEMP/flutter-build.log" 2>&1; then
             cat "$RUNNER_TEMP/flutter-build.log"
             python3 -c 'import os; p=os.path.join(os.environ["RUNNER_TEMP"], "flutter-build.log"); s=open(p).read(); s=s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error::" + s[-25000:])'
             exit 1
@@ -110,13 +129,32 @@ jobs:
       # phone made since roughly 2015 is arm64 — and the universal APK stays
       # available as the workflow artifact for anything else.
       - name: Build a phone-sized APK (per-ABI split)
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID || secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_EXPECTED_PROJECT_ID: ${{ vars.FIREBASE_EXPECTED_PROJECT_ID || secrets.FIREBASE_EXPECTED_PROJECT_ID }}
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_GOOGLE_WEB_CLIENT_ID: ${{ secrets.FIREBASE_GOOGLE_WEB_CLIENT_ID }}
+          CLOUDINARY_CLOUD_NAME: ${{ vars.CLOUDINARY_CLOUD_NAME || secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_UPLOAD_PRESET: ${{ vars.CLOUDINARY_UPLOAD_PRESET || secrets.CLOUDINARY_UPLOAD_PRESET }}
         run: |
-          flutter build apk --debug --split-per-abi
+          define_args=()
+          for key in FIREBASE_PROJECT_ID FIREBASE_EXPECTED_PROJECT_ID FIREBASE_ANDROID_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_API_KEY CLOUDINARY_CLOUD_NAME CLOUDINARY_UPLOAD_PRESET; do
+            val="${!key}"
+            if [ -n "$val" ]; then
+              define_args+=("--dart-define=${key}=${val}")
+            fi
+          done
+          if [ -n "${FIREBASE_GOOGLE_WEB_CLIENT_ID}" ]; then
+            define_args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=${FIREBASE_GOOGLE_WEB_CLIENT_ID}")
+          fi
+          flutter build apk --debug --split-per-abi "${define_args[@]}"
           # A release build is AOT-compiled, an order of magnitude smaller and
           # opens far faster than debug. It is signed with the throwaway debug key
           # because this pilot has no release keystore, which makes it fine to
           # install and look at and unfit to distribute.
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi "${define_args[@]}"
 
       - name: Upload debug prototype
         uses: actions/upload-artifact@v4

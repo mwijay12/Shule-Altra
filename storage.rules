@@ -33,7 +33,7 @@ service firebase.storage {
       }
 
       match /students/{studentId}/{fileName} {
-        allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT']);
+        allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'HOSTEL', 'TRANSPORT', 'CANTEEN']);
         allow write: if inRole(['ADMIN', 'TEACHER'])
           && request.resource.size < 2 * 1024 * 1024
           && request.resource.contentType.matches('image/.*');

@@ -165,6 +165,17 @@ class SampleGateway implements SchoolGateway {
   String? get signedInEmail => _email;
 
   @override
+  String? get currentEmail => _email;
+
+  @override
+  bool get currentEmailVerified => _email != null;
+
+  @override
+  Future<void> signInWithEmailPassword(String email, String password) async {
+    await signInWithDemo(email, password);
+  }
+
+  @override
   Future<void> signOut() async {
     _uid = null;
     _email = null;

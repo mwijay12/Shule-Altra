@@ -24,6 +24,8 @@ class SignInScreen extends StatefulWidget {
     required this.session,
     required this.workspace,
     required this.onAuthenticated,
+    this.onCompleteLiveSignIn,
+    this.onEnterDemoRole,
     this.onBack,
     this.themeController,
   });
@@ -31,6 +33,8 @@ class SignInScreen extends StatefulWidget {
   final AppSession session;
   final SchoolWorkspace workspace;
   final VoidCallback onAuthenticated;
+  final Future<String?> Function()? onCompleteLiveSignIn;
+  final Future<void> Function(DemoRoleAccount role)? onEnterDemoRole;
   final VoidCallback? onBack;
   final ThemeController? themeController;
 
@@ -39,11 +43,19 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  final _email = TextEditingController(text: DemoCredentials.demoEmail);
+  late final TextEditingController _email;
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _email = TextEditingController(
+      text: widget.session.acceptsDemoCredential ? DemoCredentials.demoEmail : '',
+    );
+  }
 
   @override
   void dispose() {
@@ -65,38 +77,44 @@ class _SignInScreenState extends State<SignInScreen> {
       _error = null;
     });
 
-    // Check website-aligned demo roles first (`admin@shule.pro`, `teacher@shule.pro`, `bursar@shule.pro`).
-    final matchedDemo = DemoCredentials.available
-        ? SchoolProfile.matchDemoLogin(email, password)
-        : null;
+    if (widget.session.acceptsDemoCredential) {
+      final matchedDemo = DemoCredentials.available
+          ? SchoolProfile.matchDemoLogin(email, password)
+          : null;
 
-    if (matchedDemo != null) {
-      await _enterDemoRole(matchedDemo);
-      return;
-    }
-
-    // Live gateway sign-in if configured for non-demo accounts.
-    if (!widget.session.acceptsDemoCredential) {
-      await widget.session.signIn();
-      if (!mounted) return;
-      setState(() => _busy = false);
-      if (widget.session.signedIn) {
-        widget.onAuthenticated();
-      } else {
-        setState(
-          () => _error =
-              widget.session.failure ?? 'Could not sign in with those credentials.',
-        );
+      if (matchedDemo != null) {
+        await _enterDemoRole(matchedDemo);
+        return;
       }
+
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error =
+            'Use one of the Shule Altra staff demo accounts (password: ${DemoCredentials.demoPassword}) or tap a role below.';
+      });
       return;
     }
 
+    // Live Firebase Email/Password authentication.
+    await widget.session.signInWithEmailPassword(email, password);
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error =
-          'Use one of the Shule Altra staff demo accounts (password: ${DemoCredentials.demoPassword}) or tap a role below.';
-    });
+    if (!widget.session.signedIn) {
+      setState(() {
+        _busy = false;
+        _error = widget.session.failure ?? 'Could not sign in with those credentials.';
+      });
+      return;
+    }
+
+    final liveError = await widget.onCompleteLiveSignIn?.call();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (liveError != null) {
+      setState(() => _error = liveError);
+      return;
+    }
+    widget.onAuthenticated();
   }
 
   Future<void> _enterDemoRole(DemoRoleAccount role) async {
@@ -104,6 +122,12 @@ class _SignInScreenState extends State<SignInScreen> {
       _busy = true;
       _error = null;
     });
+    if (widget.onEnterDemoRole != null) {
+      await widget.onEnterDemoRole!(role);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      return;
+    }
     widget.workspace.setActiveStaff(role);
     if (widget.session.acceptsDemoCredential) {
       await widget.session.signInWithDemo(
@@ -132,12 +156,22 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     await widget.session.signIn();
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (widget.session.signedIn) {
-      widget.onAuthenticated();
-    } else {
-      setState(() => _error = widget.session.failure);
+    if (!widget.session.signedIn) {
+      setState(() {
+        _busy = false;
+        _error = widget.session.failure;
+      });
+      return;
     }
+
+    final liveError = await widget.onCompleteLiveSignIn?.call();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (liveError != null) {
+      setState(() => _error = liveError);
+      return;
+    }
+    widget.onAuthenticated();
   }
 
   @override

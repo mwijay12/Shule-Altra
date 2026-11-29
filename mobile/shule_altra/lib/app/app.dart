@@ -11,7 +11,10 @@ import 'package:flutter/services.dart';
 
 import '../data/demo_credentials.dart';
 import '../data/demo_school_store.dart';
+import '../data/firebase_gateway.dart';
+import '../data/firestore_school_repository.dart';
 import '../data/sample_gateway.dart';
+import '../data/school_config.dart';
 import '../data/school_gateway.dart';
 import '../design/dock.dart';
 import '../design/glass.dart';
@@ -79,8 +82,14 @@ class _ShuleAppState extends State<ShuleApp> {
 
   late AppMode _mode = widget.initialMode;
   AppSession? _session;
+  FirebaseSchoolGateway? _liveGateway;
+  FirestoreSchoolRepository? _liveRepo;
+  Future<void>? _liveBootFuture;
+  String? _liveBootError;
   int _tab = 0;
   SchoolDayTab _schoolDayTab = SchoolDayTab.attendance;
+
+  bool get _hasLiveConfig => SchoolFirebaseConfig.fromEnvironment.projectMatches;
 
   @override
   void initState() {
@@ -90,7 +99,51 @@ class _ShuleAppState extends State<ShuleApp> {
       unawaited(_localeController.load());
     }
     unawaited(ShuleNotificationService.initialize());
-    _ensureSession();
+    _workspace.onLiveNotification = (title, body) =>
+        unawaited(ShuleNotificationService.sendAlert(title: title, body: body));
+    if (widget._injected == null && _hasLiveConfig) {
+      _liveBootFuture = _bootLiveGateway();
+    } else {
+      _ensureSession();
+    }
+  }
+
+  Future<void> _bootLiveGateway() async {
+    try {
+      final cached = _liveGateway;
+      final gateway = cached ?? (await LiveSchool.boot()).gateway;
+      _liveGateway = gateway;
+      if (!mounted) return;
+      _replaceSessionGateway(gateway);
+      _liveBootError = null;
+      // If a Firebase session is already persisted on this phone, attach live sync.
+      final session = _ensureSession();
+      final uid = gateway.auth.currentUser?.uid;
+      if (uid != null && session.signedIn) {
+        final err = await _completeLiveSignIn();
+        if (err == null && mounted) {
+          setState(() {
+            _mode = AppMode.live;
+            _tab = 0;
+          });
+        }
+      }
+    } on GatewayFailure catch (error) {
+      if (!mounted) return;
+      _liveBootError = error.message;
+      _ensureSession();
+    } catch (_) {
+      if (!mounted) return;
+      _liveBootError = 'Could not connect to the school Firebase project.';
+      _ensureSession();
+    }
+  }
+
+  void _replaceSessionGateway(SchoolGateway gateway) {
+    _session?.dispose();
+    final session = AppSession(gateway);
+    unawaited(session.start());
+    _session = session;
   }
 
   AppSession _ensureSession() {
@@ -105,20 +158,37 @@ class _ShuleAppState extends State<ShuleApp> {
 
   @override
   void dispose() {
+    unawaited(ShulePushService.unregister(repository: _liveRepo));
+    _liveRepo = null;
     _session?.dispose();
     _workspace.dispose();
     _themeController.dispose();
     super.dispose();
   }
 
-  void _openSignIn() {
-    _ensureSession();
+  Future<void> _openSignIn() async {
+    if (_liveBootFuture != null) {
+      await _liveBootFuture;
+    } else if (widget._injected == null &&
+        _hasLiveConfig &&
+        _session?.acceptsDemoCredential == true) {
+      await _bootLiveGateway();
+    } else {
+      _ensureSession();
+    }
+    if (!mounted) return;
     setState(() => _mode = AppMode.signIn);
   }
 
-  Future<void> _enterQuickDemo() async {
+  Future<void> _enterQuickDemo({DemoRoleAccount? role}) async {
+    await ShulePushService.unregister(repository: _liveRepo);
+    _liveRepo = null;
+    await _workspace.detachLiveRepository(reseedDemo: true);
+    if (widget._injected == null && _session?.acceptsDemoCredential == false) {
+      _replaceSessionGateway(SampleGateway());
+    }
     final session = _ensureSession();
-    _workspace.setActiveStaff(SchoolProfile.demoRoles.first);
+    _workspace.setActiveStaff(role ?? SchoolProfile.demoRoles.first);
     if (session.acceptsDemoCredential) {
       await session.signInWithDemo(
         DemoCredentials.demoEmail,
@@ -132,17 +202,76 @@ class _ShuleAppState extends State<ShuleApp> {
     });
   }
 
+  Future<String?> _completeLiveSignIn() async {
+    final session = _ensureSession();
+    final gw = session.gateway;
+    if (gw is! FirebaseSchoolGateway) {
+      return _liveBootError;
+    }
+    final uid = session.uid ?? gw.auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) {
+      return 'Authentication completed without a user ID. Try signing in again.';
+    }
+    final repo = gw.createRepository();
+    _liveRepo = repo;
+    final resolved = await _workspace.attachLiveRepository(
+      repo,
+      uid: uid,
+      email: gw.currentEmail,
+      emailVerified: gw.currentEmailVerified,
+    );
+    if (resolved == null) {
+      final reason = _workspace.lastSyncError ??
+          'Your account (${gw.currentEmail ?? uid}) is not registered as active staff.';
+      _liveRepo = null;
+      await session.signOut();
+      return reason;
+    }
+    unawaited(
+      ShulePushService.register(
+        repository: repo,
+        uid: uid,
+        schoolId: gw.scope.schoolId,
+        role: resolved.role,
+      ),
+    );
+    return null;
+  }
+
   void _onAuthenticated() {
     setState(() {
-      _mode = AppMode.sample;
+      _mode = _workspace.isLive ? AppMode.live : AppMode.sample;
       _tab = 0;
     });
   }
 
   Future<void> _signOut() async {
-    final session = _session;
-    if (session != null) {
-      await session.signOut();
+    final repo = _liveRepo;
+    _liveRepo = null;
+    try {
+      await ShulePushService.unregister(repository: repo).timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
+    } catch (_) {}
+    try {
+      await _workspace.detachLiveRepository(
+        reseedDemo: widget._injected != null || !_hasLiveConfig,
+      );
+    } catch (_) {}
+    try {
+      await _session?.signOut();
+    } catch (_) {}
+    try {
+      await _liveGateway?.signOut();
+    } catch (_) {}
+    if (widget._injected == null && _hasLiveConfig) {
+      final cached = _liveGateway;
+      if (cached != null) {
+        _replaceSessionGateway(cached);
+      } else {
+        await _bootLiveGateway();
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -377,9 +506,13 @@ class _ShuleAppState extends State<ShuleApp> {
           themeController: _themeController,
         ),
       AppMode.signIn || AppMode.liveUnavailable => SignInScreen(
-          key: const ValueKey<AppMode>(AppMode.signIn),
+          key: ValueKey<String>('signIn-${session.acceptsDemoCredential}'),
           session: session,
           workspace: _workspace,
+          onCompleteLiveSignIn: _completeLiveSignIn,
+          onEnterDemoRole: widget._injected == null
+              ? (role) => _enterQuickDemo(role: role)
+              : null,
           onAuthenticated: _onAuthenticated,
           onBack: () => setState(() => _mode = AppMode.onboarding),
           themeController: _themeController,
@@ -717,9 +850,17 @@ class _AuthenticatedShell extends StatelessWidget {
         final destinations = _destinationsFor(role);
         final page = _pageFor(role);
 
-        final body = AnimatedSwitcher(
-          duration: prefs.fast,
-          child: KeyedSubtree(key: ValueKey<String>('$role-$tab'), child: page),
+        final body = Column(
+          children: [
+            if (workspace.isLive && workspace.syncStatus != SyncStatus.synced)
+              _LiveSyncBanner(status: workspace.syncStatus),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: prefs.fast,
+                child: KeyedSubtree(key: ValueKey<String>('$role-$tab'), child: page),
+              ),
+            ),
+          ],
         );
 
         if (wide) {
@@ -819,6 +960,48 @@ class _QuickActionTile extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: tokens.inkMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveSyncBanner extends StatelessWidget {
+  const _LiveSyncBanner({required this.status});
+
+  final SyncStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final (label, color) = switch (status) {
+      SyncStatus.offline => ('Offline · syncing when connected', tokens.warning),
+      SyncStatus.syncing => ('Syncing…', tokens.blueInk),
+      SyncStatus.error => ('Sync attention · retrying', tokens.danger),
+      SyncStatus.synced || SyncStatus.demo => ('Live', tokens.success),
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        border: Border(bottom: BorderSide(color: tokens.border)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: Space.xs),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
         ],
       ),
     );

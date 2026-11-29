@@ -105,6 +105,21 @@ class FakeGateway implements SchoolGateway {
       : null;
 
   @override
+  String? get currentEmail => _uid == null ? null : 'staff@example.test';
+
+  @override
+  bool get currentEmailVerified => _uid != null;
+
+  @override
+  Future<void> signInWithEmailPassword(String email, String password) async {
+    signInCalls++;
+    final failure = signInFailure;
+    if (failure != null) throw failure;
+    _uid = 'fake-staff';
+    _controller.add(_uid);
+  }
+
+  @override
   Future<void> signInWithDemo(String email, String password) async {
     if (!demoDoor) {
       throw const GatewayFailure(

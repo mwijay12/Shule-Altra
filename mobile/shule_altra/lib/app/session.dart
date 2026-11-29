@@ -107,7 +107,13 @@ class AppSession extends ChangeNotifier {
   /// The demo account that is open, or null.
   DemoIdentity? get demoIdentity => gateway.demoIdentity;
 
+  String? get currentEmail => gateway.currentEmail;
+  bool get currentEmailVerified => gateway.currentEmailVerified;
+
   Future<void> signIn() => _run(() => gateway.signIn());
+
+  Future<void> signInWithEmailPassword(String email, String password) =>
+      _run(() => gateway.signInWithEmailPassword(email, password));
 
   Future<void> signInWithDemo(String email, String password) =>
       _run(() => gateway.signInWithDemo(email, password));

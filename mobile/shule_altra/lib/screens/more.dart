@@ -139,30 +139,38 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: Space.md),
-                  Text('Switch staff role (adapts bottom bar)', style: Theme.of(context).textTheme.labelMedium),
-                  const SizedBox(height: Space.xs),
-                  Wrap(
-                    spacing: Space.xs,
-                    runSpacing: Space.xs,
-                    children: [
-                      for (final role in SchoolProfile.demoRoles)
-                        ChoicePill(
-                          label: role.label,
-                          selected: staff.email == role.email,
-                          onSelected: () {
-                            widget.workspace.setActiveStaff(role);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Switched to ${role.label} — bottom navigation updated for ${role.department}.',
+                  if (!widget.workspace.isLive) ...[
+                    const SizedBox(height: Space.md),
+                    Text('Switch staff role (adapts bottom bar)', style: Theme.of(context).textTheme.labelMedium),
+                    const SizedBox(height: Space.xs),
+                    Wrap(
+                      spacing: Space.xs,
+                      runSpacing: Space.xs,
+                      children: [
+                        for (final role in SchoolProfile.demoRoles)
+                          ChoicePill(
+                            label: role.label,
+                            selected: staff.email == role.email,
+                            onSelected: () {
+                              widget.workspace.setActiveStaff(role);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Switched to ${role.label} — bottom navigation updated for ${role.department}.',
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ] else ...[
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      'Live role: ${staff.role} · ${widget.workspace.identity.name}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: Space.md),
                   OutlinedButton.icon(
                     onPressed: widget.onSignOut,

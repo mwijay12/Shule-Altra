@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
+import '../data/school_config.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
@@ -246,6 +247,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       _PassportAvatar(
                         initials: learner.initials,
                         bytes: photo,
+                        photoUrl: learner.photoUrl,
                         size: 72,
                       ),
                       const SizedBox(width: Space.md),
@@ -532,17 +534,30 @@ class _PassportAvatar extends StatelessWidget {
   const _PassportAvatar({
     required this.initials,
     required this.bytes,
+    this.photoUrl = '',
     required this.size,
   });
 
   final String initials;
   final Uint8List? bytes;
+  final String photoUrl;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
     final photoBytes = bytes;
+    final hasRemotePhoto = photoUrl.startsWith('http://') || photoUrl.startsWith('https://');
+    final displayPhotoUrl = hasRemotePhoto
+        ? SchoolFirebaseConfig.cloudinaryThumb(photoUrl, size: 200)
+        : '';
+    final fallback = Text(
+      initials,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: tokens.onGradient,
+            fontWeight: FontWeight.w800,
+          ),
+    );
     return Container(
       width: size,
       height: size,
@@ -555,13 +570,15 @@ class _PassportAvatar extends StatelessWidget {
       alignment: Alignment.center,
       child: photoBytes != null
           ? Image.memory(photoBytes, width: size, height: size, fit: BoxFit.cover)
-          : Text(
-              initials,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: tokens.onGradient,
-                    fontWeight: FontWeight.w800,
-                  ),
-            ),
+          : hasRemotePhoto
+              ? Image.network(
+                  displayPhotoUrl,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Center(child: fallback),
+                )
+              : fallback,
     );
   }
 }

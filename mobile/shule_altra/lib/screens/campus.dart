@@ -464,95 +464,115 @@ class _CampusScreenState extends State<CampusScreen> {
             const SizedBox(height: Space.lg),
           ],
           if (access.canViewHostels) ...[
-            SectionHead(
-              title: 'Boarding hostels',
-              trailing: '${SchoolProfile.hostels.length} wings',
-            ),
-            const SizedBox(height: Space.sm),
-            for (final hostel in SchoolProfile.hostels) ...[
-              Builder(
-                builder: (context) {
-                  final occupied = w?.hostelOccupancy(hostel.name) ?? 0;
-                  return ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    child: Row(
-                      children: [
-                        const ShuleGlyph(icon: Icons.bed_rounded, size: 40),
-                        const SizedBox(width: Space.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(hostel.name, style: Theme.of(context).textTheme.titleSmall),
-                              Text(
-                                '${hostel.type} · ${hostel.block} · ${hostel.rooms} rooms',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              Text(
-                                'Warden: ${hostel.warden}',
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        StatusPill(
-                          label: w != null ? '$occupied/${hostel.capacity}' : '${hostel.capacity} beds',
-                          background: tokens.blueWash,
-                          foreground: tokens.blueInk,
-                        ),
-                      ],
+            Builder(
+              builder: (context) {
+                final hostelList = w?.hostels ?? SchoolProfile.hostels;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHead(
+                      title: 'Boarding hostels',
+                      trailing: '${hostelList.length} wings',
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: Space.sm),
-            ],
+                    const SizedBox(height: Space.sm),
+                    for (final hostel in hostelList) ...[
+                      Builder(
+                        builder: (context) {
+                          final occupied = w?.hostelOccupancy(hostel.name) ?? 0;
+                          return ShuleGlassCard(
+                            padding: const EdgeInsets.all(Space.md),
+                            child: Row(
+                              children: [
+                                const ShuleGlyph(icon: Icons.bed_rounded, size: 40),
+                                const SizedBox(width: Space.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(hostel.name, style: Theme.of(context).textTheme.titleSmall),
+                                      Text(
+                                        '${hostel.type} · ${hostel.block} · ${hostel.rooms} rooms',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                      Text(
+                                        'Warden: ${hostel.warden}',
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                StatusPill(
+                                  label: w != null ? '$occupied/${hostel.capacity}' : '${hostel.capacity} beds',
+                                  background: tokens.blueWash,
+                                  foreground: tokens.blueInk,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: Space.sm),
+                    ],
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: Space.lg),
           ],
           if (access.canViewTransport) ...[
-            SectionHead(
-              title: 'Transport routes',
-              trailing: '${SchoolProfile.routes.length} buses',
-            ),
-            const SizedBox(height: Space.sm),
-            for (final route in SchoolProfile.routes) ...[
-              Builder(
-                builder: (context) {
-                  final riders = w?.routeRiders(route.name) ?? 0;
-                  return ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    child: Row(
-                      children: [
-                        const ShuleGlyph(icon: Icons.directions_bus_rounded, size: 40),
-                        const SizedBox(width: Space.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(route.name, style: Theme.of(context).textTheme.titleSmall),
-                              Text(
-                                '${route.vehicle} · Departs ${route.departureTime}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              Text(
-                                'Driver: ${route.driver} (${route.phone})',
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        StatusPill(
-                          label: w != null ? '$riders riders' : route.status,
-                          background: tokens.blueWash,
-                          foreground: tokens.blueInk,
-                        ),
-                      ],
+            Builder(
+              builder: (context) {
+                final routeList = w?.routes ?? SchoolProfile.routes;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHead(
+                      title: 'Transport routes',
+                      trailing: '${routeList.length} buses',
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: Space.sm),
-            ],
+                    const SizedBox(height: Space.sm),
+                    for (final route in routeList) ...[
+                      Builder(
+                        builder: (context) {
+                          final riders = w?.routeRiders(route.name) ?? 0;
+                          return ShuleGlassCard(
+                            padding: const EdgeInsets.all(Space.md),
+                            child: Row(
+                              children: [
+                                const ShuleGlyph(icon: Icons.directions_bus_rounded, size: 40),
+                                const SizedBox(width: Space.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(route.name, style: Theme.of(context).textTheme.titleSmall),
+                                      Text(
+                                        '${route.vehicle} · Departs ${route.departureTime}',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                      Text(
+                                        'Driver: ${route.driver} (${route.phone})',
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                StatusPill(
+                                  label: w != null ? '$riders riders' : route.status,
+                                  background: tokens.blueWash,
+                                  foreground: tokens.blueInk,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: Space.sm),
+                    ],
+                  ],
+                );
+              },
+            ),
           ],
         ],
       );

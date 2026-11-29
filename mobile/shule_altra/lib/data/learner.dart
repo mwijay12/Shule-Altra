@@ -9,7 +9,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-/// A learner row, read-only in this pilot.
+/// A learner row, mapped cleanly from Firestore `schools/{schoolId}/students/{id}`.
 @immutable
 class Learner {
   const Learner({
@@ -24,6 +24,7 @@ class Learner {
     required this.type,
     this.stream = '',
     this.attendanceStatus = '',
+    this.photoUrl = '',
   });
 
   final String id;
@@ -42,9 +43,10 @@ class Learner {
 
   final String type;
 
-  /// Stored stream and latest attendance status; neither is inferred.
+  /// Stored stream, latest attendance status, and remote photo URL; none inferred.
   final String stream;
   final String attendanceStatus;
+  final String photoUrl;
 
   /// Read one Firestore document, tolerating the misses a real school produces:
   /// a missing name, a number stored as a string, a null field.
@@ -61,6 +63,7 @@ class Learner {
 
     final rawName = text('name');
     final className = text('class');
+    final rawType = text('type');
     return Learner(
       id: id,
       name: rawName.isEmpty ? missingName : rawName,
@@ -70,11 +73,12 @@ class Learner {
       guardianPhone: text('guardianPhone'),
       guardianEmail: text('guardianEmail'),
       balance: _money(data['balance']),
-      type: text('type'),
+      type: rawType,
       stream: data['stream'] is String ? (data['stream'] as String).trim() : '',
       attendanceStatus: data['attendanceStatus'] is String
           ? (data['attendanceStatus'] as String).trim()
           : '',
+      photoUrl: data['photoUrl'] is String ? (data['photoUrl'] as String).trim() : '',
     );
   }
 
@@ -102,8 +106,10 @@ class Learner {
   bool matches(String query) {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return true;
-    return name.toLowerCase().contains(needle) || className.toLowerCase().contains(needle) ||
-        stream.toLowerCase().contains(needle) || id.toLowerCase().contains(needle);
+    return name.toLowerCase().contains(needle) ||
+        className.toLowerCase().contains(needle) ||
+        stream.toLowerCase().contains(needle) ||
+        id.toLowerCase().contains(needle);
   }
 }
 

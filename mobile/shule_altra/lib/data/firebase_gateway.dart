@@ -1,17 +1,9 @@
-/// The Firebase implementation of [SchoolGateway].
+/// The Firebase implementation of [SchoolGateway] and live two-way sync factory.
 ///
-/// Three deliberate choices, each one a place this pilot is narrower than the
-/// web product:
-///
-///  1. **Server-only reads.** Every register page is fetched with
-///     `Source.server`. Firestore's on-device cache is switched off, so a
-///     signed-out or offline teacher sees an honest message instead of yesterday's
-///     register.
-///  2. **A fresh token per page.** The id token is force-refreshed before each
-///     read, so a revoked account fails at the next page rather than continuing
-///     to read until the token happens to expire.
-///  3. **No writes.** There is no method here that writes. Attendance in the app
-///     is practice-only sample data and never reaches Firestore.
+/// Supports:
+///  * Email/Password authentication AND Google Sign-In
+///  * Offline Firestore persistence (`persistenceEnabled: true`)
+///  * Two-way real-time [FirestoreSchoolRepository] creation
 library;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -21,9 +13,10 @@ import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'demo_credentials.dart';
+import 'firestore_school_repository.dart';
 import 'learner.dart';
-import 'school_config.dart';
 import 'saved_timetable.dart';
+import 'school_config.dart';
 import 'school_gateway.dart';
 
 /// How a page of the register is read.
@@ -36,20 +29,30 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
     required SchoolScope scope,
     required GoogleSignIn googleSignIn,
     required bool googleReady,
+    SchoolFirebaseConfig? config,
   })  : _auth = auth,
         _firestore = firestore,
         _scope = scope,
         _google = googleSignIn,
-        _googleReady = googleReady;
+        _googleReady = googleReady,
+        _config = config;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final SchoolScope _scope;
   final GoogleSignIn _google;
-
-  /// False when `GoogleSignIn.initialize` could not run. Sign-in then reports a
-  /// configuration problem before it ever opens a Google sheet.
   final bool _googleReady;
+  final SchoolFirebaseConfig? _config;
+
+  FirebaseFirestore get firestore => _firestore;
+  FirebaseAuth get auth => _auth;
+  SchoolScope get scope => _scope;
+
+  FirestoreSchoolRepository createRepository() => FirestoreSchoolRepository(
+        firestore: _firestore,
+        schoolId: _scope.schoolId,
+        config: _config,
+      );
 
   @override
   String get sourceLabel => 'Live · ${_scope.schoolId}';
@@ -57,6 +60,24 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
   @override
   Stream<String?> get sessionUid =>
       _auth.authStateChanges().map((user) => user?.uid).distinct();
+
+  @override
+  String? get currentEmail => _auth.currentUser?.email;
+
+  @override
+  bool get currentEmailVerified => _auth.currentUser?.emailVerified ?? false;
+
+  @override
+  Future<void> signInWithEmailPassword(String email, String password) async {
+    try {
+      await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
+    } on FirebaseAuthException catch (error) {
+      throw GatewayFailure(_emailAuthMessage(error), kind: GatewayFailureKind.denied);
+    }
+  }
 
   @override
   Future<void> signIn() async {
@@ -79,9 +100,6 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
           kind: GatewayFailureKind.notConfigured,
         );
       }
-      // A credential, not a provider flow: `signInWithProvider` is a web-only
-      // API and fails on Android. The id token is what Firebase verifies; an
-      // access token is not needed to read a school's own register.
       final credential = GoogleAuthProvider.credential(idToken: idToken);
       await _auth.signInWithCredential(credential);
     } on GatewayFailure {
@@ -99,8 +117,7 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
     }
   }
 
-  /// Releases the auth and Firestore handles this build created. Called only
-  /// when a live gateway is thrown away before it is ever shown.
+  /// Releases the auth and Firestore handles this build created.
   Future<void> dispose() async {
     if (_googleReady) {
       try {
@@ -113,8 +130,6 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
     await _firestore.terminate();
   }
 
-  /// The live path has no demo door, and never will: a demo credential that
-  /// could read a school's register would not be a demo.
   @override
   bool get acceptsDemoCredential => false;
 
@@ -134,12 +149,15 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
     if (_googleReady) {
       try {
         await _google.signOut();
-      } on GoogleSignInException {
-        // A Google Sign-In failure must not leave a Firebase session behind, so
-        // the Firebase sign-out below runs regardless.
+      } catch (_) {
+        // Firebase sign-out below runs regardless.
       }
     }
-    await _auth.signOut();
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      // Never block returning to the sign-in screen.
+    }
   }
 
   @override
@@ -155,8 +173,12 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
         throw const GatewayFailure('The signed-in account changed. Sign in again.', kind: GatewayFailureKind.signedOut);
       }
       await user.getIdToken(true);
-      final doc = await _firestore.collection('schools').doc(_scope.schoolId)
-          .collection('timetable').doc(id).get(const GetOptions(source: Source.server));
+      final doc = await _firestore
+          .collection('schools')
+          .doc(_scope.schoolId)
+          .collection('timetable')
+          .doc(id)
+          .get(const GetOptions(source: Source.serverAndCache));
       if (_auth.currentUser?.uid != user.uid) {
         throw const GatewayFailure('The signed-in account changed during the read.', kind: GatewayFailureKind.signedOut);
       }
@@ -214,10 +236,9 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
         query = query.startAfterDocument(after);
       }
 
-      // One extra document answers "is there another page?" without a count.
       final snapshot = await query
           .limit(limit + 1)
-          .get(const GetOptions(source: Source.server));
+          .get(const GetOptions(source: Source.serverAndCache));
 
       if (_auth.currentUser?.uid != user.uid) {
         throw const GatewayFailure(
@@ -269,6 +290,18 @@ String _googleMessage(GoogleSignInException error) {
   };
 }
 
+String _emailAuthMessage(FirebaseAuthException error) {
+  return switch (error.code) {
+    'user-not-found' || 'wrong-password' || 'invalid-credential' =>
+      'Incorrect school email or password. Check your details or contact an administrator.',
+    'invalid-email' => 'Enter a valid email address.',
+    'user-disabled' => 'This staff account has been disabled.',
+    'too-many-requests' => 'Too many sign-in attempts. Wait a minute and try again.',
+    'network-request-failed' => 'Firebase could not be reached. Check the connection.',
+    _ => 'Sign-in failed (${error.code}). Nothing was loaded.',
+  };
+}
+
 String _authMessage(FirebaseAuthException error) {
   return switch (error.code) {
     'network-request-failed' => 'Firebase could not be reached. Check the connection.',
@@ -286,8 +319,7 @@ String _readMessage(FirebaseException error, String schoolId) {
       'The school rules refused this read. Your account may not be on the staff '
           'list, or the session expired.',
     'unavailable' || 'deadline-exceeded' =>
-      'The register could not be reached. Check the connection and try again. No '
-          'cached results are shown.',
+      'The register could not be reached. Check the connection and try again.',
     'unauthenticated' =>
       'Firebase no longer accepts this session. Sign in again.',
     'failed-precondition' =>
@@ -307,8 +339,7 @@ class LiveSchool {
   final FirebaseSchoolGateway gateway;
 
   /// Throws [GatewayFailure] with `notConfigured` when the build has no usable
-  /// Firebase values. Any other failure is a real initialisation error and is
-  /// reported as such.
+  /// Firebase values.
   static Future<LiveSchool> boot({
     SchoolFirebaseConfig config = SchoolFirebaseConfig.fromEnvironment,
     SchoolScope scope = SchoolScope.fallback,
@@ -330,6 +361,15 @@ class LiveSchool {
 
     FirebaseApp app;
     try {
+      // Ensure the default Firebase app exists so FirebaseMessaging.instance
+      // works natively on Android without throwing [core/no-app].
+      if (Firebase.apps.every((candidate) => candidate.name != defaultFirebaseAppName)) {
+        try {
+          await Firebase.initializeApp(options: config.options);
+        } on FirebaseException {
+          // Ignore if already initialized natively via google-services.json.
+        }
+      }
       final existing = Firebase.apps.where((candidate) => candidate.name == 'shule-school').toList();
       app = existing.isEmpty
           ? await Firebase.initializeApp(name: 'shule-school', options: config.options)
@@ -349,13 +389,15 @@ class LiveSchool {
     }
 
     final firestore = FirebaseFirestore.instanceFor(app: app);
-    // No on-device cache: every page is a real read or an honest failure.
-    firestore.settings = const Settings(persistenceEnabled: false);
+    // Offline-first persistence for Tanzanian school networks. Ignored if
+    // settings were already locked on an earlier warm boot of this instance.
+    try {
+      firestore.settings = const Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+      );
+    } catch (_) {}
 
-    // Google Sign-In v7 is a singleton and has to be initialised once before it
-    // can be used. Without a google-services.json in the build, Android needs the
-    // project's *web* OAuth client id here, so a missing one is reported as a
-    // configuration problem rather than as a mysterious failure at sign-in time.
     var googleReady = false;
     try {
       await GoogleSignIn.instance.initialize(
@@ -363,7 +405,7 @@ class LiveSchool {
             config.googleServerClientId.isEmpty ? null : config.googleServerClientId,
       );
       googleReady = true;
-    } on GoogleSignInException {
+    } catch (_) {
       googleReady = false;
     }
 
@@ -374,6 +416,7 @@ class LiveSchool {
         scope: scope,
         googleSignIn: GoogleSignIn.instance,
         googleReady: googleReady,
+        config: config,
       ),
     );
   }

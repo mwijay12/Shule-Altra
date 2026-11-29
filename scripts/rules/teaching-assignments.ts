@@ -14,17 +14,27 @@ async function main() {
       await Promise.all([
         setDoc(doc(db, `${root}/staff/admin`), { role: 'ADMIN', active: true }),
         setDoc(doc(db, `${root}/staff/teacher`), { role: 'TEACHER', active: true }),
+        setDoc(doc(db, `${root}/staff/hostel`), { role: 'HOSTEL', active: true }),
+        setDoc(doc(db, `${root}/staff/transport`), { role: 'TRANSPORT', active: true }),
+        setDoc(doc(db, `${root}/staff/canteen`), { role: 'CANTEEN', active: true }),
         setDoc(doc(db, `${root}/staff/inactive`), { role: 'TEACHER', active: false }),
         setDoc(doc(db, `${root}/staff/other`), { role: 'TEACHER', active: true }),
         setDoc(doc(db, `${root}/timetable/schedule-form-1-a`), { schemaVersion: 1, className: 'Form 1', stream: 'A', slots: { monday_p1: { subject: 'Mathematics', teacher: 'Teacher', room: '' } } }),
-        setDoc(doc(db, `${root}/students/s1`), { class: 'Form 1', name: 'Test learner' }),
-        setDoc(doc(db, `${root}/students/s2`), { class: 'Form 2', name: 'Test learner 2' }),
+        setDoc(doc(db, `${root}/students/s1`), { class: 'Form 1', name: 'Test learner', balance: 100000 }),
+        setDoc(doc(db, `${root}/students/s2`), { class: 'Form 2', name: 'Test learner 2', balance: 50000 }),
+        setDoc(doc(db, `${root}/hostels/kilimanjaro`), { name: 'Kilimanjaro Wing', capacity: 96 }),
+        setDoc(doc(db, `${root}/routes/route-01`), { name: 'Mbezi Beach - Kawe', capacity: 49 }),
+        setDoc(doc(db, `${root}/canteen_sales/sale-001`), { studentId: 's1', item: 'Balanced lunch', amount: 2500 }),
+        setDoc(doc(db, `${root}/transactions/tx-1`), { studentId: 's1', amount: 50000, status: 'Verified' }),
         setDoc(doc(db, `${root}/staff/teacher/teachingAssignments/Form 1|Mathematics`), { className: 'Form 1', subject: 'Mathematics' }),
         setDoc(doc(db, `${root}/staff/inactive/teachingAssignments/Form 1|Mathematics`), { className: 'Form 1', subject: 'Mathematics' }),
       ])
     })
     const admin = env.authenticatedContext('admin').firestore()
     const teacher = env.authenticatedContext('teacher').firestore()
+    const hostel = env.authenticatedContext('hostel').firestore()
+    const transport = env.authenticatedContext('transport').firestore()
+    const canteen = env.authenticatedContext('canteen').firestore()
     const inactive = env.authenticatedContext('inactive').firestore()
     const other = env.authenticatedContext('other').firestore()
     const anonymous = env.unauthenticatedContext().firestore()
@@ -96,6 +106,66 @@ async function main() {
     await assertFails(updateDoc(doc(admin, roleHistoryPath), { reason: 'Changed' }))
     await assertFails(deleteDoc(doc(admin, roleHistoryPath)))
     await assertFails(getDoc(doc(teacher, roleHistoryPath)))
+
+    // Mobile operational roles (HOSTEL, TRANSPORT, CANTEEN) & role transition log
+    const opRoleChangePath = `${root}/staffRoleChanges/change-op`
+    const opRoleChange = { staffId: 'hostel', from: 'HOSTEL', to: 'TRANSPORT', reason: 'Reassigned to transport desk', actorUid: 'admin', createdAt: serverTimestamp() }
+    await assertSucceeds(setDoc(doc(admin, opRoleChangePath), opRoleChange))
+    await assertFails(updateDoc(doc(admin, opRoleChangePath), { reason: 'Edited' }))
+    await assertFails(deleteDoc(doc(admin, opRoleChangePath)))
+
+    await assertSucceeds(getDoc(doc(hostel, `${root}/students/s1`)))
+    await assertSucceeds(setDoc(doc(hostel, `${root}/hostels/kilimanjaro`), { name: 'Kilimanjaro Wing', capacity: 100 }))
+    await assertFails(getDoc(doc(hostel, `${root}/transactions/tx-1`)))
+    await assertFails(getDoc(doc(hostel, gradePath)))
+    await assertFails(setDoc(doc(hostel, `${root}/routes/route-01`), { name: 'Hijacked' }))
+    await assertFails(setDoc(doc(hostel, `${root}/canteen_sales/sale-002`), { item: 'Snack', amount: 500 }))
+    await assertFails(updateDoc(doc(hostel, `${root}/students/s1`), { balance: 0 }))
+
+    await assertSucceeds(getDoc(doc(transport, `${root}/students/s1`)))
+    await assertSucceeds(setDoc(doc(transport, `${root}/routes/route-01`), { name: 'Mbezi Beach - Kawe', capacity: 52 }))
+    await assertFails(getDoc(doc(transport, `${root}/transactions/tx-1`)))
+    await assertFails(getDoc(doc(transport, gradePath)))
+    await assertFails(setDoc(doc(transport, `${root}/hostels/kilimanjaro`), { name: 'Hijacked' }))
+    await assertFails(setDoc(doc(transport, `${root}/canteen_sales/sale-002`), { item: 'Snack', amount: 500 }))
+
+    await assertSucceeds(getDoc(doc(canteen, `${root}/students/s1`)))
+    await assertSucceeds(setDoc(doc(canteen, `${root}/canteen_sales/sale-002`), { studentId: 's1', item: 'Balanced lunch', amount: 2500 }))
+    await assertFails(getDoc(doc(canteen, `${root}/transactions/tx-1`)))
+    await assertFails(getDoc(doc(canteen, gradePath)))
+    await assertFails(setDoc(doc(canteen, `${root}/hostels/kilimanjaro`), { name: 'Hijacked' }))
+    await assertFails(setDoc(doc(canteen, `${root}/routes/route-01`), { name: 'Hijacked' }))
+
+    // Staff FCM device token subcollection
+    const devicePath = `${root}/staff/teacher/devices/tok-1`
+    const devicePayload = { token: 'fcm_sample_token_12345', platform: 'android', updatedAt: serverTimestamp() }
+    await assertSucceeds(setDoc(doc(teacher, devicePath), devicePayload))
+    await assertSucceeds(getDoc(doc(teacher, devicePath)))
+    await assertFails(setDoc(doc(other, devicePath), devicePayload))
+    await assertFails(getDoc(doc(other, devicePath)))
+    await assertFails(deleteDoc(doc(other, devicePath)))
+    await assertSucceeds(deleteDoc(doc(teacher, devicePath)))
+
+    // Live school announcements & broadcast notifications
+    const announcementPath = `${root}/announcements/ann-1`
+    const announcement = {
+      title: 'Term 2 Assembly',
+      body: 'Morning parade begins at 07:30 in the main hall.',
+      audience: 'All Guardians & Staff',
+      createdBy: 'Teacher One',
+      createdByUid: 'teacher',
+      createdAt: serverTimestamp(),
+    }
+    await assertFails(setDoc(doc(teacher, `${root}/announcements/bad-uid`), { ...announcement, createdByUid: 'admin' }))
+    await assertFails(setDoc(doc(teacher, `${root}/announcements/extra`), { ...announcement, extra: true }))
+    await assertFails(setDoc(doc(anonymous, `${root}/announcements/outsider`), { ...announcement, createdByUid: 'anon' }))
+    await assertSucceeds(setDoc(doc(teacher, announcementPath), announcement))
+    await assertSucceeds(getDoc(doc(hostel, announcementPath)))
+    await assertSucceeds(getDoc(doc(canteen, announcementPath)))
+    await assertFails(getDoc(doc(anonymous, announcementPath)))
+    await assertFails(deleteDoc(doc(teacher, announcementPath)))
+    await assertSucceeds(deleteDoc(doc(admin, announcementPath)))
+
     const sidebarPath = `${root}/config/sidebar`
     await assertFails(setDoc(doc(teacher, sidebarPath), { hidden: ['finance'], revision: 1 }))
     await assertSucceeds(setDoc(doc(admin, sidebarPath), { hidden: ['finance'], revision: 1 }))

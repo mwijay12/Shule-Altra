@@ -10,11 +10,83 @@
 /// petty cash expenses, NECTA O-Level grades, and live audit trail.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'demo_account.g.dart';
 import 'demo_credentials.dart';
 import 'learner.dart';
+import 'school_repository.dart';
+
+enum SyncStatus { demo, synced, syncing, offline, error }
+
+@immutable
+class SchoolIdentity {
+  const SchoolIdentity({
+    required this.name,
+    required this.shortName,
+    required this.motto,
+    required this.address,
+    required this.district,
+    required this.region,
+    required this.contactEmail,
+    required this.contactPhone,
+    required this.centerId,
+    this.logo = '',
+  });
+
+  final String name;
+  final String shortName;
+  final String motto;
+  final String address;
+  final String district;
+  final String region;
+  final String contactEmail;
+  final String contactPhone;
+  final String centerId;
+  final String logo;
+
+  static const fallback = SchoolIdentity(
+    name: 'SHULE ALTRA',
+    shortName: 'Shule Altra',
+    motto: 'Elimu Kwanza · Excellence & Discipline',
+    address: 'Plot 45, Ali Hassan Mwinyi Road',
+    district: 'Kinondoni',
+    region: 'Dar es Salaam',
+    contactEmail: 'info@shulealtra.ac.tz',
+    contactPhone: '+255 712 410 100',
+    centerId: 'Reg. TZ-SHULE-ALTRA-2026',
+  );
+
+  String get locationLabel {
+    final parts = <String>[
+      if (district.trim().isNotEmpty) district.trim(),
+      if (region.trim().isNotEmpty) region.trim(),
+    ];
+    return parts.isEmpty ? 'Kinondoni, Dar es Salaam · TZ' : '${parts.join(', ')} · TZ';
+  }
+
+  factory SchoolIdentity.fromDocument(Map<String, dynamic> data) {
+    String text(String key, String alt) {
+      final v = data[key];
+      return v is String && v.trim().isNotEmpty ? v.trim() : alt;
+    }
+
+    return SchoolIdentity(
+      name: text('name', fallback.name),
+      shortName: text('shortName', fallback.shortName),
+      motto: text('motto', fallback.motto),
+      address: text('address', fallback.address),
+      district: text('district', fallback.district),
+      region: text('region', fallback.region),
+      contactEmail: text('contactEmail', fallback.contactEmail),
+      contactPhone: text('contactPhone', fallback.contactPhone),
+      centerId: text('centerId', fallback.centerId),
+      logo: data['logo'] is String ? (data['logo'] as String).trim() : '',
+    );
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /*  Exact Mulberry32 PRNG matching JavaScript Math.imul & >>> 0               */
@@ -370,6 +442,7 @@ class SchoolAnnouncement {
     required this.audience,
     required this.timeLabel,
     required this.unread,
+    this.createdByUid = '',
   });
 
   final String id;
@@ -378,6 +451,7 @@ class SchoolAnnouncement {
   final String audience;
   final String timeLabel;
   final bool unread;
+  final String createdByUid;
 
   SchoolAnnouncement copyWith({bool? unread}) => SchoolAnnouncement(
         id: id,
@@ -386,50 +460,60 @@ class SchoolAnnouncement {
         audience: audience,
         timeLabel: timeLabel,
         unread: unread ?? this.unread,
+        createdByUid: createdByUid,
       );
 }
 
 @immutable
 class HostelWing {
   const HostelWing({
+    this.id = '',
     required this.name,
     required this.type,
     required this.warden,
     required this.block,
     required this.rooms,
     required this.capacity,
+    this.status = 'Operational',
   });
 
+  final String id;
   final String name;
   final String type;
   final String warden;
   final String block;
   final int rooms;
   final int capacity;
+  final String status;
 }
 
 @immutable
 class TransportRoute {
   const TransportRoute({
+    this.id = '',
     required this.name,
     required this.driver,
     required this.phone,
     required this.vehicle,
     required this.status,
     required this.departureTime,
+    this.capacity = 49,
   });
 
+  final String id;
   final String name;
   final String driver;
   final String phone;
   final String vehicle;
   final String status;
   final String departureTime;
+  final int capacity;
 }
 
 @immutable
 class SchoolAsset {
   const SchoolAsset({
+    this.id = '',
     required this.tag,
     required this.name,
     required this.category,
@@ -439,6 +523,7 @@ class SchoolAsset {
     required this.value,
   });
 
+  final String id;
   final String tag;
   final String name;
   final String category;
@@ -757,6 +842,30 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<AuditEntry> _auditTrail = <AuditEntry>[];
   final List<StaffMember> _staff = <StaffMember>[];
 
+  SchoolRepository? _liveRepo;
+  SyncStatus _syncStatus = SyncStatus.demo;
+  SchoolIdentity _identity = SchoolIdentity.fallback;
+  List<HostelWing> _hostels = List<HostelWing>.of(SchoolProfile.hostels);
+  List<TransportRoute> _routes = List<TransportRoute>.of(SchoolProfile.routes);
+  final Set<String> _teachingAssignments = <String>{};
+  String? _lastSyncError;
+  final List<StreamSubscription<dynamic>> _coreSubs = <StreamSubscription<dynamic>>[];
+  final List<StreamSubscription<dynamic>> _roleSubs = <StreamSubscription<dynamic>>[];
+  final Set<String> _seenAnnouncementIds = <String>{};
+  bool _announcementsInitialized = false;
+  final Set<String> _seenTransactionIds = <String>{};
+  bool _transactionsInitialized = false;
+  void Function(String title, String body)? onLiveNotification;
+  bool _disposed = false;
+
+  bool get isLive => _liveRepo != null;
+  SyncStatus get syncStatus => _syncStatus;
+  SchoolIdentity get identity => _identity;
+  List<HostelWing> get hostels => List.unmodifiable(_hostels);
+  List<TransportRoute> get routes => List.unmodifiable(_routes);
+  Set<String> get teachingAssignments => Set.unmodifiable(_teachingAssignments);
+  String? get lastSyncError => _lastSyncError;
+
   DemoRoleAccount get activeStaff => _activeStaff;
   RoleAccess get access => RoleAccess.forRole(_activeStaff.role);
   List<StaffMember> get staffRoster => List.unmodifiable(_staff);
@@ -769,6 +878,360 @@ class SchoolWorkspace extends ChangeNotifier {
   List<SchoolAnnouncement> get announcements => List.unmodifiable(_announcements);
   List<AuditEntry> get auditTrail => List.unmodifiable(_auditTrail);
   int get unreadAnnouncements => _announcements.where((a) => a.unread).length;
+
+  /// Connects [SchoolWorkspace] to a live [SchoolRepository] and starts
+  /// role-scoped real-time two-way sync. Returns the resolved staff profile,
+  /// or null if the signed-in account is missing/inactive in Firestore.
+  Future<DemoRoleAccount?> attachLiveRepository(
+    SchoolRepository repo, {
+    required String uid,
+    String? email,
+    bool emailVerified = false,
+  }) async {
+    await detachLiveRepository(reseedDemo: false);
+    _liveRepo = repo;
+    _syncStatus = SyncStatus.syncing;
+    _lastSyncError = null;
+    _clearAllData();
+    _hostels = <HostelWing>[];
+    _routes = <TransportRoute>[];
+    notifyListeners();
+
+    _coreSubs.add(
+      repo.syncStatus.listen((next) {
+        if (_disposed || _liveRepo != repo) return;
+        _syncStatus = next;
+        notifyListeners();
+      }),
+    );
+
+    final resolved = Completer<DemoRoleAccount?>();
+    String? subscribedRole;
+
+    _coreSubs.add(
+      repo
+          .watchCurrentStaff(uid, email: email, emailVerified: emailVerified)
+          .listen(
+        (account) {
+          if (_disposed || _liveRepo != repo) return;
+          if (account == null) {
+            _lastSyncError =
+                'Your account (${email ?? uid}) is not on this school\'s active staff register.';
+            if (!resolved.isCompleted) resolved.complete(null);
+            unawaited(detachLiveRepository(reseedDemo: false, clearError: false));
+            return;
+          }
+
+          _activeStaff = account;
+          _lastSyncError = null;
+          if (subscribedRole != account.role) {
+            subscribedRole = account.role;
+            _subscribeForRole(repo, uid, account.role);
+          }
+          if (!resolved.isCompleted) resolved.complete(account);
+          notifyListeners();
+        },
+        onError: (Object error) {
+          if (_disposed || _liveRepo != repo) return;
+          _lastSyncError = 'Could not verify staff access ($error).';
+          _syncStatus = SyncStatus.error;
+          if (!resolved.isCompleted) resolved.complete(null);
+          notifyListeners();
+        },
+      ),
+    );
+
+    return resolved.future;
+  }
+
+  void _subscribeForRole(SchoolRepository repo, String uid, String role) {
+    for (final sub in _roleSubs) {
+      unawaited(sub.cancel());
+    }
+    _roleSubs.clear();
+
+    final roleAccess = RoleAccess.forRole(role);
+    final todayIso = DateTime.now().toIso8601String().split('T').first;
+
+    void onStreamError(Object error) {
+      if (_disposed || _liveRepo != repo) return;
+      _lastSyncError = error.toString();
+      _syncStatus = SyncStatus.error;
+      notifyListeners();
+    }
+
+    _roleSubs.add(
+      repo.watchIdentity().listen((id) {
+        if (_disposed || _liveRepo != repo) return;
+        _identity = id;
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+
+    _roleSubs.add(
+      repo.watchStudents().listen((records) {
+        if (_disposed || _liveRepo != repo) return;
+        _learners
+          ..clear()
+          ..addAll(records.map((r) => r.learner));
+        _extras.clear();
+        for (final r in records) {
+          _extras[r.learner.id] = r.extra;
+          if (r.learner.attendanceStatus.isNotEmpty) {
+            _attendance[r.learner.id] = r.learner.attendanceStatus;
+          }
+        }
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+
+    if (roleAccess.canViewAcademics) {
+      _roleSubs.add(
+        repo.watchAttendanceForDate(todayIso).listen((attMap) {
+          if (_disposed || _liveRepo != repo) return;
+          for (final entry in attMap.entries) {
+            _attendance[entry.key] = entry.value;
+          }
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+      _roleSubs.add(
+        repo.watchGrades().listen((gradeMap) {
+          if (_disposed || _liveRepo != repo) return;
+          _scores
+            ..clear()
+            ..addAll(gradeMap);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+      if (role.toUpperCase() == 'TEACHER') {
+        _roleSubs.add(
+          repo.watchTeachingAssignments(uid).listen((set) {
+            if (_disposed || _liveRepo != repo) return;
+            _teachingAssignments
+              ..clear()
+              ..addAll(set);
+            notifyListeners();
+          }, onError: onStreamError),
+        );
+      }
+    }
+
+    if (roleAccess.canViewFinance) {
+      _roleSubs.add(
+        repo.watchTransactions().listen((txs) {
+          if (_disposed || _liveRepo != repo) return;
+          if (_transactionsInitialized) {
+            for (final tx in txs) {
+              if (_seenTransactionIds.add(tx.id) &&
+                  !tx.recordedBy.toLowerCase().contains(_activeStaff.fullName.toLowerCase())) {
+                onLiveNotification?.call(
+                  'Fee payment · ${tx.studentName}',
+                  'TZS ${tx.amount.round()} via ${tx.paymentMethod}',
+                );
+              }
+            }
+          } else {
+            for (final tx in txs) {
+              _seenTransactionIds.add(tx.id);
+            }
+            _transactionsInitialized = true;
+          }
+          _transactions
+            ..clear()
+            ..addAll(txs);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+      _roleSubs.add(
+        repo.watchPettyCash().listen((expenses) {
+          if (_disposed || _liveRepo != repo) return;
+          _pettyCash
+            ..clear()
+            ..addAll(expenses);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canViewInventory) {
+      _roleSubs.add(
+        repo.watchAssets().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _assets
+            ..clear()
+            ..addAll(list);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canViewHostels) {
+      _roleSubs.add(
+        repo.watchHostels().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _hostels = list;
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canViewTransport) {
+      _roleSubs.add(
+        repo.watchRoutes().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _routes = list;
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canViewCanteen) {
+      _roleSubs.add(
+        repo.watchCanteenSales().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _canteenSales
+            ..clear()
+            ..addAll(list);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canManageStaff ||
+        roleAccess.canViewAcademics ||
+        roleAccess.canViewFinance) {
+      _roleSubs.add(
+        repo.watchStaff().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _staff
+            ..clear()
+            ..addAll(list);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    if (roleAccess.canViewAudit) {
+      _roleSubs.add(
+        repo.watchAudit().listen((list) {
+          if (_disposed || _liveRepo != repo) return;
+          _auditTrail
+            ..clear()
+            ..addAll(list);
+          notifyListeners();
+        }, onError: onStreamError),
+      );
+    }
+
+    _roleSubs.add(
+      repo.watchAnnouncements().listen((list) {
+        if (_disposed || _liveRepo != repo) return;
+        if (_announcementsInitialized) {
+          for (final item in list) {
+            if (_seenAnnouncementIds.add(item.id) &&
+                item.createdByUid != _activeStaff.uid) {
+              onLiveNotification?.call(
+                '${item.title} · ${item.audience}',
+                item.body,
+              );
+            }
+          }
+        } else {
+          for (final item in list) {
+            _seenAnnouncementIds.add(item.id);
+          }
+          _announcementsInitialized = true;
+        }
+        _announcements
+          ..clear()
+          ..addAll(list);
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+  }
+
+  /// Tears down all active live Firestore stream subscriptions and optionally
+  /// restores the offline sample dataset.
+  Future<void> detachLiveRepository({
+    bool reseedDemo = true,
+    bool clearError = true,
+  }) async {
+    for (final sub in _roleSubs) {
+      await sub.cancel();
+    }
+    _roleSubs.clear();
+    for (final sub in _coreSubs) {
+      await sub.cancel();
+    }
+    _coreSubs.clear();
+
+    _liveRepo?.dispose();
+    _liveRepo = null;
+    _teachingAssignments.clear();
+    _identity = SchoolIdentity.fallback;
+    _syncStatus = SyncStatus.demo;
+    if (clearError) {
+      _lastSyncError = null;
+    }
+    _clearAllData();
+
+    if (reseedDemo) {
+      _hostels = List<HostelWing>.of(SchoolProfile.hostels);
+      _routes = List<TransportRoute>.of(SchoolProfile.routes);
+      _activeStaff = SchoolProfile.demoRoles.first;
+      _seedFromWebsiteAlgorithm();
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  void _clearAllData() {
+    _learners.clear();
+    _extras.clear();
+    _photos.clear();
+    _scores.clear();
+    _attendance.clear();
+    _transactions.clear();
+    _assets.clear();
+    _canteenSales.clear();
+    _pettyCash.clear();
+    _announcements.clear();
+    _auditTrail.clear();
+    _staff.clear();
+    _seenAnnouncementIds.clear();
+    _announcementsInitialized = false;
+    _seenTransactionIds.clear();
+    _transactionsInitialized = false;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final sub in _roleSubs) {
+      unawaited(sub.cancel());
+    }
+    _roleSubs.clear();
+    for (final sub in _coreSubs) {
+      unawaited(sub.cancel());
+    }
+    _coreSubs.clear();
+    _liveRepo?.dispose();
+    _liveRepo = null;
+    super.dispose();
+  }
+
+  void _runLiveWrite(Future<void> Function(SchoolRepository repo) task) {
+    final repo = _liveRepo;
+    if (repo == null) return;
+    unawaited(
+      task(repo).catchError((Object error) {
+        if (_disposed || _liveRepo != repo) return;
+        _lastSyncError = error.toString();
+        _syncStatus = SyncStatus.error;
+        notifyListeners();
+      }),
+    );
+  }
 
   void setActiveStaff(DemoRoleAccount role) {
     _activeStaff = role;
@@ -800,6 +1263,7 @@ class SchoolWorkspace extends ChangeNotifier {
     _staff.insert(0, member);
     _logAudit('Added staff account', '${member.fullName} (${member.role} · ${member.department})');
     notifyListeners();
+    _runLiveWrite((repo) => repo.addStaffMember(member));
     return member;
   }
 
@@ -813,13 +1277,25 @@ class SchoolWorkspace extends ChangeNotifier {
     final idx = _staff.indexWhere((s) => s.id == staffId);
     if (idx == -1) return;
     final current = _staff[idx];
+    final nextRole = role.toUpperCase();
     _staff[idx] = current.copyWith(
-      role: role.toUpperCase(),
+      role: nextRole,
       department: department.trim(),
       title: title ?? current.title,
     );
-    _logAudit('Updated staff role', '${current.fullName} -> ${role.toUpperCase()} ($department)');
+    _logAudit('Updated staff role', '${current.fullName} -> $nextRole ($department)');
     notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.updateStaffRole(
+        staffId: staffId,
+        previousRole: current.role,
+        nextRole: nextRole,
+        department: department,
+        reason: 'Updated via Shule Altra mobile staff desk',
+        actorUid: _activeStaff.uid,
+        title: title,
+      ),
+    );
   }
 
   /// Admin people-management: suspend or reactivate a staff account.
@@ -834,6 +1310,7 @@ class SchoolWorkspace extends ChangeNotifier {
       '${current.fullName} (${current.staffNo})',
     );
     notifyListeners();
+    _runLiveWrite((repo) => repo.toggleStaffStatus(staffId: staffId, active: nextActive));
   }
 
   LearnerExtra extraFor(String learnerId) =>
@@ -855,6 +1332,7 @@ class SchoolWorkspace extends ChangeNotifier {
     _photos[learnerId] = bytes;
     _logAudit('Updated passport photo', learnerId);
     notifyListeners();
+    _runLiveWrite((repo) => repo.uploadStudentPhoto(studentId: learnerId, bytes: bytes));
   }
 
   String attendanceFor(String learnerId) => _attendance[learnerId] ?? 'Present';
@@ -862,9 +1340,10 @@ class SchoolWorkspace extends ChangeNotifier {
   void setAttendance(String learnerId, String status) {
     _attendance[learnerId] = status;
     final idx = _learners.indexWhere((row) => row.id == learnerId);
+    Learner? updated;
     if (idx != -1) {
       final current = _learners[idx];
-      _learners[idx] = Learner(
+      updated = Learner(
         id: current.id,
         name: current.name,
         className: current.className,
@@ -876,19 +1355,36 @@ class SchoolWorkspace extends ChangeNotifier {
         type: current.type,
         stream: current.stream,
         attendanceStatus: status,
+        photoUrl: current.photoUrl,
       );
+      _learners[idx] = updated;
       _logAudit('Marked attendance $status', '${current.name} (${current.id})');
     }
     notifyListeners();
+    if (updated != null) {
+      final todayIso = DateTime.now().toIso8601String().split('T').first;
+      final target = updated;
+      _runLiveWrite(
+        (repo) => repo.markAttendance(
+          studentId: target.id,
+          studentName: target.name,
+          className: target.className,
+          isoDate: todayIso,
+          status: status,
+          recordedBy: _activeStaff.fullName,
+        ),
+      );
+    }
   }
 
   void markClassPresent(String className) {
     var count = 0;
+    final targets = <Learner>[];
     for (var i = 0; i < _learners.length; i++) {
       final row = _learners[i];
       if (className == 'All' || row.className == className) {
         _attendance[row.id] = 'Present';
-        _learners[i] = Learner(
+        final next = Learner(
           id: row.id,
           name: row.name,
           className: row.className,
@@ -900,12 +1396,25 @@ class SchoolWorkspace extends ChangeNotifier {
           type: row.type,
           stream: row.stream,
           attendanceStatus: 'Present',
+          photoUrl: row.photoUrl,
         );
+        _learners[i] = next;
+        targets.add(next);
         count++;
       }
     }
     _logAudit('Marked matching present', '$className ($count learners)');
     notifyListeners();
+    if (targets.isNotEmpty) {
+      final todayIso = DateTime.now().toIso8601String().split('T').first;
+      _runLiveWrite(
+        (repo) => repo.markClassPresent(
+          targets: targets,
+          isoDate: todayIso,
+          recordedBy: _activeStaff.fullName,
+        ),
+      );
+    }
   }
 
   int get boarderCount => _learners.where((l) => l.type == 'Boarder').length;
@@ -980,13 +1489,39 @@ class SchoolWorkspace extends ChangeNotifier {
   NectaDivisionResult resultFor(String learnerId) =>
       NectaGrading.evaluate(_scores[learnerId] ?? const <String, int>{});
 
-  void updateScore(String learnerId, String subject, int score) {
+  void updateScore(
+    String learnerId,
+    String subject,
+    int score, {
+    String term = 'Term 2',
+    String examType = 'Annual',
+    String academicYear = '2026',
+  }) {
     final clamped = score.clamp(0, 100);
     final current = Map<String, int>.from(_scores[learnerId] ?? const <String, int>{});
     current[subject] = clamped;
     _scores[learnerId] = current;
     _logAudit('Updated $subject score to $clamped%', learnerId);
     notifyListeners();
+
+    final idx = _learners.indexWhere((l) => l.id == learnerId);
+    if (idx != -1) {
+      final student = _learners[idx];
+      _runLiveWrite(
+        (repo) => repo.recordGrade(
+          studentId: student.id,
+          studentName: student.name,
+          className: student.className,
+          subject: subject,
+          score: clamped,
+          term: term,
+          examType: examType,
+          academicYear: academicYear,
+          recordedBy: _activeStaff.fullName,
+          recordedByUid: _activeStaff.uid,
+        ),
+      );
+    }
   }
 
   Learner enrolLearner({
@@ -1019,17 +1554,22 @@ class SchoolWorkspace extends ChangeNotifier {
       stream: stream,
       attendanceStatus: 'Present',
     );
-    _learners.insert(0, learner);
-    _extras[id] = LearnerExtra(
+    final extra = LearnerExtra(
       expectedFee: fee,
       arrears: 0,
       totalPaid: 0,
       conductPoints: 100,
-      hostel: isBoarder ? (hostel ?? SchoolProfile.hostels.first.name) : '',
-      route: isBoarder ? '' : (route ?? SchoolProfile.routes.first.name),
+      hostel: isBoarder
+          ? (hostel ?? (_hostels.isNotEmpty ? _hostels.first.name : SchoolProfile.hostels.first.name))
+          : '',
+      route: isBoarder
+          ? ''
+          : (route ?? (_routes.isNotEmpty ? _routes.first.name : SchoolProfile.routes.first.name)),
       lastAttendanceUpdate: '08:15',
       gender: 'Female',
     );
+    _learners.insert(0, learner);
+    _extras[id] = extra;
     _attendance[id] = 'Present';
     if (photoBytes != null) _photos[id] = photoBytes;
     _scores[id] = <String, int>{
@@ -1048,6 +1588,13 @@ class SchoolWorkspace extends ChangeNotifier {
     );
     _logAudit('Enrolled new learner', '${learner.name} ($id · $className)');
     notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.enrollStudent(
+        learner: learner,
+        extra: extra,
+        photoBytes: photoBytes,
+      ),
+    );
     return learner;
   }
 
@@ -1075,6 +1622,7 @@ class SchoolWorkspace extends ChangeNotifier {
       type: learner.type,
       stream: learner.stream,
       attendanceStatus: learner.attendanceStatus,
+      photoUrl: learner.photoUrl,
     );
     final prevExtra = extraFor(learner.id);
     _extras[learner.id] = prevExtra.copyWith(totalPaid: prevExtra.totalPaid + amount);
@@ -1092,13 +1640,23 @@ class SchoolWorkspace extends ChangeNotifier {
       paymentMethod: paymentMethod,
       controlNumber: ref,
       status: 'Verified',
-      recordedBy: 'Accounts office',
+      recordedBy: _activeStaff.fullName,
       dateLabel: 'Today',
       sortOrder: -_transactions.length - 1,
     );
     _transactions.insert(0, tx);
     _logAudit('Recorded Verified payment', '${learner.name} · TZS ${amount.round()} ($ref)');
     notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.recordFeePayment(
+        studentId: learner.id,
+        amount: amount,
+        feeType: feeType,
+        paymentMethod: paymentMethod,
+        recordedBy: _activeStaff.fullName,
+        controlNumber: controlNumber,
+      ),
+    );
     return tx;
   }
 
@@ -1109,6 +1667,7 @@ class SchoolWorkspace extends ChangeNotifier {
     _transactions[idx] = tx.copyWith(status: status);
     _logAudit('Updated ledger status to $status', '${tx.controlNumber} · ${tx.studentName}');
     notifyListeners();
+    _runLiveWrite((repo) => repo.updateTransactionStatus(txId: txId, status: status));
   }
 
   void recordCanteenSale({
@@ -1128,6 +1687,73 @@ class SchoolWorkspace extends ChangeNotifier {
     );
     _logAudit('Canteen basket sale', '${learner.name} · ${menuItem.item}');
     notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.recordCanteenSale(
+        learner: learner,
+        menuItem: menuItem,
+        recordedBy: _activeStaff.fullName,
+      ),
+    );
+  }
+
+  void updateHostel(HostelWing hostel) {
+    final idx = _hostels.indexWhere((h) => h.name == hostel.name || (h.id.isNotEmpty && h.id == hostel.id));
+    if (idx != -1) {
+      _hostels[idx] = hostel;
+    } else {
+      _hostels = <HostelWing>[..._hostels, hostel];
+    }
+    _logAudit('Updated hostel wing', hostel.name);
+    notifyListeners();
+    _runLiveWrite((repo) => repo.updateHostel(hostel));
+  }
+
+  void updateRoute(TransportRoute route) {
+    final idx = _routes.indexWhere((r) => r.name == route.name || (r.id.isNotEmpty && r.id == route.id));
+    if (idx != -1) {
+      _routes[idx] = route;
+    } else {
+      _routes = <TransportRoute>[..._routes, route];
+    }
+    _logAudit('Updated transport route', route.name);
+    notifyListeners();
+    _runLiveWrite((repo) => repo.updateRoute(route));
+  }
+
+  void recordExpense({
+    required String category,
+    required String description,
+    required int amount,
+    String payee = '',
+    String reference = '',
+  }) {
+    final todayIso = DateTime.now().toIso8601String().split('T').first;
+    _pettyCash.insert(
+      0,
+      PettyCashExpense(
+        id: 'exp-${DateTime.now().millisecondsSinceEpoch}',
+        department: _activeStaff.department,
+        category: category,
+        description: description,
+        amount: amount.toDouble(),
+        status: 'Approved',
+        dateLabel: 'Today',
+      ),
+    );
+    _logAudit('Recorded expense', '$category · TZS $amount ($description)');
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.recordExpense(
+        date: todayIso,
+        category: category,
+        description: description,
+        amount: amount,
+        payee: payee,
+        reference: reference,
+        recordedByUid: _activeStaff.uid,
+        recordedByEmail: _activeStaff.email,
+      ),
+    );
   }
 
   void markAllAnnouncementsRead() {
@@ -1147,10 +1773,20 @@ class SchoolWorkspace extends ChangeNotifier {
         audience: audience,
         timeLabel: 'Just now',
         unread: true,
+        createdByUid: _activeStaff.uid,
       ),
     );
     _logAudit('Sent communication broadcast', '$title ($audience)');
     notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.publishAnnouncement(
+        title: title,
+        body: body,
+        audience: audience,
+        createdBy: _activeStaff.fullName,
+        createdByUid: _activeStaff.uid,
+      ),
+    );
   }
 
   void _logAudit(String action, String target) {

@@ -4,10 +4,6 @@
 /// `firebase_gateway.dart` and the sample preview in `sample_gateway.dart`, and
 /// the screens cannot tell the difference. Widget tests use a fake, so the UI is
 /// tested without a network, a project or an account.
-///
-/// What a gateway may and may not promise, stated once: this pilot is **online
-/// and read-only**. Nothing here writes, queues, retries in the background or
-/// shows cached learner data as if it were current.
 library;
 
 import 'demo_credentials.dart';
@@ -59,8 +55,22 @@ abstract class SchoolGateway {
   /// The signed-in uid, or null. Emits on sign-in, sign-out and account change.
   Stream<String?> get sessionUid;
 
+  /// Email of the currently authenticated user, if available.
+  String? get currentEmail => null;
+
+  /// Whether the authenticated user's email address is verified.
+  bool get currentEmailVerified => false;
+
   /// Sign in with the Google account the school already uses.
   Future<void> signIn();
+
+  /// Sign in with school email & password on the live Firebase project.
+  Future<void> signInWithEmailPassword(String email, String password) async {
+    throw const GatewayFailure(
+      'This data source does not support live email/password authentication.',
+      kind: GatewayFailureKind.notConfigured,
+    );
+  }
 
   /// Whether this gateway also accepts the demo credential.
   ///

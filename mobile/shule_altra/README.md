@@ -156,22 +156,37 @@ What that credential can and cannot do, stated plainly:
 - `test/demo_sign_in_test.dart` holds all of the above: wrong passwords, a
   gateway that has no demo door, and the build flag.
 
-### The live path
+### The live path (Real-Time Two-Way Sync + Offline Persistence)
 
-Build with the public client identifiers of **your** Firebase project:
+Live mode connects the Flutter app to the exact same Cloud Firestore backend (`schools/school-001/...`) used by the Next.js web dashboard, with:
+
+- **Two-way `snapshots()` streams** scoped strictly to the signed-in staff role (`ADMIN`, `TEACHER`, `BURSAR`, `HOSTEL`, `TRANSPORT`, `CANTEEN`).
+- **Offline-first persistence** (`Settings(persistenceEnabled: true)`), queuing writes locally when the phone loses network and syncing automatically on reconnect.
+- **Email/Password + Google Sign-In**, resolving staff roles from `schools/{schoolId}/staff/{uid}` (or verified install owner).
+- **Atomic fee transactions** (`runTransaction`), deterministic attendance/grade document IDs, SHA-256 hash-chained audit logging, Cloudinary/Storage passport photo uploads, and FCM push token registration.
+
+Register the Android app on Firebase (after confirming with the project owner):
+
+```bash
+firebase apps:create android com.shulealtra.shule_altra_mobile --project studio-2181801796-1fa72
+```
+
+Then build with the public client identifiers of **your** Firebase project (and optional Cloudinary unsigned upload preset for Spark-plan photo uploads):
 
 ```bash
 flutter run \
-  --dart-define=FIREBASE_PROJECT_ID=YOUR_PROJECT_ID \
-  --dart-define=FIREBASE_EXPECTED_PROJECT_ID=YOUR_PROJECT_ID \
+  --dart-define=FIREBASE_PROJECT_ID=studio-2181801796-1fa72 \
+  --dart-define=FIREBASE_EXPECTED_PROJECT_ID=studio-2181801796-1fa72 \
   --dart-define=FIREBASE_API_KEY=YOUR_ANDROID_API_KEY \
   --dart-define=FIREBASE_ANDROID_APP_ID=YOUR_ANDROID_APP_ID \
-  --dart-define=FIREBASE_MESSAGING_SENDER_ID=YOUR_SENDER_ID \
-  --dart-define=GOOGLE_SERVER_CLIENT_ID=YOUR_WEB_OAUTH_CLIENT_ID
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=771091382425 \
+  --dart-define=GOOGLE_SERVER_CLIENT_ID=YOUR_WEB_OAUTH_CLIENT_ID \
+  --dart-define=FIREBASE_STORAGE_BUCKET=studio-2181801796-1fa72.firebasestorage.app \
+  --dart-define=CLOUDINARY_CLOUD_NAME=vrghalev \
+  --dart-define=CLOUDINARY_UPLOAD_PRESET=shule_students
 ```
 
-These are client identifiers, not service-account credentials. Never put a secret
-in a `--dart-define`.
+For GitHub Actions (`mobile-preview.yml`), store those values as Repository Secrets (`FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `GOOGLE_SERVER_CLIENT_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_UPLOAD_PRESET`). Never put server secrets or `service-account*.json` in `--dart-define` or Git.
 
 Three more things must be true before sign-in works, and the app cannot check any
 of them for you:
