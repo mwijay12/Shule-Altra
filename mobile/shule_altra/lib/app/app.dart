@@ -29,6 +29,7 @@ import '../screens/school_day.dart';
 import '../screens/sign_in.dart';
 import '../screens/splash.dart';
 import '../services/device_services.dart';
+import 'locale_controller.dart';
 import 'session.dart';
 import 'theme_controller.dart';
 
@@ -68,6 +69,10 @@ class _ShuleAppState extends State<ShuleApp> {
     initial: widget.themeMode ?? ThemeMode.light,
     persist: widget.themeMode == null,
   );
+  late final LocaleController _localeController = LocaleController(
+    initial: AppLocale.en,
+    persist: widget.themeMode == null,
+  );
   late final ThemeData _light = buildTheme(Brightness.light);
   late final ThemeData _dark = buildTheme(Brightness.dark);
   late final SchoolWorkspace _workspace = SchoolWorkspace();
@@ -82,6 +87,7 @@ class _ShuleAppState extends State<ShuleApp> {
     super.initState();
     if (widget.themeMode == null) {
       unawaited(_themeController.load());
+      unawaited(_localeController.load());
     }
     unawaited(ShuleNotificationService.initialize());
     _ensureSession();
@@ -317,10 +323,12 @@ class _ShuleAppState extends State<ShuleApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _themeController,
-      builder: (context, _) {
-        return MaterialApp(
+    return ShuleLocaleScope(
+      controller: _localeController,
+      child: ListenableBuilder(
+        listenable: _themeController,
+        builder: (context, _) {
+          return MaterialApp(
           title: 'Shule Altra',
           debugShowCheckedModeBanner: false,
           theme: _light,
@@ -350,7 +358,8 @@ class _ShuleAppState extends State<ShuleApp> {
           },
           home: _buildCurrentRoute(),
         );
-      },
+        },
+      ),
     );
   }
 

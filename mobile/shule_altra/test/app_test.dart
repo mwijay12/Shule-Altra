@@ -155,8 +155,15 @@ void main() {
     await tapText(tester, 'Administrator · Head Master');
 
     expect(find.byType(ShuleGlassDock), findsOneWidget);
-    expect(find.textContaining('Habari za asubuhi'), findsOneWidget);
+    expect(find.textContaining('Good morning'), findsOneWidget);
     expect(find.text('150'), findsOneWidget);
+
+    // Language toggle cleanly switches Home between English (EN) and Swahili (SW).
+    await tapText(tester, 'EN');
+    expect(find.textContaining('Habari za asubuhi'), findsOneWidget);
+    await tapText(tester, 'SW');
+    expect(find.textContaining('Good morning'), findsOneWidget);
+
     await gateway.close();
   });
 

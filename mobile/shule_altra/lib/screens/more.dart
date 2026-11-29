@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../app/theme_controller.dart';
 import '../data/demo_school_store.dart';
@@ -207,6 +208,44 @@ class _MoreScreenState extends State<MoreScreen> {
                 ],
               ),
             ),
+            if (ShuleLocaleScope.maybeOf(context) != null) ...[
+              const SizedBox(height: Space.xl),
+              const SectionHead(title: 'Language', trailing: 'EN / SW'),
+              const SizedBox(height: Space.sm),
+              Builder(
+                builder: (context) {
+                  final localeCtrl = ShuleLocaleScope.maybeOf(context)!;
+                  return ShuleGlassCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Choose a single interface language across the mobile workspace.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: Space.md),
+                        Wrap(
+                          spacing: Space.sm,
+                          runSpacing: Space.sm,
+                          children: [
+                            ChoicePill(
+                              label: 'English (EN)',
+                              selected: !localeCtrl.isSwahili,
+                              onSelected: () => localeCtrl.setLocale(AppLocale.en),
+                            ),
+                            ChoicePill(
+                              label: 'Kiswahili (SW)',
+                              selected: localeCtrl.isSwahili,
+                              onSelected: () => localeCtrl.setLocale(AppLocale.sw),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: Space.xl),
             const SectionHead(title: 'Device permissions', trailing: 'Android ready'),
             const SizedBox(height: Space.sm),

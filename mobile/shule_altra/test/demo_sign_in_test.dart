@@ -119,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, 'Sign in');
 
-      expect(find.textContaining('Habari za asubuhi'), findsOneWidget);
+      expect(find.textContaining('Good morning'), findsOneWidget);
       await gateway.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
     });

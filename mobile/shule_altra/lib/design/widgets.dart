@@ -291,13 +291,7 @@ class ShuleLogoMark extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(corner),
-        boxShadow: [
-          BoxShadow(
-            color: tokens.primary.withValues(alpha: 0.30),
-            blurRadius: size * 0.36,
-            offset: Offset(0, size * 0.14),
-          ),
-        ],
+        border: Border.all(color: tokens.border, width: 1),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(corner),
@@ -767,8 +761,7 @@ class FeatureTile extends StatelessWidget {
   }
 }
 
-/// The flagship pure-blue editorial hero card with a painted orbital seal and
-/// crisp inverted pill CTA.
+/// Calm hairline ledger header card (replaces oversized hero gradient banner).
 class BrandPanel extends StatelessWidget {
   const BrandPanel({
     super.key,
@@ -788,106 +781,63 @@ class BrandPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final shape = BorderRadius.circular(Corners.hero);
+    final shape = BorderRadius.circular(Corners.card);
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: tokens.blueHeroGradient,
+        color: tokens.surface,
         borderRadius: shape,
-        border: Border.all(
-          color: tokens.onGradient.withValues(alpha: 0.16),
-        ),
-        boxShadow: shuleShadow(tokens, raised: true),
+        border: Border.all(color: tokens.border, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: shape,
-        child: Stack(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _BlueOrbitalSeal(ink: tokens.onGradient),
-                ),
-              ),
+            Text(
+              eyebrow,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.inkMuted,
+                    letterSpacing: 0.8,
+                  ),
             ),
-            ShuleCard(
-              brand: true,
-              transparent: true,
-              padding: const EdgeInsets.all(Space.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: tokens.brightness == Brightness.dark
-                          ? const Color(0x26FFFFFF)
-                          : const Color(0x2609162B),
-                      borderRadius: BorderRadius.circular(Corners.pill),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 14,
-                            color: tokens.onGradient,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            eyebrow,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: tokens.onGradient,
-                                  letterSpacing: 1.3,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
+            const SizedBox(height: Space.xs),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: tokens.ink,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(height: Space.lg),
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: tokens.onGradient,
-                          height: 1.12,
-                          fontWeight: FontWeight.w800,
-                        ),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              body,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: tokens.inkMuted,
                   ),
-                  const SizedBox(height: Space.sm),
-                  Text(
-                    body,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: tokens.onGradient,
-                        ),
-                  ),
-                  const SizedBox(height: Space.lg + 2),
-                  FilledButton.icon(
-                    onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tokens.surface,
-                      foregroundColor: tokens.primary,
-                      iconColor: tokens.primary,
-                      minimumSize: const Size(0, kMinTapTarget),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(Corners.pill),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-                    ),
-                    icon: Icon(Icons.arrow_forward_rounded, size: 18, color: tokens.primary),
-                    iconAlignment: IconAlignment.end,
-                    label: Text(
-                      actionLabel,
-                      style: TextStyle(
-                        fontFamily: 'PlusJakartaSans',
-                        color: tokens.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
+            ),
+            const SizedBox(height: Space.md),
+            FilledButton.icon(
+              onPressed: onAction,
+              style: FilledButton.styleFrom(
+                backgroundColor: tokens.primary,
+                foregroundColor: tokens.onPrimary,
+                iconColor: tokens.onPrimary,
+                minimumSize: const Size(0, kMinTapTarget),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Corners.button),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+              ),
+              icon: Icon(Icons.arrow_forward_rounded, size: 18, color: tokens.onPrimary),
+              iconAlignment: IconAlignment.end,
+              label: Text(
+                actionLabel,
+                style: TextStyle(
+                  fontFamily: 'PlusJakartaSans',
+                  color: tokens.onPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -897,42 +847,8 @@ class BrandPanel extends StatelessWidget {
   }
 }
 
-/// Decorative orbital seal in the hero card's top-right corner.
-class _BlueOrbitalSeal extends CustomPainter {
-  const _BlueOrbitalSeal({required this.ink});
-
-  final Color ink;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.88, size.height * 0.24);
-    final radius = (size.shortestSide * 0.34).clamp(44.0, 90.0);
-    canvas.drawCircle(
-      center,
-      radius * 1.45,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [ink.withValues(alpha: 0.16), ink.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromCircle(center: center, radius: radius * 1.45)),
-    );
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    canvas.drawCircle(center, radius * 0.92, ring..color = ink.withValues(alpha: 0.16));
-    canvas.drawCircle(center, radius * 1.24, ring..color = ink.withValues(alpha: 0.10));
-    canvas.drawCircle(
-      center + Offset(-radius * 0.86, radius * 0.32),
-      3.5,
-      Paint()..color = ink.withValues(alpha: 0.35),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BlueOrbitalSeal old) => old.ink != ink;
-}
-
 /// A labelled metric with tabular numerals & smooth count-up animation so
-/// numbers (`150`, `96.7%`, `TZS 20.2M`, `75.1%`) feel alive without jitter.
+/// numbers (`150`, `96.7%`, `TZS 20,247,000`, `75.1%`) feel crisp without jitter.
 class MetricBlock extends StatelessWidget {
   const MetricBlock({
     super.key,
@@ -1112,20 +1028,11 @@ class ChoicePill extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected ? tokens.primary : tokens.surface,
-            borderRadius: BorderRadius.circular(compact ? Corners.chip + 2 : Corners.pill),
+            borderRadius: BorderRadius.circular(Corners.button),
             border: Border.all(
-              color: selected ? tokens.primary : tokens.glassBorder,
-              width: 1.15,
+              color: selected ? tokens.primary : tokens.border,
+              width: 1,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: tokens.primary.withValues(alpha: 0.20),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
           ),
           padding: EdgeInsets.symmetric(horizontal: compact ? Space.md : Space.lg),
           child: Center(

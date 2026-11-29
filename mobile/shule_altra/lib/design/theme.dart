@@ -11,24 +11,9 @@ import 'tokens.dart';
 const String kDisplayFont = 'Outfit';
 const String kBodyFont = 'PlusJakartaSans';
 
-/// Subtle, disciplined elevation shadows (cool deep-navy shadow, zero heavy glow).
+/// Hairline ledger discipline: zero diffuse drop-shadow halos on flat cards.
 List<BoxShadow> shuleShadow(ShuleTokens tokens, {bool raised = false}) {
-  if (tokens.brightness == Brightness.dark) {
-    return [
-      BoxShadow(
-        color: tokens.shadow,
-        blurRadius: raised ? 20 : 12,
-        offset: Offset(0, raised ? 8 : 4),
-      ),
-    ];
-  }
-  return [
-    BoxShadow(
-      color: tokens.shadow,
-      blurRadius: raised ? 20 : 10,
-      offset: Offset(0, raised ? 8 : 3),
-    ),
-  ];
+  return const <BoxShadow>[];
 }
 
 ThemeData buildTheme(Brightness brightness) {

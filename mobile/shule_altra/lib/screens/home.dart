@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../data/demo_school_store.dart';
 import '../design/doodles.dart';
@@ -163,6 +164,9 @@ class HomeScreen extends StatelessWidget {
         final followUp = workspace.topFollowUpQueue;
         final disputed = workspace.disputedReceiptCount;
 
+        final localeCtrl = ShuleLocaleScope.maybeOf(context);
+        final sw = localeCtrl?.isSwahili ?? false;
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
@@ -171,17 +175,41 @@ class HomeScreen extends StatelessWidget {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  StatusPill(
-                    label: staff.label,
-                    background: tokens.blueWash,
-                    foreground: tokens.blueInk,
-                  ),
-                  const SizedBox(width: Space.xs),
+                  if (localeCtrl != null) ...[
+                    Semantics(
+                      button: true,
+                      label: sw ? 'Switch language to English' : 'Badili lugha kwenda Kiswahili',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(Corners.button),
+                        onTap: localeCtrl.toggle,
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: tokens.surface,
+                            borderRadius: BorderRadius.circular(Corners.button),
+                            border: Border.all(color: tokens.border),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            localeCtrl.code,
+                            style: TextStyle(
+                              fontFamily: 'PlusJakartaSans',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.xs),
+                  ],
                   Semantics(
                     button: true,
                     label: 'Notifications ($unread unread)',
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(Corners.pill),
+                      borderRadius: BorderRadius.circular(Corners.button),
                       onTap: () => _openNotificationsSheet(context),
                       child: Stack(
                         clipBehavior: Clip.none,
@@ -190,15 +218,15 @@ class HomeScreen extends StatelessWidget {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: tokens.innerSurface,
-                              shape: BoxShape.circle,
+                              color: tokens.surface,
+                              borderRadius: BorderRadius.circular(Corners.button),
                               border: Border.all(color: tokens.border),
                             ),
                             alignment: Alignment.center,
                             child: Icon(
                               Icons.notifications_none_rounded,
                               size: 20,
-                              color: tokens.blueInk,
+                              color: tokens.ink,
                             ),
                           ),
                           if (unread > 0)
@@ -232,11 +260,14 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             BrandPanel(
-              eyebrow: 'COMMAND DECK · ${SchoolProfile.termLabel.toUpperCase()}',
-              title: 'Habari za asubuhi, ${staff.label}',
-              body:
-                  '${SchoolProfile.schoolName} · ${workspace.learners.length} learners (${workspace.boarderCount} boarders, ${workspace.dayScholarCount} day), ${workspace.attendanceRate.toStringAsFixed(1)}% register presence, ${formatCompactTzs(workspace.totalOutstandingFees)} outstanding.',
-              actionLabel: 'Open Learners',
+              eyebrow: sw
+                  ? 'DAWATI LA USIMAMIZI · ${SchoolProfile.termLabel.toUpperCase()}'
+                  : 'COMMAND DECK · ${SchoolProfile.termLabel.toUpperCase()}',
+              title: sw ? 'Habari za asubuhi, ${staff.label}' : 'Good morning, ${staff.label}',
+              body: sw
+                  ? '${SchoolProfile.schoolName} · wanafunzi ${workspace.learners.length} (bweni ${workspace.boarderCount}, kutwa ${workspace.dayScholarCount}), mahudhurio ${workspace.attendanceRate.toStringAsFixed(1)}%, salio ${formatTzs(workspace.totalOutstandingFees)}.'
+                  : '${SchoolProfile.schoolName} · ${workspace.learners.length} learners (${workspace.boarderCount} boarders, ${workspace.dayScholarCount} day), ${workspace.attendanceRate.toStringAsFixed(1)}% register presence, ${formatTzs(workspace.totalOutstandingFees)} outstanding.',
+              actionLabel: sw ? 'Fungua Wanafunzi' : 'Open Learners',
               onAction: onOpenLearners,
             ),
             if (disputed > 0) ...[
@@ -304,9 +335,11 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(Space.md),
                       onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
                       child: MetricBlock(
-                        value: formatCompactTzs(workspace.totalOutstandingFees),
-                        label: 'Outstanding',
-                        caption: '${workspace.learnersWithBalanceCount} learners',
+                        value: formatTzs(workspace.totalOutstandingFees),
+                        label: sw ? 'Salio la Ada' : 'Outstanding',
+                        caption: sw
+                            ? 'Wanafunzi ${workspace.learnersWithBalanceCount}'
+                            : '${workspace.learnersWithBalanceCount} learners',
                       ),
                     ),
                   ),
@@ -367,105 +400,153 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: Space.xl),
             // Exact Follow-Up Queue matching live website top 6 balances
             SectionHead(
-              title: 'Follow-up queue',
+              title: sw ? 'Foleni ya ufuatiliaji' : 'Follow-up queue',
               trailing: 'Top ${followUp.length} balances',
             ),
             const SizedBox(height: Space.sm),
-            for (final learner in followUp.take(6)) ...[
-              ShuleGlassCard(
-                padding: const EdgeInsets.all(Space.md),
-                onTap: () => showLearnerDetail(
-                  context: context,
-                  workspace: workspace,
-                  learnerId: learner.id,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            learner.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ShuleGlassCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < followUp.take(6).length; i++) ...[
+                    Builder(
+                      builder: (context) {
+                        final learner = followUp[i];
+                        return InkWell(
+                          onTap: () => showLearnerDetail(
+                            context: context,
+                            workspace: workspace,
+                            learnerId: learner.id,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${learner.id} · ${learner.className} · Paid ${formatTzs(workspace.paidFor(learner))}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.md,
+                              vertical: Space.md,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        learner.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${learner.id} · ${learner.className} · Paid ${formatTzs(workspace.paidFor(learner))}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      formatTzs(learner.balance),
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                            color: tokens.ink,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                    ),
+                                    Text('Fee statement', style: Theme.of(context).textTheme.labelSmall),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                    const SizedBox(width: Space.xs),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          formatTzs(learner.balance),
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                color: tokens.blueInk,
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        Text('Fee statement', style: Theme.of(context).textTheme.labelSmall),
-                      ],
-                    ),
+                    if (i < followUp.take(6).length - 1)
+                      Divider(height: 1, thickness: 1, color: tokens.border),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: Space.xs),
-            ],
+            ),
             const SizedBox(height: Space.lg),
             // Latest Ledger Stream matching website CP-2026-* receipts
             SectionHead(
-              title: 'Latest ledger stream',
+              title: sw ? 'Mtiririko wa leja' : 'Latest ledger stream',
               trailing: '${workspace.transactions.length} receipts',
             ),
             const SizedBox(height: Space.sm),
-            for (final tx in workspace.transactions.take(4)) ...[
-              ShuleGlassCard(
-                padding: const EdgeInsets.all(Space.md),
-                onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
-                child: Row(
-                  children: [
-                    const ShuleGlyph(icon: Icons.receipt_long_rounded, size: 38),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tx.studentName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
+            ShuleGlassCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < workspace.transactions.take(4).length; i++) ...[
+                    Builder(
+                      builder: (context) {
+                        final tx = workspace.transactions[i];
+                        return InkWell(
+                          onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.md,
+                              vertical: Space.md,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.studentName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.titleSmall,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${tx.controlNumber} · ${tx.paymentMethod}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      formatTzs(tx.amount),
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                            color: tokens.ink,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    StatusPill.forStatus(context, tx.status),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          Text(
-                            '${tx.controlNumber} · ${tx.paymentMethod} · ${tx.status}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                    Text(
-                      formatTzs(tx.amount),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: tx.status == 'Disputed' ? tokens.danger : tokens.success,
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
+                    if (i < workspace.transactions.take(4).length - 1)
+                      Divider(height: 1, thickness: 1, color: tokens.border),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: Space.xs),
-            ],
+            ),
             const SizedBox(height: Space.xl),
             const SectionHead(title: 'All school modules', trailing: 'Full website parity'),
             const SizedBox(height: Space.md),

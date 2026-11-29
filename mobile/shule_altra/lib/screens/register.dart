@@ -545,21 +545,22 @@ class _LearnerRowCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              gradient: tokens.blueHeroGradient,
-              borderRadius: BorderRadius.circular(15),
+              color: tokens.mutedSurface,
+              shape: BoxShape.circle,
+              border: Border.all(color: tokens.border, width: 1),
             ),
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
             child: photo != null
-                ? Image.memory(photo!, width: 48, height: 48, fit: BoxFit.cover)
+                ? Image.memory(photo!, width: 44, height: 44, fit: BoxFit.cover)
                 : Text(
                     learner.initials,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: tokens.onGradient,
-                          fontWeight: FontWeight.w800,
+                          color: tokens.ink,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
           ),

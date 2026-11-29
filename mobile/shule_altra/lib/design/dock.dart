@@ -67,9 +67,10 @@ class ShuleGlassDock extends StatelessWidget {
             final dockPill = SizedBox(
               height: _dockHeight,
               child: ShuleGlassBlur(
-                radius: Corners.pill,
-                padding: const EdgeInsets.all(5),
-                sigma: 20,
+                radius: Corners.dock,
+                padding: const EdgeInsets.all(4),
+                sigma: 0,
+                shadow: false,
                 child: Row(
                   children: [
                     for (var i = 0; i < items.length; i++)
@@ -147,16 +148,7 @@ class _DockTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           decoration: BoxDecoration(
             color: active ? tokens.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(Corners.pill),
-            boxShadow: active
-                ? [
-                    BoxShadow(
-                      color: tokens.primary.withValues(alpha: 0.28),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            borderRadius: BorderRadius.circular(Corners.button),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -193,7 +185,7 @@ class _DockTile extends StatelessWidget {
   }
 }
 
-/// Detached circular glowing blue quick-action orb.
+/// Flat rounded-square primary quick-actions trigger (zero orb glow or sparkles).
 class _BlueQuickOrb extends StatelessWidget {
   const _BlueQuickOrb({
     required this.size,
@@ -208,7 +200,6 @@ class _BlueQuickOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final dark = tokens.brightness == Brightness.dark;
     return Semantics(
       button: true,
       label: tooltip,
@@ -217,30 +208,21 @@ class _BlueQuickOrb extends StatelessWidget {
         child: PressableScale(
           key: const Key('shule-quick-orb'),
           onTap: onTap,
-          scale: 0.92,
+          scale: 0.96,
           haptic: true,
           child: SizedBox.square(
             dimension: size,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: tokens.glowDeep.withValues(alpha: dark ? 0.42 : 0.36),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+                color: tokens.primary,
+                borderRadius: BorderRadius.circular(Corners.dock),
+                border: Border.all(color: tokens.primary, width: 1),
               ),
-              child: CustomPaint(
-                painter: _BlueOrbPainter(
-                  start: tokens.blueHeroEnd,
-                  mid: tokens.primary,
-                  end: tokens.blueHeroStart,
-                  rimLight: dark
-                      ? const Color(0x99FFFFFF)
-                      : const Color(0xE6FFFFFF),
-                  iconColor: tokens.onPrimary,
+              child: Center(
+                child: Icon(
+                  Icons.grid_view_rounded,
+                  size: 22,
+                  color: tokens.onPrimary,
                 ),
               ),
             ),
@@ -248,78 +230,6 @@ class _BlueQuickOrb extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _BlueOrbPainter extends CustomPainter {
-  const _BlueOrbPainter({
-    required this.start,
-    required this.mid,
-    required this.end,
-    required this.rimLight,
-    required this.iconColor,
-  });
-
-  final Color start;
-  final Color mid;
-  final Color end;
-  final Color rimLight;
-  final Color iconColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final center = rect.center;
-    final radius = size.shortestSide / 2;
-
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.40),
-          radius: 1.15,
-          colors: [start, mid, end],
-          stops: const [0.0, 0.54, 1.0],
-        ).createShader(rect),
-    );
-
-    canvas.drawCircle(
-      center,
-      radius - 0.8,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [rimLight, rimLight.withValues(alpha: 0.18)],
-        ).createShader(rect),
-    );
-
-    _sparkle(canvas, center + const Offset(-2.5, 1.0), 10.5, iconColor);
-    _sparkle(canvas, center + const Offset(9.5, -8.5), 3.6, iconColor);
-  }
-
-  void _sparkle(Canvas canvas, Offset origin, double r, Color color) {
-    final d = r * 0.22;
-    final path = Path()
-      ..moveTo(origin.dx, origin.dy - r)
-      ..quadraticBezierTo(origin.dx + d, origin.dy - d, origin.dx + r, origin.dy)
-      ..quadraticBezierTo(origin.dx + d, origin.dy + d, origin.dx, origin.dy + r)
-      ..quadraticBezierTo(origin.dx - d, origin.dy + d, origin.dx - r, origin.dy)
-      ..quadraticBezierTo(origin.dx - d, origin.dy - d, origin.dx, origin.dy - r)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_BlueOrbPainter old) {
-    return old.start != start ||
-        old.mid != mid ||
-        old.end != end ||
-        old.rimLight != rimLight ||
-        old.iconColor != iconColor;
   }
 }
 
