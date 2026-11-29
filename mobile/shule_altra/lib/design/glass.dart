@@ -1,34 +1,29 @@
-/// Blue Editorial Glassmorphism primitives for Shule Altra.
+/// Calm hairline ledger primitives for Shule Altra mobile.
 ///
-/// GPU rules followed strictly across every screen:
-///  * [ShuleBackdrop] paints static ambient blue radial blooms in a
-///    [RepaintBoundary] — zero BackdropFilter overhead on every frame.
-///  * [ShuleGlassCard] fakes frosted glass with translucent blue-tinted
-///    gradients and a 1 px crisp rim so scrolling lists stay smooth on
-///    mid-range Android handsets.
-///  * [ShuleGlassBlur] applies real [ui.ImageFilter.blur] **only** on the
-///    floating bottom dock and modal bottom sheets, with a solid fallback when
-///    high-contrast mode is active.
-///  * [PressableScale] uses GPU transform only (`140ms`, `0.96`) and stops
-///    immediately when reduced motion is enabled.
+/// Follows `DESIGN_DIRECTION.md` across every screen:
+///  * [ShuleBackdrop] paints a clean, flat slate canvas — zero radial glow blobs.
+///  * [ShuleGlassCard] paints a crisp 12px flat surface with a 1px hairline
+///    border — zero backdrop-blur, zero gradient fill, zero corner glows.
+///  * [ShuleGlassBlur] renders an opaque hairline surface for the bottom dock
+///    and modal sheets — zero GPU blur tax, zero colored halo shadows.
+///  * [ShuleInnerTile] provides a flat 8px recessed row surface without nested
+///    drop shadows.
+///  * [StatusPill] renders a consistent 6px bordered semantic ledger badge
+///    (icon + text) with WCAG AA contrast.
+///  * [ShuleEmptyState] replaces placeholder zeros or bare dashes with an honest
+///    one-line explanation and an optional primary action.
 library;
 
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'motion.dart';
-import 'theme.dart' show shuleShadow;
 import 'tokens.dart';
 
-/// Atmospheric blue canvas with diffused radial sapphire & sky blooms.
-///
-/// Painted via [CustomPaint] inside a [RepaintBoundary] so it repaints only on
-/// resize or theme change and never introduces a gradient [DecoratedBox] ahead
-/// of a screen's own hero gradient.
+/// Clean solid ledger canvas — zero ambient radial glow blobs.
 class ShuleBackdrop extends StatelessWidget {
   const ShuleBackdrop({super.key, required this.child});
 
@@ -37,91 +32,21 @@ class ShuleBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final highContrast = MediaQuery.highContrastOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        RepaintBoundary(
-          child: ColoredBox(
-            color: tokens.canvas,
-            child: highContrast
-                ? const SizedBox.expand()
-                : CustomPaint(
-                    painter: _BlueMeshPainter(
-                      dark: tokens.brightness == Brightness.dark,
-                      glowSoft: tokens.glowSoft,
-                      glowDeep: tokens.glowDeep,
-                    ),
-                  ),
-          ),
-        ),
-        child,
-      ],
+    return ColoredBox(
+      color: tokens.canvas,
+      child: child,
     );
   }
 }
 
-class _BlueMeshPainter extends CustomPainter {
-  const _BlueMeshPainter({
-    required this.dark,
-    required this.glowSoft,
-    required this.glowDeep,
-  });
-
-  final bool dark;
-  final Color glowSoft;
-  final Color glowDeep;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    void bloom(Offset center, double radius, Color color, double alpha) {
-      if (radius <= 0) return;
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..shader = RadialGradient(
-            colors: [
-              color.withValues(alpha: alpha),
-              color.withValues(alpha: 0),
-            ],
-          ).createShader(Rect.fromCircle(center: center, radius: radius)),
-      );
-    }
-
-    bloom(
-      Offset(size.width * 0.88, size.height * 0.10),
-      size.width * 0.78,
-      glowSoft,
-      dark ? 0.22 : 0.36,
-    );
-    bloom(
-      Offset(size.width * 0.10, size.height * 0.84),
-      size.width * 0.86,
-      glowDeep,
-      dark ? 0.16 : 0.15,
-    );
-    bloom(
-      Offset(size.width * 0.52, size.height * 0.44),
-      size.width * 0.60,
-      glowSoft,
-      dark ? 0.08 : 0.12,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BlueMeshPainter old) {
-    return old.dark != dark || old.glowSoft != glowSoft || old.glowDeep != glowDeep;
-  }
-}
-
-/// Tactile press scale (`140ms`, scale to `0.96`) with reduced-motion guard.
+/// Tactile press scale (`140ms`, scale to `0.98`) with reduced-motion guard.
 class PressableScale extends StatefulWidget {
   const PressableScale({
     super.key,
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.scale = 0.96,
+    this.scale = 0.98,
     this.haptic = false,
   });
 
@@ -194,16 +119,16 @@ abstract final class ShuleHaptics {
   }
 }
 
-/// Frosted translucent glass card for scrolling lists — zero backdrop-blur cost.
+/// Crisp 12px flat ledger card with 1px hairline border — zero glows or shadows.
 class ShuleGlassCard extends StatelessWidget {
   const ShuleGlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(Space.lg + 2),
-    this.radius = Corners.glass,
+    this.padding = const EdgeInsets.all(Space.lg),
+    this.radius = Corners.card,
     this.onTap,
     this.glowCorner = false,
-    this.flat = false,
+    this.flat = true,
   });
 
   final Widget child;
@@ -211,47 +136,26 @@ class ShuleGlassCard extends StatelessWidget {
   final double radius;
   final VoidCallback? onTap;
 
-  /// Adds a soft top-right sapphire light-leak painted via [CustomPaint].
+  /// Kept for source compatibility; decorative corner light leaks are disabled.
   final bool glowCorner;
   final bool flat;
 
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final highContrast = MediaQuery.highContrastOf(context);
     final shape = BorderRadius.circular(radius);
 
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: shape,
-        color: highContrast ? tokens.surface : null,
-        gradient: highContrast ? null : tokens.glassGradient,
-        border: Border.all(
-          color: highContrast ? tokens.border : tokens.glassBorder,
-          width: 1.1,
-        ),
-        boxShadow: flat ? null : shuleShadow(tokens),
+        color: tokens.surface,
+        border: Border.all(color: tokens.border, width: 1),
       ),
       child: ClipRRect(
         borderRadius: shape,
-        child: Stack(
-          children: [
-            if (glowCorner && !highContrast)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _CornerGlowPainter(
-                      color: tokens.glowSoft,
-                      dark: tokens.brightness == Brightness.dark,
-                    ),
-                  ),
-                ),
-              ),
-            Material(
-              color: Colors.transparent,
-              child: Padding(padding: padding, child: child),
-            ),
-          ],
+        child: Material(
+          color: Colors.transparent,
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
@@ -261,7 +165,7 @@ class ShuleGlassCard extends StatelessWidget {
       button: true,
       child: PressableScale(
         onTap: onTap,
-        scale: 0.98,
+        scale: 0.985,
         haptic: true,
         child: surface,
       ),
@@ -269,45 +173,16 @@ class ShuleGlassCard extends StatelessWidget {
   }
 }
 
-class _CornerGlowPainter extends CustomPainter {
-  const _CornerGlowPainter({required this.color, required this.dark});
-
-  final Color color;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.94, size.height * 0.06);
-    final radius = (size.width * 0.55).clamp(110.0, 220.0);
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            color.withValues(alpha: dark ? 0.22 : 0.34),
-            color.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CornerGlowPainter old) => old.color != color || old.dark != dark;
-}
-
-/// Real backdrop-blurred glass surface.
-///
-/// Strictly reserved for the floating dock and modal bottom sheets — never used
-/// inside scrolling list items. Falls back to solid surface in high contrast.
+/// Clean opaque hairline surface for the bottom navigation dock and sheets.
+/// Zero backdrop blur overhead and zero colored glow shadows.
 class ShuleGlassBlur extends StatelessWidget {
   const ShuleGlassBlur({
     super.key,
     required this.child,
     this.radius = Corners.panel,
     this.padding = const EdgeInsets.all(6),
-    this.sigma = 20,
-    this.shadow = true,
+    this.sigma = 0,
+    this.shadow = false,
   });
 
   final Widget child;
@@ -319,68 +194,28 @@ class ShuleGlassBlur extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final dark = tokens.brightness == Brightness.dark;
-    final solid = MediaQuery.highContrastOf(context);
     final shape = BorderRadius.circular(radius);
-
-    final inner = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: shape,
-        color: solid
-            ? tokens.surface
-            : (dark
-                ? tokens.surface.withValues(alpha: 0.84)
-                : tokens.surface.withValues(alpha: 0.92)),
-        border: Border.all(
-          color: solid ? tokens.border : tokens.glassBorder,
-          width: 1.25,
-        ),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: shape,
-        boxShadow: shadow
-            ? [
-                BoxShadow(
-                  color: dark
-                      ? const Color(0x66000000)
-                      : tokens.primary.withValues(alpha: 0.16),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                ),
-                BoxShadow(
-                  color: dark
-                      ? const Color(0x33000000)
-                      : const Color(0x0D131820),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
+        color: tokens.surface,
+        border: Border.all(color: tokens.border, width: 1),
       ),
       child: ClipRRect(
         borderRadius: shape,
-        child: solid
-            ? inner
-            : BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                child: inner,
-              ),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
 }
 
-/// Nested inner row (`16 px` radius) sitting inside a [ShuleGlassCard] to give
-/// editorial Z-depth between outer frosted cards and inner data blocks.
+/// Subtle recessed 8px row surface sitting cleanly inside cards or sheets.
 class ShuleInnerTile extends StatelessWidget {
   const ShuleInnerTile({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(Space.md + 2),
+    this.padding = const EdgeInsets.all(Space.md),
     this.onTap,
   });
 
@@ -394,9 +229,9 @@ class ShuleInnerTile extends StatelessWidget {
     final shape = BorderRadius.circular(Corners.field);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.innerSurface,
+        color: tokens.mutedSurface,
         borderRadius: shape,
-        border: Border.all(color: tokens.border.withValues(alpha: 0.85)),
+        border: Border.all(color: tokens.border, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
@@ -413,7 +248,7 @@ class ShuleInnerTile extends StatelessWidget {
   }
 }
 
-/// Full-pill editorial badge for status tags, eyebrows and metadata.
+/// Consistent 6px hairline ledger status badge (icon + text, WCAG AA contrast).
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -430,6 +265,42 @@ class StatusPill extends StatelessWidget {
   final Color? foreground;
   final bool uppercase;
 
+  /// Semantic factory matching the web `StatusBadge` palette and icons.
+  factory StatusPill.forStatus(BuildContext context, String status) {
+    final tokens = ShuleTokens.of(context);
+    final key = status.trim().toLowerCase();
+    if (const {'verified', 'cleared', 'present', 'active', 'approved', 'paid'}.contains(key)) {
+      return StatusPill(
+        label: status,
+        icon: Icons.check_circle_outline_rounded,
+        background: tokens.success.withValues(alpha: 0.12),
+        foreground: tokens.success,
+      );
+    }
+    if (const {'pending', 'late', 'outstanding', 'partial', 'awaiting'}.contains(key)) {
+      return StatusPill(
+        label: status,
+        icon: Icons.schedule_rounded,
+        background: tokens.warning.withValues(alpha: 0.12),
+        foreground: tokens.warning,
+      );
+    }
+    if (const {'disputed', 'absent', 'failed', 'rejected', 'suspended', 'overdue'}.contains(key)) {
+      return StatusPill(
+        label: status,
+        icon: Icons.error_outline_rounded,
+        background: tokens.danger.withValues(alpha: 0.12),
+        foreground: tokens.danger,
+      );
+    }
+    return StatusPill(
+      label: status,
+      icon: Icons.info_outline_rounded,
+      background: tokens.blueWash,
+      foreground: tokens.blueInk,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
@@ -438,16 +309,17 @@ class StatusPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(Corners.pill),
+        borderRadius: BorderRadius.circular(Corners.chip),
+        border: Border.all(color: fg.withValues(alpha: 0.25), width: 1),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              ExcludeSemantics(child: Icon(icon, size: 13.5, color: fg)),
-              const SizedBox(width: 5),
+              ExcludeSemantics(child: Icon(icon, size: 13, color: fg)),
+              const SizedBox(width: 4),
             ],
             Flexible(
               child: Text(
@@ -457,8 +329,8 @@ class StatusPill extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: 'PlusJakartaSans',
                   fontSize: uppercase ? 10 : 11.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: uppercase ? 0.9 : 0.0,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: uppercase ? 0.5 : 0.0,
                   color: fg,
                   height: 1.15,
                 ),
@@ -471,38 +343,92 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// Soft blue-washed rounded-square icon badge (inspired by StudyDesk & Noellyne).
+/// Honest empty state replacing placeholder zeros or bare dashes.
+class ShuleEmptyState extends StatelessWidget {
+  const ShuleEmptyState({
+    super.key,
+    required this.title,
+    this.description,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? description;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: tokens.ink),
+          ),
+          if (description != null) ...[
+            const SizedBox(height: Space.xs),
+            Text(
+              description!,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
+            ),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: Space.md),
+            OutlinedButton(
+              onPressed: onAction,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, kMinTapTarget),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Corners.button),
+                ),
+              ),
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Neutral icon well with crisp 8px radius and hairline border.
 class ShuleGlyph extends StatelessWidget {
   const ShuleGlyph({
     super.key,
     required this.icon,
     this.size = 40,
+    this.iconSize = 20,
     this.background,
     this.foreground,
   });
 
   final IconData icon;
   final double size;
+  final double iconSize;
   final Color? background;
   final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: background ?? tokens.blueWash,
-          borderRadius: BorderRadius.circular(Corners.chip + 2),
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          icon,
-          size: size * 0.52,
-          color: foreground ?? tokens.blueInk,
-        ),
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? tokens.blueWash,
+        borderRadius: BorderRadius.circular(Corners.field),
+        border: Border.all(color: tokens.border, width: 1),
+      ),
+      alignment: Alignment.center,
+      child: ExcludeSemantics(
+        child: Icon(icon, size: iconSize, color: foreground ?? tokens.blueInk),
       ),
     );
   }

@@ -246,12 +246,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     child: MetricBlock(
                       value: '${widget.workspace.feeCollectionRate.toStringAsFixed(1)}%',
                       label: 'Collection rate',
-                      caption: formatCompactTzs(widget.workspace.totalCollectedFees),
+                      caption: formatTzs(widget.workspace.totalCollectedFees),
                     ),
                   ),
                   Expanded(
                     child: MetricBlock(
-                      value: formatCompactTzs(widget.workspace.totalOutstandingFees),
+                      value: formatTzs(widget.workspace.totalOutstandingFees),
                       label: 'Outstanding',
                       caption: '${defaulters.length} learners',
                     ),
@@ -302,54 +302,76 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         const SizedBox(height: Space.lg),
         SectionHead(title: 'Global balances', trailing: 'Top ${defaulters.take(8).length} of ${defaulters.length}'),
         const SizedBox(height: Space.sm),
-        for (final learner in defaulters.take(8)) ...[
-          ShuleGlassCard(
-            padding: const EdgeInsets.all(Space.md),
-            onTap: () => showLearnerDetail(
-              context: context,
-              workspace: widget.workspace,
-              learnerId: learner.id,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        learner.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 14.5),
+        ShuleGlassCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < defaulters.take(8).length; i++) ...[
+                Builder(
+                  builder: (context) {
+                    final learner = defaulters[i];
+                    return InkWell(
+                      onTap: () => showLearnerDetail(
+                        context: context,
+                        workspace: widget.workspace,
+                        learnerId: learner.id,
                       ),
-                      Text(
-                        '${learner.id} · ${learner.className} · Paid ${formatTzs(widget.workspace.paidFor(learner))}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                          vertical: Space.md,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    learner.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontSize: 14.5),
+                                  ),
+                                  Text(
+                                    '${learner.id} · ${learner.className} · Paid ${formatTzs(widget.workspace.paidFor(learner))}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: Space.sm),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  formatTzs(learner.balance),
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                        color: tokens.ink,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                ),
+                                Text('Tap to pay', style: Theme.of(context).textTheme.labelSmall),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-                const SizedBox(width: Space.xs),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      formatTzs(learner.balance),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: tokens.blueInk,
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                    Text('Tap to pay', style: Theme.of(context).textTheme.labelSmall),
-                  ],
-                ),
+                if (i < defaulters.take(8).length - 1)
+                  Divider(height: 1, thickness: 1, color: tokens.border),
               ],
-            ),
+            ],
           ),
-          const SizedBox(height: Space.sm),
-        ],
+        ),
         const SizedBox(height: Space.md),
         SectionHead(
           title: 'Payment ledger',

@@ -27,16 +27,17 @@ abstract final class Space {
   static const double dockClearance = 108;
 }
 
-/// Intentional radius hierarchy — a chip, a card, and a hero panel are distinct.
+/// Calm ledger radius hierarchy: 12px cards, 8px buttons/inputs, 6px chips,
+/// full pill strictly reserved for avatars and status dots.
 abstract final class Corners {
-  static const double chip = 10;
-  static const double field = 12;
-  static const double button = 14;
-  static const double card = 16;
-  static const double glass = 20;
-  static const double panel = 20;
-  static const double hero = 24;
-  static const double dock = 28;
+  static const double chip = 6;
+  static const double field = 8;
+  static const double button = 8;
+  static const double card = 12;
+  static const double glass = 12;
+  static const double panel = 12;
+  static const double hero = 12;
+  static const double dock = 12;
   static const double pill = 999;
 }
 
@@ -176,12 +177,12 @@ class ShuleTokens extends ThemeExtension<ShuleTokens> {
     blueWash: Color(0xFFEFF6FF), // Blue 50
     blueInk: Color(0xFF1E40AF), // Blue 800 (8.01:1 on blueWash)
     glassStart: Color(0xFFFFFFFF),
-    glassEnd: Color(0xFFF8FBFF),
-    glassBorder: Color(0xFFCBD5E1), // Slate 300 crisp card border
-    innerSurface: Color(0xFFEFF6FF), // Blue 50 inner well
+    glassEnd: Color(0xFFFFFFFF),
+    glassBorder: Color(0xFFE2E8F0), // Crisp 1px Slate 200 hairline
+    innerSurface: Color(0xFFF1F5F9), // Calm Slate 100 recessed well
     blueHeroStart: Color(0xFF1E3A8A), // Deep Cobalt 900 (10.36:1 with white)
     blueHeroEnd: Color(0xFF1D4ED8), // Cobalt 700 (6.70:1 with white)
-    shadow: Color(0x140F172A),
+    shadow: Color(0x000F172A),
   );
 
   /// Dark palette — deep navy slate surfaces (never pure black), crisp azure actions.
@@ -210,12 +211,12 @@ class ShuleTokens extends ThemeExtension<ShuleTokens> {
     blueWash: Color(0xFF172554), // Blue 950
     blueInk: Color(0xFF93C5FD), // Azure 300 (8.15:1 on blueWash)
     glassStart: Color(0xFF111827),
-    glassEnd: Color(0xFF162033),
-    glassBorder: Color(0xFF26354D),
-    innerSurface: Color(0xFF172554),
+    glassEnd: Color(0xFF111827),
+    glassBorder: Color(0xFF1E293B),
+    innerSurface: Color(0xFF1E293B),
     blueHeroStart: Color(0xFF3B82F6),
     blueHeroEnd: Color(0xFF60A5FA),
-    shadow: Color(0x4D020617),
+    shadow: Color(0x00020617),
   );
 
   static ShuleTokens of(BuildContext context) {
