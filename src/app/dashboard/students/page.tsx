@@ -429,18 +429,20 @@ export default function StudentsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-24 px-1 font-body">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
-        <div className="space-y-1">
-          <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            {isDemo ? `DEMO · ${ACADEMIC_LEVEL_LABEL}` : "OFFICIAL REGISTRY"}
-          </Badge>
-          <h1 className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">Student Directory</h1>
-          <p className="text-muted-foreground text-[13px] font-bold leading-none">PDPA-Compliant management of <AnimatedNumber value={students.length} /> O-level learners.</p>
+    <div className="space-y-5 pb-16 font-body">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <h1 className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Student Directory
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            <AnimatedNumber value={students.length} /> O-level learners on the register
+            {isDemo ? ` · ${ACADEMIC_LEVEL_LABEL}` : ''}
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          <Button variant="outline" onClick={() => exportToExcel(students, "Shule_Altra_Students")} className="flex-1 sm:flex-none rounded-full h-11 border-primary/20 text-primary bg-white shadow-sm font-semibold text-[12px]">
-            <Download className="mr-2 h-4 w-4" /> Export Ledger
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button variant="outline" onClick={() => exportToExcel(students, "Shule_Altra_Students")} className="min-h-11 rounded-lg px-3.5 text-xs font-medium">
+            <Download className="mr-1.5 h-4 w-4" /> Export Ledger
           </Button>
 
           <Dialog
@@ -452,18 +454,18 @@ export default function StudentsPage() {
                 variant="outline"
                 disabled={!canCapturePhoto}
                 title={canCapturePhoto ? "Match a folder of photographs by admission number" : PHOTO_POLICY_NOTE.none}
-                className="flex-1 sm:flex-none rounded-full h-11 border-primary/20 text-primary bg-white shadow-sm font-semibold text-[12px] disabled:opacity-50"
+                className="min-h-11 rounded-lg px-3.5 text-xs font-medium disabled:opacity-50"
               >
-                <Images className="mr-2 h-4 w-4" /> Import photos
+                <Images className="mr-1.5 h-4 w-4" /> Import photos
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-[2rem] p-0 max-w-2xl border-none shadow-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader className="sticky top-0 z-10 border-b bg-card p-6 sm:p-8">
-                <DialogTitle className="text-lg font-semibold tracking-tight text-primary sm:text-xl">
+            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-xl border border-border p-0 shadow-lg">
+              <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card p-5 sm:p-6">
+                <DialogTitle className="text-lg font-semibold tracking-tight text-foreground">
                   Import photographs
                 </DialogTitle>
-                <DialogDescription className="text-[13px] font-bold text-muted-foreground">
-                  {PHOTO_POLICY_LABEL[photoPolicyValue]} — nothing is stored until you press import.
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {PHOTO_POLICY_LABEL[photoPolicyValue]}. Nothing is stored until you press import.
                 </DialogDescription>
               </DialogHeader>
 
@@ -639,21 +641,21 @@ export default function StudentsPage() {
 
           <Dialog open={isScanOpen} onOpenChange={setIsScanOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline" className="flex-1 sm:flex-none rounded-full h-11 border-primary/20 text-primary bg-white shadow-sm font-semibold text-[12px] group">
-                <ScanLine className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" /> AI Smart Enroll
+              <Button variant="outline" className="min-h-11 rounded-lg px-3.5 text-xs font-medium">
+                <ScanLine className="mr-1.5 h-4 w-4" /> AI Smart Enroll
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-[2.5rem] p-8 max-w-md border-none shadow-2xl">
-              <DialogHeader className="mb-6 text-center">
-                <DialogTitle className="text-xl font-semibold">Enroll from a scanned form</DialogTitle>
-                <DialogDescription className="text-[13px] font-bold">{DEMO_MODE ? "Scanning is unavailable in the offline demo. Use manual enrolment instead." : "Online AI extracts draft details; check every field before saving. The image is sent to the AI provider."}</DialogDescription>
+            <DialogContent className="max-w-md rounded-xl border border-border p-6 shadow-lg">
+              <DialogHeader className="mb-4">
+                <DialogTitle className="text-lg font-semibold">Enroll from a scanned form</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">{DEMO_MODE ? "Scanning is unavailable in the offline demo. Use manual enrolment instead." : "Online AI extracts draft details; check every field before saving. The image is sent to the AI provider."}</DialogDescription>
               </DialogHeader>
-              <div className="space-y-6 text-center">
-                <div className="p-10 rounded-[2.5rem] border-2 border-dashed border-primary/20 bg-primary/5 flex flex-col items-center gap-4 group hover:border-primary/40 transition-colors shadow-inner">
-                  {isScanning ? <Loader2 className="h-12 w-12 animate-spin text-primary" /> : <Camera className="h-12 w-12 text-primary/40 group-hover:scale-110 transition-transform" />}
-                  <p className="text-[13px] font-semibold text-muted-foreground">{isScanning ? "AI Analyzing Form..." : "Scan Registration Form"}</p>
+              <div className="space-y-4 text-center">
+                <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-muted/20 p-6">
+                  {isScanning ? <Loader2 className="h-8 w-8 animate-spin text-primary" /> : <Camera className="h-8 w-8 text-muted-foreground" />}
+                  <p className="text-xs font-medium text-muted-foreground">{isScanning ? "Analyzing form..." : "Scan registration form"}</p>
                   <label className={cn("cursor-pointer", DEMO_MODE && "cursor-not-allowed opacity-50")}>
-                    <Button variant="default" disabled={isScanning || DEMO_MODE} className="rounded-full colorful-gradient h-12 px-8 font-semibold text-[13px] shadow-xl pointer-events-none">Select Document</Button>
+                    <Button variant="default" disabled={isScanning || DEMO_MODE} className="pointer-events-none min-h-11 rounded-lg bg-primary px-5 text-sm font-medium">Select Document</Button>
                     <input type="file" className="hidden" accept="image/*" onChange={handleSmartEnroll} disabled={isScanning || DEMO_MODE} />
                   </label>
                 </div>
@@ -663,14 +665,14 @@ export default function StudentsPage() {
 
           <Dialog open={isManualEnrolling} onOpenChange={setIsManualEnrolling}>
             <DialogTrigger asChild>
-              <Button className="flex-1 sm:flex-none rounded-full colorful-gradient h-11 shadow-xl font-semibold text-[12px] px-8">
-                <Plus className="mr-2 h-4 w-4" /> Enroll Student
+              <Button className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                <Plus className="mr-1.5 h-4 w-4" /> Enroll Student
               </Button>
             </DialogTrigger>
-            <DialogContent className="rounded-[2.5rem] p-0 overflow-y-auto border-none shadow-2xl max-w-lg max-h-[90vh]">
-              <DialogHeader className="bg-primary/5 p-8 border-b sticky top-0 z-10 bg-card">
-                <DialogTitle className="text-xl font-semibold text-primary">Manual Enrollment</DialogTitle>
-                <DialogDescription className="text-[13px] font-bold">{DEMO_MODE ? "O-Level admission · Form 1–4 · Form 1 selected by default" : "Admission · choose the school’s configured tier"}</DialogDescription>
+            <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto rounded-xl border border-border p-0 shadow-lg">
+              <DialogHeader className="sticky top-0 z-10 border-b border-border bg-card p-5 sm:p-6">
+                <DialogTitle className="text-lg font-semibold text-foreground">Manual Enrollment</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">{DEMO_MODE ? "O-Level admission · Form 1–4 · Form 1 selected by default" : "Admission · choose the school’s configured tier"}</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmit(handleManualEnroll)} className="p-8 space-y-6">
                 <div className="flex flex-col items-center gap-4 mb-4">
@@ -784,26 +786,26 @@ export default function StudentsPage() {
       </div>
 
 
-      <Card className="border-none shadow-2xl overflow-hidden bg-card rounded-[2.5rem]">
-        <CardHeader className="bg-muted/20 border-b p-6 sm:p-8 flex flex-col sm:flex-row justify-between gap-4">
-          <div className="relative flex-1 max-w-sm group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
+      <Card className="overflow-hidden rounded-xl border border-border bg-card">
+        <CardHeader className="flex flex-col justify-between gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:p-5">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Find student by name or ID..."
-              className="pl-12 bg-white border-none rounded-full h-12 shadow-inner font-bold text-xs"
+              className="min-h-11 rounded-lg bg-card pl-9 text-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden sm:flex items-center gap-1 text-[12px] font-semibold text-muted-foreground px-2">
-              <Filter className="h-3.5 w-3.5" />
+            <span className="hidden items-center gap-1 px-1 text-xs font-medium text-muted-foreground sm:flex">
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <Select value={tierFilter} onValueChange={setTierFilter}>
-              <SelectTrigger className="h-12 w-[160px] rounded-full border-none bg-white shadow-sm font-semibold text-[13px]">
+              <SelectTrigger className="min-h-11 w-[140px] rounded-lg border border-input bg-card text-xs font-medium">
                 <SelectValue placeholder="Academic Tier" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl">
+              <SelectContent className="rounded-lg">
                 <SelectItem value="all">All Tiers</SelectItem>
                 {availableTiers.map((tier) => (
                   <SelectItem key={tier} value={tier}>{tier}</SelectItem>
@@ -811,39 +813,39 @@ export default function StudentsPage() {
               </SelectContent>
             </Select>
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="h-12 w-[160px] rounded-full border-none bg-white shadow-sm font-semibold text-[13px]">
-                <SelectValue placeholder="Logistic Hub" />
+              <SelectTrigger className="min-h-11 w-[140px] rounded-lg border border-input bg-card text-xs font-medium">
+                <SelectValue placeholder="Boarding" />
               </SelectTrigger>
-              <SelectContent className="rounded-xl">
+              <SelectContent className="rounded-lg">
                 <SelectItem value="all">All Students</SelectItem>
                 <SelectItem value="Boarder">Boarders</SelectItem>
                 <SelectItem value="Day">Day Students</SelectItem>
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger aria-label="Filter by student status" className="h-12 w-[160px] rounded-full border-none bg-white shadow-sm font-semibold text-[13px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Filter by student status" className="min-h-11 w-[148px] rounded-lg border border-input bg-card text-xs font-medium"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="current">Current register</SelectItem><SelectItem value="Active">Active</SelectItem><SelectItem value="Suspended">Suspended</SelectItem><SelectItem value="Archived">Archived</SelectItem><SelectItem value="all">All statuses</SelectItem></SelectContent>
             </Select>
-            <Badge variant="outline" className="h-12 px-4 rounded-full border-primary/10 bg-white text-primary font-semibold text-[12px]">
+            <span className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium tabular-nums text-muted-foreground">
               <AnimatedNumber value={filteredStudents.length} /> / {students.length}
-            </Badge>
+            </span>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
+        <CardContent className="overflow-x-auto p-0">
           {isLoading ? (
-            <div className="p-20 text-center flex flex-col items-center gap-4">
-              <Loader2 className="animate-spin h-10 w-10 text-primary" />
-              <p className="text-[13px] font-semibold text-muted-foreground">Loading the register…</p>
+            <div className="flex flex-col items-center gap-3 p-16 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">Loading the register...</p>
             </div>
           ) : (
-            <Table className="min-w-[800px]">
-              <TableHeader className="bg-muted/30">
-                <TableRow className="border-none h-14">
-                  <TableHead className="pl-8 text-[12px] font-semibold">Student</TableHead>
-                  <TableHead className="text-[12px] font-semibold">Academic Tier</TableHead>
-                  <TableHead className="text-[12px] font-semibold">Boarding / transport</TableHead>
-                  <TableHead className="text-[12px] font-semibold text-center">Conduct</TableHead>
-                  <TableHead className="text-right pr-8 text-[12px] font-semibold">Control</TableHead>
+            <Table className="min-w-[740px]">
+              <TableHeader className="bg-muted/20">
+                <TableRow className="h-11 border-b border-border">
+                  <TableHead className="pl-5 text-xs font-semibold">Student</TableHead>
+                  <TableHead className="text-xs font-semibold">Academic Tier</TableHead>
+                  <TableHead className="text-xs font-semibold">Boarding / transport</TableHead>
+                  <TableHead className="text-right text-xs font-semibold">Conduct</TableHead>
+                  <TableHead className="pr-5 text-right text-xs font-semibold">Profile</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="sd-stagger-rows">
@@ -861,39 +863,39 @@ export default function StudentsPage() {
                     role="button"
                     tabIndex={0}
                     aria-label={`Open ${student.name}`}
-                    className="group cursor-pointer border-b transition-colors last:border-none hover:bg-primary/[0.04] focus-visible:bg-primary/[0.06] focus-visible:outline-none"
+                    className="group cursor-pointer border-b border-border transition-colors last:border-none hover:bg-muted/30 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <TableCell className="pl-8 py-5">
-                      <div className="flex items-center gap-4">
-                        <Avatar className="h-12 w-12 rounded-2xl shadow-lg shrink-0 border-2 border-white transition-transform group-hover:scale-110 overflow-hidden">
+                    <TableCell className="py-3.5 pl-5">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border">
                           <AvatarImage src={student.photoUrl || (student as any).photo} className="object-cover" />
-                          <AvatarFallback className="font-semibold text-primary bg-primary/5">{student.name?.charAt(0)}</AvatarFallback>
+                          <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">{student.name?.charAt(0)}</AvatarFallback>
                         </Avatar>
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-sm text-foreground/80 group-hover:text-primary transition-colors truncate max-w-[200px]">{student.name}</span>
-                          <span className="text-[12px] text-muted-foreground font-mono font-semibold">{student.id} · {studentStatus(student.status)}</span>
+                        <div className="min-w-0 flex flex-col">
+                          <span className="max-w-[220px] truncate text-sm font-medium text-foreground group-hover:text-primary" title={student.name}>{student.name}</span>
+                          <span className="font-mono text-xs text-muted-foreground">{student.id} · {studentStatus(student.status)}</span>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-[11px] font-semibold bg-white/50 border-primary/10 px-3 py-0.5 rounded-full">
+                      <span className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground">
                         {student.class}
-                      </Badge>
+                      </span>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        {student.type === "Boarder" ? <Home className="h-3 w-3 text-primary/40" /> : <Bus className="h-3 w-3 text-primary/40" />}
-                        <span className="text-[12px] font-semibold text-muted-foreground tracking-tight">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {student.type === "Boarder" ? <Home className="h-3.5 w-3.5 shrink-0" /> : <Bus className="h-3.5 w-3.5 shrink-0" />}
+                        <span>
                           {student.type === "Boarder" ? (student.hostel || "Assigned Wing") : (student.route || "Fleet Route")}
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="text-center font-semibold text-[13px] text-green-700 bg-green-50 px-3 py-1 rounded-full shadow-sm">
+                    <TableCell className="text-right text-sm font-medium tabular-nums text-foreground">
                       {typeof student.conductPoints === "number" && Number.isFinite(student.conductPoints) ? `${student.conductPoints} PTS` : "Not recorded"}
                     </TableCell>
-                    <TableCell className="text-right pr-8">
-                      <span className="inline-flex items-center rounded-full px-3 py-2 text-[13px] font-semibold text-primary transition-transform group-hover:translate-x-0.5">
-                        Access Hub <ChevronRight className="ml-1 h-3 w-3" />
+                    <TableCell className="pr-5 text-right">
+                      <span className="inline-flex items-center text-xs font-medium text-primary">
+                        View profile <ChevronRight className="ml-1 h-3.5 w-3.5" />
                       </span>
                     </TableCell>
                   </TableRow>

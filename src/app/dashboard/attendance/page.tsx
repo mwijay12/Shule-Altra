@@ -17,8 +17,8 @@ import {
 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { StatCard } from "@/components/admin/stat-card"
 import { recordAudit } from "@/lib/audit/record"
 import { AttendanceByClass, RegisterSplit, ChartPanel } from "@/components/admin/module-charts"
@@ -121,25 +121,42 @@ export default function AttendancePage() {
   }
 
   return (
-    <div className="space-y-8 max-w-full mx-auto pb-24 overflow-x-hidden relative">
-      <WaveSection as="div" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 px-1">
-        <div className="space-y-2">
-          <Badge data-wave="badge" variant="outline" className="border-blue-200 bg-blue-50 text-blue-600 px-4 py-1 h-6 text-[12px] sm:text-[13px] font-semibold rounded-full shadow-sm">
-            <Database className="h-3.5 w-3.5 mr-2" /> Daily register · 2026
-          </Badge>
-          <h1 data-wave="heading" className="text-3xl sm:text-4xl font-headline font-semibold text-primary tracking-tight">Daily Register</h1>
-          <p data-wave="subcopy" className="text-muted-foreground font-medium text-sm">Daily register · {identity?.name || "School"}</p>
+    <div className="relative mx-auto max-w-full space-y-5 overflow-x-hidden pb-16">
+      <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Daily Register
+          </h1>
+          <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
+            {identity?.name || "School"} · {activeDate || "Today"}
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
-          <Button onClick={handleMarkAllPresent} disabled={markingAll || isLoading || !filteredStudents.some(s => s.attendanceStatus !== "Present")} className="flex-1 sm:flex-none rounded-full h-12 px-6 colorful-gradient shadow-lg font-semibold text-[13px] group">
-            {markingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserCheck className="mr-2 h-4 w-4" />} Mark matching present
+        <div className="flex w-full shrink-0 flex-wrap gap-2 sm:w-auto">
+          <Button
+            onClick={handleMarkAllPresent}
+            disabled={markingAll || isLoading || !filteredStudents.some(s => s.attendanceStatus !== "Present")}
+            className="min-h-11 flex-1 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:flex-none"
+          >
+            {markingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserCheck className="mr-2 h-4 w-4" />}
+            Mark matching present
           </Button>
         </div>
       </WaveSection>
 
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Presence", value: presenceRate, format: (n: number) => n.toFixed(1), suffix: "%", sub: markedStudents.length ? `Among ${markedStudents.length} marked · whole school` : "No marked records", tone: "emerald" as const, icon: Zap, progress: presenceRate },
+          {
+            label: "Presence",
+            value: presenceRate,
+            format: (n: number) => n.toFixed(1),
+            suffix: "%",
+            emptyLabel: markedStudents.length === 0 ? "Not marked" : undefined,
+            sub: markedStudents.length ? `Among ${markedStudents.length} marked · whole school` : "No marked records",
+            tone: "emerald" as const,
+            icon: Zap,
+            progress: markedStudents.length ? presenceRate : undefined,
+            ratioLabel: markedStudents.length ? "Present or late" : undefined,
+          },
           { label: "Absent", value: students?.filter(s => s.attendanceStatus === "Absent").length || 0, sub: "Follow up", tone: "rose" as const, icon: AlertCircle },
           { label: "Guardian contacts", value: students?.filter(s => s.guardianPhone || s.contact)?.length || 0, sub: "On file", tone: "primary" as const, icon: MessageCircle },
           { label: "On the register", value: students?.length || 0, sub: "Whole school", tone: "accent" as const, icon: Database },
@@ -148,82 +165,97 @@ export default function AttendancePage() {
         ))}
       </div>
 
-
-      <Card className="border-none shadow-2xl bg-card rounded-[2.5rem]">
-        <CardHeader className="bg-muted/30 rounded-t-[2.5rem] pb-6 pt-8 px-4 sm:px-8 border-b">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="p-3 rounded-2xl bg-primary text-primary-foreground shadow-lg"><CalendarDays className="h-5 w-5" /></div>
+      <Card className="overflow-hidden rounded-xl border border-border bg-card">
+        <CardHeader className="border-b border-border bg-muted/20 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
+                <CalendarDays className="h-4 w-4" />
+              </span>
               <div>
-                <CardTitle className="text-lg font-semibold">Student register · {activeDate}</CardTitle>
-                <CardDescription className="text-[13px]">Latest recorded status, not a dated attendance history.</CardDescription>
+                <CardTitle className="text-base font-semibold text-foreground">Student register · {activeDate}</CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">Latest recorded status, not a dated attendance history.</CardDescription>
               </div>
             </div>
-            <p className="text-sm font-medium text-muted-foreground" aria-live="polite">{isLoading ? "Loading students…" : `${filteredStudents.length} of ${students?.length ?? 0} students shown`}</p>
+            <p className="text-xs font-medium tabular-nums text-muted-foreground" aria-live="polite">
+              {isLoading ? "Loading students..." : `${filteredStudents.length} of ${students?.length ?? 0} students shown`}
+            </p>
           </div>
           <div className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1fr)_minmax(150px,0.6fr)_minmax(150px,0.6fr)]">
-            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
               <span>Search by name or ID</span>
-              <div className="relative"><Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2" /><Input placeholder="Find student..." className="h-11 rounded-xl bg-background pl-11" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} /></div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                <Input placeholder="Find student..." className="min-h-11 rounded-lg bg-card pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              </div>
             </label>
-            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
               <span>Class</span>
-              <select aria-label="Class" value={classFilter} onChange={e => { setClassFilter(e.target.value); setStreamFilter("all") }} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <select aria-label="Class" value={classFilter} onChange={e => { setClassFilter(e.target.value); setStreamFilter("all") }} className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <option value="all">All classes</option>
                 {classOptions.map(name => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
-            <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+            <label className="space-y-1 text-xs font-medium text-muted-foreground">
               <span>Stream</span>
-              <select aria-label="Stream" value={streamFilter} onChange={e => setStreamFilter(e.target.value)} disabled={!streamOptions.length} className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <select aria-label="Stream" value={streamFilter} onChange={e => setStreamFilter(e.target.value)} disabled={!streamOptions.length} className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <option value="all">{streamOptions.length ? "All streams" : "No streams recorded"}</option>
                 {streamOptions.map(name => <option key={name} value={name}>{name}</option>)}
                 {streamOptions.length > 0 && classStudents.some(s => !String(s.stream ?? "").trim()) && <option value="__unassigned__">Not recorded</option>}
               </select>
             </label>
           </div>
-          <p className="text-xs text-muted-foreground">Filters apply to the register and “Mark matching present”. Summary cards and charts cover the whole school.</p>
+          <p className="pt-2 text-xs text-muted-foreground">Filters apply to the register and “Mark matching present”. Summary cards and charts cover the whole school.</p>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="p-20 text-center flex flex-col items-center gap-4">
-              <Loader2 className="animate-spin h-10 w-10 text-primary" />
-              <p className="text-[13px] font-semibold">Loading the register…</p>
+            <div className="flex flex-col items-center gap-3 p-16 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm text-muted-foreground">Loading the register...</p>
             </div>
           ) : (
-            <div className="divide-y divide-muted/50">
+            <div className="divide-y divide-border">
               {filteredStudents.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No students match these filters.</p>}
               {filteredStudents.map((student) => (
-                <div key={student.id} className="p-4 sm:p-6 lg:px-10 flex flex-wrap items-center justify-between gap-4 sm:gap-6 hover:bg-primary/[0.02] transition-colors group">
-                  <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-                    <div className={cn(
-                      "h-12 w-12 sm:h-16 sm:w-16 rounded-[1.5rem] sm:rounded-[2rem] flex items-center justify-center font-black text-white shadow-xl transition-transform group-hover:rotate-6 shrink-0",
-                      student.attendanceStatus === "Present" ? "bg-green-500 shadow-green-100" :
-                      student.attendanceStatus === "Absent" ? "bg-destructive shadow-destructive/10" : "bg-orange-500 shadow-orange-100"
-                    )}>
-                      <span className="text-xl sm:text-2xl">{student.name.charAt(0)}</span>
-                    </div>
-                    <div className="space-y-1 min-w-0 overflow-hidden">
-                      <h3 className="font-semibold text-base sm:text-lg text-foreground/80 tracking-tight group-hover:text-primary transition-colors truncate">{student.name}</h3>
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <span className="text-[11px] sm:text-[13px] text-muted-foreground font-mono font-semibold bg-muted/40 px-2 py-0.5 rounded-lg shadow-inner shrink-0 truncate">{student.id}</span>
-                        <span className="text-[11px] sm:text-[13px] text-muted-foreground font-semibold">{student.class || "Class not recorded"}{student.stream ? ` · ${student.stream}` : ""}</span>
-                        <span className="h-1 w-1 rounded-full bg-muted-foreground/30 shrink-0" />
-                        <div className="flex items-center gap-1.5 text-[11px] sm:text-[13px] text-muted-foreground font-semibold truncate">
-                          <Clock className="h-3 w-3 text-primary shrink-0" />
-                          {student.lastAttendanceUpdate || "NO LOG"}
-                        </div>
+                <div key={student.id} className="flex flex-col justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:px-5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-muted text-sm font-semibold text-foreground"
+                      aria-hidden="true"
+                    >
+                      {student.name.charAt(0)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="truncate text-sm font-medium text-foreground" title={student.name}>
+                          {student.name}
+                        </h3>
+                        {student.attendanceStatus && (
+                          <StatusBadge status={student.attendanceStatus} />
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="font-mono">{student.id}</span>
+                        <span>·</span>
+                        <span>{student.class || "Class not recorded"}{student.stream ? ` · ${student.stream}` : ""}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          {student.lastAttendanceUpdate || "No log"}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:shrink-0 sm:items-center">
                     <Button
                       variant={student.attendanceStatus === "Present" ? "default" : "outline"}
                       size="sm"
                       className={cn(
-                        "rounded-full h-9 sm:h-11 text-[11px] sm:text-[12px] font-black uppercase tracking-widest px-4 sm:px-6 shadow-sm transition-colors whitespace-nowrap",
-                        student.attendanceStatus === "Present" ? "bg-green-600 hover:bg-green-700 shadow-green-100" : "hover:bg-green-50 text-green-600 border-green-200"
+                        "min-h-11 rounded-lg px-3 text-xs font-medium whitespace-nowrap",
+                        student.attendanceStatus === "Present"
+                          ? "bg-emerald-700 text-white hover:bg-emerald-800"
+                          : "border-border bg-card text-foreground hover:bg-muted"
                       )}
                       onClick={() => handleStatusChange(student.id, "Present")}
                     >
@@ -233,8 +265,10 @@ export default function AttendancePage() {
                       variant={student.attendanceStatus === "Late" ? "secondary" : "outline"}
                       size="sm"
                       className={cn(
-                        "rounded-full h-9 sm:h-11 text-[11px] sm:text-[12px] font-black uppercase tracking-widest px-4 sm:px-6 shadow-sm transition-colors whitespace-nowrap",
-                        student.attendanceStatus === "Late" ? "bg-orange-100 text-orange-700 hover:bg-orange-200 shadow-orange-50" : "hover:bg-orange-50 text-orange-600 border-orange-100"
+                        "min-h-11 rounded-lg px-3 text-xs font-medium whitespace-nowrap",
+                        student.attendanceStatus === "Late"
+                          ? "bg-amber-600 text-white hover:bg-amber-700"
+                          : "border-border bg-card text-foreground hover:bg-muted"
                       )}
                       onClick={() => handleStatusChange(student.id, "Late")}
                     >
@@ -244,12 +278,14 @@ export default function AttendancePage() {
                       variant={student.attendanceStatus === "Absent" ? "destructive" : "outline"}
                       size="sm"
                       className={cn(
-                        "rounded-full h-9 sm:h-11 text-[11px] sm:text-[12px] font-black uppercase tracking-widest px-4 sm:px-6 shadow-sm transition-colors whitespace-nowrap",
-                        student.attendanceStatus === "Absent" ? "bg-destructive hover:bg-destructive/90 shadow-destructive/20" : "hover:bg-destructive/5 text-destructive border-destructive/20"
+                        "min-h-11 rounded-lg px-3 text-xs font-medium whitespace-nowrap",
+                        student.attendanceStatus === "Absent"
+                          ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          : "border-border bg-card text-foreground hover:bg-muted"
                       )}
                       onClick={() => handleStatusChange(student.id, "Absent")}
                     >
-                      {student.attendanceStatus === "Absent" ? "ABSENT" : "Absent"}
+                      Absent
                     </Button>
                   </div>
                 </div>
@@ -268,17 +304,16 @@ export default function AttendancePage() {
         </ChartPanel>
       </div>
 
-
-      <div className="p-6 sm:p-8 rounded-[2.5rem] bg-primary/5 border-2 border-dashed border-primary/20 flex flex-col items-center text-center space-y-4 animate-pulse-soft overflow-hidden mx-1">
-         <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-white flex items-center justify-center shadow-xl text-primary border border-primary/10 shrink-0">
-           <CloudOff className="h-6 w-6 sm:h-7 sm:w-7" />
-         </div>
-         <div className="space-y-1 overflow-hidden">
-           <p className="text-xs sm:text-sm font-semibold text-primary">How absence alerts work</p>
-           <p className="text-[13px] sm:text-xs text-muted-foreground leading-relaxed max-w-sm font-medium mx-auto px-4">
-             Marking a learner absent saves it to the register immediately. If the automation webhook is enabled in Settings, the event is forwarded there; when it is off, no message is sent. Guardian emails are sent from Communications.
-           </p>
-         </div>
+      <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
+          <CloudOff className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">How absence alerts work</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Marking a learner absent saves it to the register immediately. If the automation webhook is enabled in Settings, the event is forwarded there; when it is off, no message is sent. Guardian emails are sent from Communications.
+          </p>
+        </div>
       </div>
     </div>
   )

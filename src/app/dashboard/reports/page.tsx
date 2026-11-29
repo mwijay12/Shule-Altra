@@ -319,36 +319,36 @@ export default function ReportsPage() {
   };
 
   const renderReportList = (reports: ReportItem[]) => (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-3 md:grid-cols-2">
       {reports.map((report) => (
-        <Card key={report.id} className="glass-panel border-border/60 hover-lift">
-          <CardContent className="p-6 flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-primary/8 text-primary">
-              <report.icon className="h-5 w-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-[13px] sm:text-xs text-foreground">{report.title}</h3>
+        <Card key={report.id} className="rounded-xl border border-border bg-card">
+          <CardContent className="flex items-start gap-3.5 p-4 sm:p-5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
+              <report.icon className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">{report.title}</h3>
                 {report.badge && (
-                  <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">
+                  <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     {report.badge}
                   </span>
                 )}
               </div>
-              <p className="text-[13px] text-muted-foreground mt-1 mb-4 leading-relaxed font-medium">{report.description}</p>
+              <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{report.description}</p>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => generate(report)}
                 disabled={loadingId === report.id}
-                className="rounded-full h-9 px-5 font-semibold text-[12px] border-primary/20 text-primary hover:bg-primary/5"
+                className="min-h-10 rounded-lg px-3.5 text-xs font-medium"
               >
                 {loadingId === report.id ? (
-                  <Loader2 className="h-3 w-3 animate-spin mr-2" />
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Download className="h-3 w-3 mr-2" />
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
                 )}
-                {loadingId === report.id ? "Building PDF…" : "Generate PDF"}
+                {loadingId === report.id ? "Building PDF..." : "Generate PDF"}
               </Button>
             </div>
           </CardContent>
@@ -358,19 +358,18 @@ export default function ReportsPage() {
   );
 
   return (
-    <div className="space-y-8 pb-24 font-body">
-      <WaveSection as="div" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 px-1">
-        <div className="space-y-1">
-          <Badge data-wave="badge" variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            <Zap className="h-2.5 w-2.5 mr-1.5" /> Reports centre
-          </Badge>
-          <h1 data-wave="heading" className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">Reports Center</h1>
-          <p data-wave="subcopy" className="text-muted-foreground text-[13px] font-bold leading-none">
-            Every report is a real vector PDF — letterhead, crest and selectable text.
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 font-body sm:px-6 lg:px-8">
+      <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Reports Center
+          </h1>
+          <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
+            Generate vector PDF documents with school letterhead and selectable text.
           </p>
         </div>
         {canAccess('audit') ? (
-          <Button asChild variant="outline" className="rounded-full h-11 border-border/70 text-primary bg-card shadow-sm font-semibold text-[12px] px-8">
+          <Button asChild variant="outline" className="min-h-11 rounded-lg px-4 text-sm font-medium">
             <Link href="/dashboard/audit">
               <History className="mr-2 h-4 w-4" /> Audit trail
             </Link>
@@ -378,7 +377,7 @@ export default function ReportsPage() {
         ) : null}
       </WaveSection>
 
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 px-1">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
           index={0}
           label="Total fee collection"
@@ -387,18 +386,21 @@ export default function ReportsPage() {
           tone="primary"
           icon={DollarSign}
           progress={collectionRate}
-          sub={`${collectionRate}% of what was billed`}
+          ratioLabel="Collected"
+          sub={`${collectionRate}% of billed fees`}
         />
         <StatCard
           index={1}
           label="Overall pass rate"
           value={overallPassRate}
-          format={(n) => (gradeRows.length > 0 ? n.toFixed(1) : '—')}
-          suffix={gradeRows.length > 0 ? '%' : ''}
+          format={(n) => n.toFixed(1)}
+          suffix="%"
+          emptyLabel={gradeRows.length === 0 ? 'No marks' : undefined}
           tone="emerald"
           icon={GraduationCap}
-          progress={overallPassRate}
-          sub={gradeRows.length > 0 ? `${gradeRows.length} recorded marks` : 'No marks recorded yet'}
+          progress={gradeRows.length > 0 ? overallPassRate : undefined}
+          ratioLabel={gradeRows.length > 0 ? 'Pass rate' : undefined}
+          sub={gradeRows.length > 0 ? `${gradeRows.length} recorded marks` : 'Add marks in Academics'}
         />
         <StatCard
           index={2}
@@ -407,11 +409,12 @@ export default function ReportsPage() {
           prefix={`${CURRENCY.code} `}
           tone={totalOutstanding > 0 ? 'amber' : 'emerald'}
           icon={Receipt}
+          className="col-span-2 sm:col-span-1"
           sub={`${learners.filter((l) => Number(l.balance) > 0).length} learners carry a balance`}
         />
       </div>
 
-      <div className="grid gap-4 px-1 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <ChartPanel title="Collected against owed" hint="Per class, from the live register." data-reveal>
           <FeesByClass students={learners} />
         </ChartPanel>
@@ -420,34 +423,37 @@ export default function ReportsPage() {
         </ChartPanel>
       </div>
 
-      <div className="px-1 space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[12px] font-semibold text-muted-foreground">Vector printables</p>
-            <h2 className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" /> Real documents, not screenshots
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Printable school documents
             </h2>
+            <p className="text-xs text-muted-foreground">
+              Built client-side as standard PDF files with selectable text.
+            </p>
           </div>
-          <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 font-semibold text-[11px] rounded-full">
-            pdf-lib · selectable text
-          </Badge>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {allowedPrintables.map((job) => (
-            <div key={job.id} className="glass-panel rounded-2xl p-4 flex flex-col gap-2">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                <job.icon className="h-4 w-4" />
-              </span>
-              <p className="text-[13px] font-semibold text-foreground">{job.title}</p>
-              <p className="text-[12px] font-medium leading-relaxed text-muted-foreground flex-1">{job.detail}</p>
+            <div key={job.id} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <job.icon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{job.title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{job.detail}</p>
+                </div>
+              </div>
               <Button
                 size="sm"
                 onClick={() => runPrintable(job)}
                 disabled={loadingId !== null}
-                className="rounded-full h-8 font-semibold text-[11px] colorful-gradient text-white"
+                className="mt-auto min-h-10 w-full rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90"
               >
-                {loadingId === job.id ? <Loader2 className="h-3 w-3 animate-spin mr-1.5" /> : <Download className="h-3 w-3 mr-1.5" />}
+                {loadingId === job.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
                 {loadingId === job.id ? "Building..." : "Download PDF"}
               </Button>
             </div>
@@ -455,16 +461,16 @@ export default function ReportsPage() {
         </div>
 
         {allowedPrintables.length < printables.length && (
-          <p className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-[12px] font-medium leading-relaxed text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
+          <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             {printables.length - allowedPrintables.length} of these builders are hidden for your role
-            ({role ? ROLE_LABEL[role] : "guest"}) — fee statements need finance, ID sheets need an
+            ({role ? ROLE_LABEL[role] : "guest"}). Fee statements require finance access, and ID sheets require an
             administrator.
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-[11px] font-semibold text-muted-foreground">Reference samples (pre-generated; colours do not change with the theme):</span>
+          <span className="text-xs font-medium text-muted-foreground">Reference samples:</span>
           {[
             { file: "fee-statement.pdf", label: "Fee statement" },
             { file: "report-card.pdf", label: "Report card" },
@@ -481,7 +487,7 @@ export default function ReportsPage() {
                 href={`/printables/${sample.file}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full border border-border/70 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {sample.label}
               </a>
@@ -489,9 +495,9 @@ export default function ReportsPage() {
               <span
                 key={sample.file}
                 title="Restricted to another role"
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-border/70 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground/50"
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-dashed border-border px-2.5 text-xs font-medium text-muted-foreground"
               >
-                <ShieldCheck className="h-2.5 w-2.5" />
+                <ShieldCheck className="h-3 w-3" />
                 {sample.label}
               </span>
             );

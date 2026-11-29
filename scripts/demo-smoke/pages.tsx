@@ -265,33 +265,31 @@ async function main() {
   }
 
   // ---------------------------------------------------------------------
-  // KPI FIT — a number the bursar cannot read is a number that does not
-  // exist. Compact money in the tiles, the exact figure alongside it, and
-  // never a tile whose value has to be clipped with an ellipsis.
+  // KPI FIT — consistent full TZS ledger formatting across KPI tiles and
+  // tables (compact notation reserved for chart axes), never clipped with
+  // an ellipsis.
   // ---------------------------------------------------------------------
   console.log('\nKPI FIT');
   const compactChecks: Array<[string, boolean, string]> = [];
-  // No \b after the suffix: adjacent DOM nodes concatenate without a space,
-  // so "TZS 6.37M" is followed directly by the exact "TZS 6,370,000".
-  const compactToken = /TZS -?\d+(?:\.\d+)?[KMB]/;
+  const fullMoneyToken = /TZS \d{1,3}(?:,\d{3}){2,}/;
   const financeText = rendered.finance || '';
   const dashboardText = rendered.dashboard || '';
 
   compactChecks.push([
-    'finance tiles carry compact money',
-    compactToken.test(financeText),
-    (financeText.match(compactToken) || ['(none)'])[0],
+    'finance tiles carry full TZS money',
+    fullMoneyToken.test(financeText),
+    (financeText.match(fullMoneyToken) || ['(none)'])[0],
   ]);
   compactChecks.push([
-    'dashboard tiles carry compact money',
-    compactToken.test(dashboardText),
-    (dashboardText.match(compactToken) || ['(none)'])[0],
+    'dashboard tiles carry full TZS money',
+    fullMoneyToken.test(dashboardText),
+    (dashboardText.match(fullMoneyToken) || ['(none)'])[0],
   ]);
-  const exactInFinance = /TZS \d{1,3}(?:,\d{3}){2,}/.test(financeText);
+  const exactInFinance = fullMoneyToken.test(financeText);
   compactChecks.push([
     'finance still exposes the exact figure',
     exactInFinance,
-    (financeText.match(/TZS \d{1,3}(?:,\d{3}){2,}/) || ['(none)'])[0],
+    (financeText.match(fullMoneyToken) || ['(none)'])[0],
   ]);
   const ellipsis = /TZS\s?[\d.,]*\u2026|\u2026\s*$/;
   compactChecks.push([

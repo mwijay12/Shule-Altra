@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * @fileOverview Animated KPI tile: shared number count-up, SVG progress ring and a
- * sparkline. Values count up on arrival and animate on live updates. Reduced motion lands immediately.
+ * @fileOverview Calm ledger KPI tile: 12px radius, 1px hairline border,
+ * tabular numerals, honest empty state, and optional labeled ratio bar.
+ * Zero decorative rings, zero glows, zero faint watermark icons.
  */
 
 import * as React from 'react';
@@ -21,68 +22,28 @@ interface KpiCardProps {
   caption?: string;
   icon: LucideIcon;
   tone?: 'primary' | 'accent' | 'emerald' | 'amber';
+  /** Real percentage ratio (0–100). Rendered ONLY when `ratioLabel` is provided. */
   progress?: number;
+  ratioLabel?: string;
+  /** Optional empty state text when no records exist yet. */
+  emptyLabel?: string;
   spark?: number[];
   delay?: number;
 }
 
-const TONES = {
-  primary: {
-    ring: 'hsl(214 85% 58%)',
-    chip: 'bg-primary/12 text-primary',
-    glow: 'shadow-primary/20',
-    stroke: 'stroke-primary',
-  },
-  accent: {
-    ring: 'hsl(264 82% 66%)',
-    chip: 'bg-accent/12 text-accent',
-    glow: 'shadow-accent/20',
-    stroke: 'stroke-accent',
-  },
-  emerald: {
-    ring: 'hsl(160 74% 44%)',
-    chip: 'bg-emerald-500/12 text-emerald-600',
-    glow: 'shadow-emerald-500/20',
-    stroke: 'stroke-emerald-500',
-  },
-  amber: {
-    ring: 'hsl(38 90% 55%)',
-    chip: 'bg-amber-500/12 text-amber-600',
-    glow: 'shadow-amber-500/20',
-    stroke: 'stroke-amber-500',
-  },
-} as const;
+const TONE_ICON: Record<NonNullable<KpiCardProps['tone']>, string> = {
+  primary: 'bg-primary/10 text-primary',
+  accent: 'bg-muted text-foreground',
+  emerald: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  amber: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+};
 
-function Sparkline({ points, className }: { points: number[]; className?: string }) {
-  const reducedMotion = useReducedMotion();
-  if (points.length < 2) return null;
-  const max = Math.max(...points);
-  const min = Math.min(...points);
-  const span = max - min || 1;
-  const path = points
-    .map((point, index) => {
-      const x = (index / (points.length - 1)) * 100;
-      const y = 26 - ((point - min) / span) * 22 - 2;
-      return `${index === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(' ');
-
-  return (
-    <svg viewBox="0 0 100 26" preserveAspectRatio="none" className={cn('h-7 w-full', className)} aria-hidden>
-      <path d={`${path} L100,26 L0,26 Z`} className="fill-current opacity-10" />
-      <motion.path
-        d={path}
-        fill="none"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        className="stroke-current"
-        initial={reducedMotion ? false : { pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: reducedMotion ? 0 : 1.1, ease: 'easeOut' }}
-      />
-    </svg>
-  );
-}
+const TONE_BAR: Record<NonNullable<KpiCardProps['tone']>, string> = {
+  primary: 'bg-primary',
+  accent: 'bg-primary',
+  emerald: 'bg-emerald-600',
+  amber: 'bg-amber-600',
+};
 
 export function KpiCard({
   label,
@@ -93,85 +54,98 @@ export function KpiCard({
   icon: Icon,
   tone = 'primary',
   progress,
-  spark,
+  ratioLabel,
+  emptyLabel,
   delay = 0,
 }: KpiCardProps) {
   const reducedMotion = useReducedMotion();
   const ref = React.useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.25 });
   const display = useCountUp(value, undefined, inView);
-  const palette = TONES[tone];
-  const ringProgress = Math.max(0, Math.min(100, progress ?? 0));
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
+  const ratio = typeof progress === 'number' && Number.isFinite(progress)
+    ? Math.max(0, Math.min(100, progress))
+    : null;
+  const formattedFinal = emptyLabel ?? format(Number.isFinite(value) ? value : 0);
 
   return (
     <motion.div
       ref={ref}
-      initial={reducedMotion ? false : { y: 16 }}
+      initial={reducedMotion ? false : { y: 8 }}
       animate={{ y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.45, delay: reducedMotion ? 0 : delay, ease: EASE_OUT_QUART }}
-      className={cn(
-        'glass-panel hover-lift sheen group relative overflow-hidden rounded-3xl p-4 sm:p-5',
-        palette.glow
-      )}
+      transition={{
+        duration: reducedMotion ? 0 : 0.24,
+        delay: reducedMotion ? 0 : delay,
+        ease: EASE_OUT_QUART,
+      }}
+      className="glass-panel flex min-w-0 flex-col justify-between rounded-xl p-3 sm:p-4"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[12px] font-medium leading-snug text-muted-foreground">
-            {label}
-          </p>
-          <p data-count-value={Number.isFinite(value) ? value : 0} aria-label={format(Number.isFinite(value) ? value : 0)} className="mt-2 font-headline text-[22px] font-bold leading-none tracking-tight text-foreground tabular-nums sm:text-[26px]">
-            {format(display)}
-          </p>
-          <div className="mt-2 flex items-center gap-1.5">
-            {typeof delta === 'number' && (
-              <span
-                className={cn(
-                  'flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[12px] font-semibold',
-                  delta >= 0 ? 'bg-emerald-500/12 text-emerald-600' : 'bg-destructive/12 text-destructive'
-                )}
-              >
-                {delta >= 0 ? <ArrowUpRight className="h-2.5 w-2.5" /> : <ArrowDownRight className="h-2.5 w-2.5" />}
-                {Math.abs(delta).toFixed(1)}%
-              </span>
-            )}
-            {caption && (
-              <span className="text-[12px] font-medium leading-snug text-muted-foreground">
-                {caption}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="relative grid h-[52px] w-[52px] shrink-0 place-items-center">
-          {typeof progress === 'number' && (
-            <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
-              <circle cx="24" cy="24" r={radius} fill="none" strokeWidth="3.5" className="stroke-muted" />
-              <motion.circle
-                cx="24"
-                cy="24"
-                r={radius}
-                fill="none"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                stroke={palette.ring}
-                strokeDasharray={circumference}
-                initial={reducedMotion ? false : { strokeDashoffset: circumference }}
-                animate={{ strokeDashoffset: circumference * (1 - ringProgress / 100) }}
-                transition={{ duration: reducedMotion ? 0 : 1.1, ease: EASE_OUT_QUART, delay: reducedMotion ? 0 : delay + 0.1 }}
-              />
-            </svg>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs font-medium leading-snug text-muted-foreground">
+          {label}
+        </p>
+        <span
+          className={cn(
+            'grid h-7 w-7 shrink-0 place-items-center rounded-lg',
+            TONE_ICON[tone]
           )}
-          <span className={cn('grid h-8 w-8 place-items-center rounded-xl', palette.chip)}>
-            <Icon className="h-4 w-4" />
-          </span>
-        </div>
+          aria-hidden="true"
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </span>
       </div>
 
-      {spark && spark.length > 1 && (
-        <div className={cn('mt-3', palette.chip.split(' ')[1])}>
-          <Sparkline points={spark} />
+      <p
+        data-count-value={Number.isFinite(value) ? value : 0}
+        aria-label={formattedFinal}
+        className={cn(
+          'mt-2 break-words font-headline text-[15px] font-semibold leading-tight tracking-tight tabular-nums sm:text-lg xl:text-xl',
+          emptyLabel ? 'text-muted-foreground' : 'text-foreground'
+        )}
+      >
+        {emptyLabel ?? format(display)}
+      </p>
+
+      {(caption || typeof delta === 'number') && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {typeof delta === 'number' && Number.isFinite(delta) && (
+            <span
+              className={cn(
+                'inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
+                delta >= 0
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300'
+                  : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300'
+              )}
+            >
+              {delta >= 0 ? (
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <ArrowDownRight className="h-3 w-3" aria-hidden="true" />
+              )}
+              {Math.abs(delta).toFixed(1)}%
+            </span>
+          )}
+          {caption && (
+            <span className="text-xs leading-snug text-muted-foreground">
+              {caption}
+            </span>
+          )}
+        </div>
+      )}
+
+      {ratio !== null && ratioLabel && !emptyLabel && (
+        <div className="mt-3 space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>{ratioLabel}</span>
+            <span className="font-medium tabular-nums text-foreground">
+              {ratio.toFixed(0)}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn('h-full rounded-full transition-[width] duration-300', TONE_BAR[tone])}
+              style={{ width: `${ratio}%` }}
+            />
+          </div>
         </div>
       )}
     </motion.div>

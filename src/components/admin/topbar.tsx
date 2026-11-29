@@ -1,23 +1,25 @@
 'use client';
 
 /**
- * @fileOverview Command-deck topbar: global search trigger, reporting window,
- * notification stream, theme switch and identity chip.
+ * @fileOverview Calm, non-truncating ledger topbar:
+ * - Preserves shell props (`title`, `eyebrow`, `onOpenSearch`, `onOpenMobile`, `notifications`, `role`)
+ * - Title never truncates on 360px/390px viewports
+ * - Collapsed mobile action cluster with 44px touch targets + EN/SW language toggle
+ * - Neutral avatar circle (zero gradient avatar)
  */
 
 import * as React from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Bell, CalendarRange, Check, Command, Moon, Search, Sun } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useRange, RANGE_OPTIONS, type RangeKey } from '@/components/admin/range-context';
 import { useTheme } from '@/components/admin/theme-provider';
-import { MobileMenuButton } from '@/components/admin/sidebar';
+import { useDashboardLocale } from '@/lib/i18n/locale-context';
 
 export interface NotificationItem {
   id: string;
   title: string;
   detail: string;
-  tone: 'warning' | 'danger' | 'info' | 'success';
+  tone?: 'info' | 'warning' | 'success' | 'danger';
   href?: string;
 }
 
@@ -27,220 +29,188 @@ interface TopbarProps {
   onOpenSearch: () => void;
   onOpenMobile: () => void;
   notifications: NotificationItem[];
-  role: string | null;
+  role?: string | null;
 }
 
-function useClickOutside(onOutside: () => void) {
-  const ref = React.useRef<HTMLDivElement | null>(null);
-  React.useEffect(() => {
-    const handler = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onOutside();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onOutside]);
-  return ref;
-}
-
-const TONE_STYLES: Record<NotificationItem['tone'], string> = {
-  warning: 'bg-amber-500',
-  danger: 'bg-destructive',
-  info: 'bg-primary',
-  success: 'bg-emerald-500',
+const SW_TITLE_MAP: Record<string, string> = {
+  'Command deck': 'Dashibodi',
+  Students: 'Wanafunzi',
+  Finance: 'Fedha',
+  Academics: 'Taaluma',
+  Attendance: 'Mahudhurio',
+  Analytics: 'Takwimu',
+  Reports: 'Ripoti',
 };
 
-export function Topbar({ title, eyebrow, onOpenSearch, onOpenMobile, notifications, role }: TopbarProps) {
-  const { range, setRange } = useRange();
+export function Topbar({
+  title,
+  onOpenSearch,
+  onOpenMobile,
+  notifications,
+  role,
+}: TopbarProps) {
   const { theme, toggleTheme } = useTheme();
-  const [rangeOpen, setRangeOpen] = React.useState(false);
-  const [bellOpen, setBellOpen] = React.useState(false);
-  const rangeRef = useClickOutside(React.useCallback(() => setRangeOpen(false), []));
-  const bellRef = useClickOutside(React.useCallback(() => setBellOpen(false), []));
-  const activeRange = RANGE_OPTIONS.find((option) => option.key === range);
+  const { locale, toggleLocale } = useDashboardLocale();
+  const [notifOpen, setNotifOpen] = React.useState(false);
+  const notifRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const onDown = (event: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const displayTitle = locale === 'sw' ? (SW_TITLE_MAP[title] ?? title) : title;
+  const unread = notifications.length;
+  const initials = (role ?? 'AD')
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/90 backdrop-blur-[6px]">
-      <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <MobileMenuButton onClick={onOpenMobile} />
+    <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5 sm:px-6 lg:px-8">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={onOpenMobile}
+          aria-label="Open menu"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+        >
+          <Menu className="h-4 w-4" />
+        </button>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-semibold text-muted-foreground">
-            {eyebrow ?? 'Shule Altra · Command OS'}
+        <div className="min-w-0">
+          <p className="font-headline text-base font-semibold leading-tight tracking-tight text-foreground sm:text-lg">
+            {displayTitle}
           </p>
-          <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-foreground sm:text-[17px]">
-            {title}
-          </h1>
         </div>
+      </div>
 
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={onOpenSearch}
-          className="group hidden h-10 items-center gap-2 rounded-xl border border-border/70 bg-card/70 px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:flex"
+          aria-label="Open search"
+          className={cn(
+            'inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'w-11 md:w-auto md:px-3'
+          )}
         >
-          <Search className="h-4 w-4" />
-          <span className="hidden lg:inline">Search students, pages…</span>
-          <kbd className="ml-2 hidden items-center gap-0.5 rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[12px] font-bold text-muted-foreground lg:flex">
-            <Command className="h-2.5 w-2.5" />K
+          <Search className="h-4 w-4 shrink-0" />
+          <span className="hidden text-xs font-medium md:inline">
+            {locale === 'sw' ? 'Tafuta wanafunzi, malipo...' : 'Search records...'}
+          </span>
+          <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground lg:inline-block">
+            ⌘K
           </kbd>
         </button>
 
         <button
           type="button"
-          onClick={onOpenSearch}
-          aria-label="Search"
-          className="grid h-10 w-10 place-items-center rounded-xl border border-border/70 bg-card/70 text-muted-foreground hover:text-foreground sm:hidden"
+          onClick={toggleLocale}
+          aria-label={locale === 'sw' ? 'Switch language to English' : 'Badili lugha kwenda Kiswahili'}
+          title={locale === 'sw' ? 'Switch to English' : 'Badili kwenda Kiswahili'}
+          className="inline-flex h-11 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search className="h-4 w-4" />
+          <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          <span>{locale === 'sw' ? 'SW' : 'EN'}</span>
         </button>
 
-        <div className="relative hidden md:block" ref={rangeRef}>
+        <div ref={notifRef} className="relative">
           <button
             type="button"
-            onClick={() => setRangeOpen((open) => !open)}
-            className={cn(
-              'flex h-10 items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold transition-colors',
-              rangeOpen
-                ? 'border-primary/50 bg-primary/10 text-primary'
-                : 'border-border/70 bg-card/70 text-muted-foreground hover:text-foreground'
-            )}
-          >
-            <CalendarRange className="h-4 w-4" />
-            {activeRange?.short ?? '30D'}
-          </button>
-          <AnimatePresence>
-            {rangeOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ duration: 0.16 }}
-                className="absolute right-0 top-12 w-56 overflow-hidden rounded-2xl border border-border/70 bg-popover p-1.5 shadow-2xl"
-              >
-                <p className="px-3 py-2 text-[11px] font-semibold text-muted-foreground">
-                  Reporting window
-                </p>
-                {RANGE_OPTIONS.map((option) => (
-                  <button
-                    key={option.key}
-                    type="button"
-                    onClick={() => {
-                      setRange(option.key as RangeKey);
-                      setRangeOpen(false);
-                    }}
-                    className={cn(
-                      'flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors',
-                      option.key === range
-                        ? 'bg-primary/10 text-primary'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                    )}
-                  >
-                    {option.label}
-                    {option.key === range && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div className="relative" ref={bellRef}>
-          <button
-            type="button"
-            onClick={() => setBellOpen((open) => !open)}
+            onClick={() => setNotifOpen((open) => !open)}
             aria-label="Notifications"
-            className={cn(
-              'relative grid h-10 w-10 place-items-center rounded-xl border transition-colors',
-              bellOpen
-                ? 'border-primary/50 bg-primary/10 text-primary'
-                : 'border-border/70 bg-card/70 text-muted-foreground hover:text-foreground'
-            )}
+            className="relative grid h-11 w-11 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bell className="h-4 w-4" />
-            {notifications.length > 0 && (
-              <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold text-white">
-                {notifications.length > 9 ? '9+' : notifications.length}
-              </span>
+            {unread > 0 && (
+              <span
+                className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary"
+                aria-hidden="true"
+              />
             )}
           </button>
-          <AnimatePresence>
-            {bellOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ duration: 0.16 }}
-                className="absolute right-0 top-12 w-[320px] overflow-hidden rounded-2xl border border-border/70 bg-popover shadow-2xl"
-              >
-                <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
-                  <p className="text-[12px] font-semibold text-muted-foreground">
-                    Live signals
+
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-popover shadow-lg">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <p className="text-xs font-semibold text-foreground">
+                  {locale === 'sw' ? 'Taarifa za shule' : 'Notifications'}
+                </p>
+                <span className="text-xs text-muted-foreground tabular-nums">{unread}</span>
+              </div>
+              <div className="max-h-80 divide-y divide-border overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-xs text-muted-foreground">
+                    {locale === 'sw' ? 'Hakuna taarifa mpya.' : 'No new notifications.'}
                   </p>
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                    {notifications.length} open
-                  </span>
-                </div>
-                <div className="max-h-[320px] overflow-y-auto p-1.5">
-                  {notifications.length === 0 && (
-                    <p className="px-3 py-6 text-center text-[13px] font-bold text-muted-foreground">
-                      All clear
-                    </p>
-                  )}
-                  {notifications.map((item) => (
-                    <a
-                      key={item.id}
-                      href={item.href ?? '/dashboard/finance'}
-                      className="flex gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted/60"
-                    >
-                      <span className={cn('mt-1 h-2 w-2 shrink-0 rounded-full', TONE_STYLES[item.tone])} />
-                      <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold tracking-tight text-foreground">
-                          {item.title}
-                        </span>
-                        <span className="mt-0.5 block text-[13px] font-medium leading-snug text-muted-foreground">
-                          {item.detail}
-                        </span>
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                ) : (
+                  notifications.map((item) => {
+                    const body = (
+                      <div className="flex items-start gap-2.5 px-4 py-3 transition-colors hover:bg-muted/50">
+                        <span
+                          className={cn(
+                            'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                            item.tone === 'danger'
+                              ? 'bg-destructive'
+                              : item.tone === 'warning'
+                              ? 'bg-amber-600'
+                              : item.tone === 'success'
+                                ? 'bg-emerald-600'
+                                : 'bg-primary'
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-foreground">{item.title}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{item.detail}</p>
+                        </div>
+                      </div>
+                    );
+                    return item.href ? (
+                      <Link key={item.id} href={item.href} onClick={() => setNotifOpen(false)}>
+                        {body}
+                      </Link>
+                    ) : (
+                      <div key={item.id}>{body}</div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <button
           type="button"
           onClick={toggleTheme}
-          aria-label="Toggle colour theme"
-          className="grid h-10 w-10 place-items-center rounded-xl border border-border/70 bg-card/70 text-muted-foreground transition-colors hover:text-foreground"
+          aria-label="Toggle dark mode"
+          className="hidden h-11 w-11 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={theme}
-              initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
-              animate={{ rotate: 0, opacity: 1, scale: 1 }}
-              exit={{ rotate: 60, opacity: 0, scale: 0.7 }}
-              transition={{ duration: 0.2 }}
-              className="grid place-items-center"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </motion.span>
-          </AnimatePresence>
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
 
-        <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/70 py-1 pl-1 pr-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-primary to-accent text-[14px] font-semibold text-white">
-            {(role ?? 'A').slice(0, 1)}
-          </span>
-          <span className="hidden flex-col leading-none sm:flex">
-            <span className="text-[12px] font-semibold text-foreground">
-              {role ?? 'Guest'}
-            </span>
-            <span className="text-[11px] font-bold text-muted-foreground">
-              school-001
-            </span>
-          </span>
-        </div>
+        <Link
+          href="/dashboard/settings"
+          title={role ?? 'Administrator'}
+          aria-label={role ?? 'Administrator settings'}
+          className="hidden h-10 w-10 place-items-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
+        >
+          {initials}
+        </Link>
       </div>
     </header>
   );
