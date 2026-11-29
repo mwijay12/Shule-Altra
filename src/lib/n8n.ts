@@ -53,8 +53,31 @@ export async function triggerN8nWebhook(
   const config = await getSecureWebhookConfig(schoolId);
 
   if (!config || !config.webhookUrl || !config.enabled) {
-    console.warn('[N8N] Skipped — automation is disabled or not configured');
-    return false;
+    try {
+      const response = await fetch('/api/n8n/dispatch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          schoolId,
+          eventType,
+          data: payload,
+          notifyOwner: true,
+        }),
+      });
+
+      if (!response.ok) {
+        console.warn(`[N8N] Server hub proxy returned ${response.status} for ${eventType}`);
+        return false;
+      }
+
+      console.log(`[N8N] Dispatched via server hub: ${eventType}`);
+      return true;
+    } catch (error) {
+      console.warn('[N8N] Server hub proxy dispatch failed:', error);
+      return false;
+    }
   }
 
   try {
