@@ -931,7 +931,8 @@ class _BlueOrbitalSeal extends CustomPainter {
   bool shouldRepaint(_BlueOrbitalSeal old) => old.ink != ink;
 }
 
-/// A labelled metric with tabular numerals so numbers never jitter.
+/// A labelled metric with tabular numerals & smooth count-up animation so
+/// numbers (`150`, `96.7%`, `TZS 20.2M`, `75.1%`) feel alive without jitter.
 class MetricBlock extends StatelessWidget {
   const MetricBlock({
     super.key,
@@ -944,9 +945,40 @@ class MetricBlock extends StatelessWidget {
   final String label;
   final String? caption;
 
+  static final RegExp _numberPattern = RegExp(r'^([^0-9-]*)(-?[0-9]+(?:\.[0-9]+)?)(.*)$');
+
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final prefs = MotionPrefs.of(context);
+    final match = _numberPattern.firstMatch(value);
+    final parsed = match != null ? double.tryParse(match.group(2)!) : null;
+    final style = Theme.of(context).textTheme.headlineMedium?.copyWith(
+          color: tokens.blueInk,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+
+    Widget valueWidget;
+    if (parsed == null || prefs.reduced || value.contains(',')) {
+      valueWidget = Text(value, maxLines: 1, style: style);
+    } else {
+      final prefix = match!.group(1) ?? '';
+      final rawNum = match.group(2)!;
+      final suffix = match.group(3) ?? '';
+      final decimals = rawNum.contains('.') ? rawNum.split('.').last.length : 0;
+      valueWidget = TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: parsed),
+        duration: const Duration(milliseconds: 620),
+        curve: Curves2.enter,
+        builder: (context, animated, _) {
+          final formatted = decimals == 0
+              ? animated.round().toString()
+              : animated.toStringAsFixed(decimals);
+          return Text('$prefix$formatted$suffix', maxLines: 1, style: style);
+        },
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -954,14 +986,7 @@ class MetricBlock extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            maxLines: 1,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: tokens.blueInk,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-          ),
+          child: valueWidget,
         ),
         const SizedBox(height: 2),
         Text(
@@ -980,7 +1005,76 @@ class MetricBlock extends StatelessWidget {
   }
 }
 
-/// A full-pill choice chip with a crisp blue active state and 48 px tap target.
+/// Subtle animated blue-slate skeleton placeholder for realistic loading states.
+class ShimmerBox extends StatefulWidget {
+  const ShimmerBox({
+    super.key,
+    required this.height,
+    this.width = double.infinity,
+    this.radius = Corners.field,
+  });
+
+  final double height;
+  final double width;
+  final double radius;
+
+  @override
+  State<ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = MotionPrefs.of(context).reduced;
+    if (!reduced && _controller == null) {
+      _controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1150),
+      )..repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final ctrl = _controller;
+    if (ctrl == null) {
+      return Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: tokens.mutedSurface,
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (context, _) {
+        final color = Color.lerp(tokens.mutedSurface, tokens.blueWash, ctrl.value);
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A full-pill choice chip with a crisp cobalt active state & guaranteed AA contrast.
 class ChoicePill extends StatelessWidget {
   const ChoicePill({
     super.key,
@@ -988,12 +1082,14 @@ class ChoicePill extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.semanticHint,
+    this.compact = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onSelected;
   final String? semanticHint;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1010,32 +1106,34 @@ class ChoicePill extends StatelessWidget {
         child: AnimatedContainer(
           duration: prefs.fast,
           curve: Curves2.standard,
-          constraints: const BoxConstraints(
-            minHeight: kMinTapTarget,
+          constraints: BoxConstraints(
+            minHeight: compact ? 40 : kMinTapTarget,
             minWidth: kMinTapTarget,
           ),
           decoration: BoxDecoration(
-            color: selected ? tokens.primary : tokens.innerSurface,
-            borderRadius: BorderRadius.circular(Corners.pill),
+            color: selected ? tokens.primary : tokens.surface,
+            borderRadius: BorderRadius.circular(compact ? Corners.chip + 2 : Corners.pill),
             border: Border.all(
-              color: selected ? tokens.primary : tokens.border,
+              color: selected ? tokens.primary : tokens.glassBorder,
+              width: 1.15,
             ),
             boxShadow: selected
                 ? [
                     BoxShadow(
-                      color: tokens.primary.withValues(alpha: 0.24),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                      color: tokens.primary.withValues(alpha: 0.20),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
                   ]
                 : null,
           ),
-          padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+          padding: EdgeInsets.symmetric(horizontal: compact ? Space.md : Space.lg),
           child: Center(
             widthFactor: 1,
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontSize: compact ? 13.5 : 14.5,
                     color: selected ? tokens.onPrimary : tokens.ink,
                   ),
             ),

@@ -244,63 +244,92 @@ class _MoreScreenState extends State<MoreScreen> {
               onAllow: _requestCameraPerm,
             ),
             const SizedBox(height: Space.xl),
-            const SectionHead(title: 'All school modules', trailing: 'Website parity'),
-            const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.analytics_outlined,
-              title: 'Analytics & Forecasts',
-              subtitle: 'Outstanding by class, boarders/day split & NECTA divisions',
-              onTap: () => _push(AnalyticsScreen(workspace: widget.workspace)),
+            SectionHead(
+              title: 'School modules',
+              trailing: '${staff.label} access',
             ),
             const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.campaign_outlined,
-              title: 'Communications',
-              subtitle: 'Guardian & staff notices with live notifications',
-              onTap: () => _push(CommunicationsScreen(workspace: widget.workspace)),
-            ),
-            const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.restaurant_rounded,
-              title: 'Canteen Cards & Baskets',
-              subtitle: 'POS checkout & recent canteen sales',
-              onTap: () => _push(CanteenScreen(workspace: widget.workspace)),
-            ),
-            const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.inventory_2_outlined,
-              title: 'Inventory & Assets',
-              subtitle: '${widget.workspace.assets.length} tracked institutional assets',
-              onTap: () => _push(InventoryScreen(workspace: widget.workspace)),
-            ),
-            const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.domain_rounded,
-              title: 'Staff, Hostels & Transport',
-              subtitle: '16 staff · 5 boarding wings · 5 school bus routes',
-              onTap: () => _push(CampusScreen(workspace: widget.workspace)),
-            ),
-            const SizedBox(height: Space.sm),
+            if (widget.workspace.access.canManageStaff) ...[
+              _ModuleRow(
+                icon: Icons.admin_panel_settings_rounded,
+                title: 'Staff & Access Management',
+                subtitle:
+                    '${widget.workspace.activeStaffCount} active of ${widget.workspace.staffRoster.length} staff · roles, hostels & routes',
+                onTap: () => _push(CampusScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ] else if (widget.workspace.access.canViewHostels ||
+                widget.workspace.access.canViewTransport) ...[
+              _ModuleRow(
+                icon: Icons.domain_rounded,
+                title: widget.workspace.access.canViewHostels
+                    ? 'Boarding Hostels'
+                    : 'Transport Routes',
+                subtitle: widget.workspace.access.canViewHostels
+                    ? '5 boarding wings · live occupancy'
+                    : '5 school bus routes · drivers & riders',
+                onTap: () => _push(CampusScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
+            if (widget.workspace.access.canViewAnalytics) ...[
+              _ModuleRow(
+                icon: Icons.analytics_outlined,
+                title: 'Analytics & Forecasts',
+                subtitle: 'Collection rings, 7D–TERM trend chart & class breakdown',
+                onTap: () => _push(AnalyticsScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
+            if (widget.workspace.access.canBroadcast) ...[
+              _ModuleRow(
+                icon: Icons.campaign_outlined,
+                title: 'Communications',
+                subtitle: 'Guardian & staff notices with live notifications',
+                onTap: () => _push(CommunicationsScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
+            if (widget.workspace.access.canViewCanteen) ...[
+              _ModuleRow(
+                icon: Icons.restaurant_rounded,
+                title: 'Canteen Cards & Baskets',
+                subtitle: 'POS checkout & recent canteen sales',
+                onTap: () => _push(CanteenScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
+            if (widget.workspace.access.canViewInventory) ...[
+              _ModuleRow(
+                icon: Icons.inventory_2_outlined,
+                title: 'Inventory & Assets',
+                subtitle: '${widget.workspace.assets.length} tracked institutional assets',
+                onTap: () => _push(InventoryScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
             _ModuleRow(
               icon: Icons.auto_awesome_rounded,
               title: 'Shule Guide',
-              subtitle: 'Ask live questions about balances, attendance & hostels',
+              subtitle: 'Ask live questions about your authorised workspace',
               onTap: () => _push(ShuleGuideScreen(workspace: widget.workspace)),
             ),
             const SizedBox(height: Space.sm),
             _ModuleRow(
               icon: Icons.print_rounded,
               title: 'Printing & Official PDFs',
-              subtitle: 'Report cards, fee statements, ID cards & class registers',
+              subtitle: 'Website-exact vector PDFs scoped to your role',
               onTap: () => _push(ReportsScreen(workspace: widget.workspace)),
             ),
-            const SizedBox(height: Space.sm),
-            _ModuleRow(
-              icon: Icons.history_rounded,
-              title: 'Audit Trail',
-              subtitle: '${widget.workspace.auditTrail.length} logged institutional actions',
-              onTap: () => _push(AuditTrailScreen(workspace: widget.workspace)),
-            ),
+            if (widget.workspace.access.canViewAudit) ...[
+              const SizedBox(height: Space.sm),
+              _ModuleRow(
+                icon: Icons.history_rounded,
+                title: 'Audit Trail',
+                subtitle: '${widget.workspace.auditTrail.length} logged institutional actions',
+                onTap: () => _push(AuditTrailScreen(workspace: widget.workspace)),
+              ),
+            ],
             if (widget.onShowOnboarding != null) ...[
               const SizedBox(height: Space.sm),
               _ModuleRow(

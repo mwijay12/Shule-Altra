@@ -320,16 +320,25 @@ ThemeData buildTheme(Brightness brightness) {
       selectedColor: tokens.primary,
       secondarySelectedColor: tokens.primary,
       disabledColor: tokens.mutedSurface,
+      surfaceTintColor: Colors.transparent,
       checkmarkColor: tokens.onPrimary,
-      labelStyle: WidgetStateTextStyle.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return TextStyle(
-          fontFamily: kBodyFont,
-          fontSize: 13.5,
-          fontWeight: FontWeight.w700,
-          color: selected ? tokens.onPrimary : tokens.ink,
-        );
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return tokens.primary;
+        if (states.contains(WidgetState.disabled)) return tokens.mutedSurface;
+        return tokens.surface;
       }),
+      labelStyle: TextStyle(
+        fontFamily: kBodyFont,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+        color: tokens.ink,
+      ),
+      secondaryLabelStyle: TextStyle(
+        fontFamily: kBodyFont,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+        color: tokens.onPrimary,
+      ),
       side: BorderSide(color: tokens.glassBorder),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.chip)),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

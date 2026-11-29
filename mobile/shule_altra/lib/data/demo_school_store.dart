@@ -133,6 +133,186 @@ class StaffMember {
   final String email;
   final String phone;
   final bool active;
+
+  StaffMember copyWith({
+    String? fullName,
+    String? role,
+    String? department,
+    String? title,
+    String? email,
+    String? phone,
+    bool? active,
+  }) =>
+      StaffMember(
+        id: id,
+        staffNo: staffNo,
+        fullName: fullName ?? this.fullName,
+        role: role ?? this.role,
+        department: department ?? this.department,
+        title: title ?? this.title,
+        email: email ?? this.email,
+        phone: phone ?? this.phone,
+        active: active ?? this.active,
+      );
+}
+
+/// Strict Role-Based Access Control (RBAC) matrix for Shule Altra staff.
+///
+/// Guarantees strict data isolation:
+///  * Hostel wardens & transport drivers/coordinators NEVER see NECTA exam
+///    results, academic grades, report cards, or tuition fee ledgers.
+///  * Bursars see finance & balances, NOT NECTA subject scores.
+///  * Teachers see academics, attendance & timetable, NOT tuition ledgers.
+///  * Canteen staff see POS cards & baskets, NOT exam grades or tuition fees.
+///  * Admins manage staff, roles, permissions, and every school desk.
+@immutable
+class RoleAccess {
+  const RoleAccess({
+    required this.role,
+    required this.canViewAcademics,
+    required this.canViewFinance,
+    required this.canViewHostels,
+    required this.canViewTransport,
+    required this.canViewCanteen,
+    required this.canManageStaff,
+    required this.canEnrolLearners,
+    required this.canViewAnalytics,
+    required this.canViewInventory,
+    required this.canViewAudit,
+    required this.canBroadcast,
+    required this.canPrintReportCards,
+    required this.canPrintFeeDocs,
+    required this.canPrintIdCards,
+    required this.summary,
+  });
+
+  final String role;
+  final bool canViewAcademics;
+  final bool canViewFinance;
+  final bool canViewHostels;
+  final bool canViewTransport;
+  final bool canViewCanteen;
+  final bool canManageStaff;
+  final bool canEnrolLearners;
+  final bool canViewAnalytics;
+  final bool canViewInventory;
+  final bool canViewAudit;
+  final bool canBroadcast;
+  final bool canPrintReportCards;
+  final bool canPrintFeeDocs;
+  final bool canPrintIdCards;
+  final String summary;
+
+  static RoleAccess forRole(String role) => switch (role.toUpperCase()) {
+        'HOSTEL' => const RoleAccess(
+            role: 'HOSTEL',
+            canViewAcademics: false,
+            canViewFinance: false,
+            canViewHostels: true,
+            canViewTransport: false,
+            canViewCanteen: false,
+            canManageStaff: false,
+            canEnrolLearners: false,
+            canViewAnalytics: false,
+            canViewInventory: false,
+            canViewAudit: false,
+            canBroadcast: true,
+            canPrintReportCards: false,
+            canPrintFeeDocs: false,
+            canPrintIdCards: true,
+            summary: 'Hostel wings, boarders, roll call & emergency guardian contacts only',
+          ),
+        'TRANSPORT' => const RoleAccess(
+            role: 'TRANSPORT',
+            canViewAcademics: false,
+            canViewFinance: false,
+            canViewHostels: false,
+            canViewTransport: true,
+            canViewCanteen: false,
+            canManageStaff: false,
+            canEnrolLearners: false,
+            canViewAnalytics: false,
+            canViewInventory: false,
+            canViewAudit: false,
+            canBroadcast: false,
+            canPrintReportCards: false,
+            canPrintFeeDocs: false,
+            canPrintIdCards: true,
+            summary: 'Bus corridors, day riders, pickup contacts & manifests only',
+          ),
+        'TEACHER' => const RoleAccess(
+            role: 'TEACHER',
+            canViewAcademics: true,
+            canViewFinance: false,
+            canViewHostels: false,
+            canViewTransport: false,
+            canViewCanteen: false,
+            canManageStaff: false,
+            canEnrolLearners: false,
+            canViewAnalytics: false,
+            canViewInventory: false,
+            canViewAudit: false,
+            canBroadcast: true,
+            canPrintReportCards: true,
+            canPrintFeeDocs: false,
+            canPrintIdCards: true,
+            summary: 'NECTA academics, attendance, timetable & report cards only',
+          ),
+        'BURSAR' => const RoleAccess(
+            role: 'BURSAR',
+            canViewAcademics: false,
+            canViewFinance: true,
+            canViewHostels: false,
+            canViewTransport: false,
+            canViewCanteen: false,
+            canManageStaff: false,
+            canEnrolLearners: false,
+            canViewAnalytics: true,
+            canViewInventory: true,
+            canViewAudit: true,
+            canBroadcast: true,
+            canPrintReportCards: false,
+            canPrintFeeDocs: true,
+            canPrintIdCards: false,
+            summary: 'ClickPesa ledger, fee statements, balances, petty cash & revenue',
+          ),
+        'CANTEEN' => const RoleAccess(
+            role: 'CANTEEN',
+            canViewAcademics: false,
+            canViewFinance: false,
+            canViewHostels: false,
+            canViewTransport: false,
+            canViewCanteen: true,
+            canManageStaff: false,
+            canEnrolLearners: false,
+            canViewAnalytics: true,
+            canViewInventory: false,
+            canViewAudit: false,
+            canBroadcast: false,
+            canPrintReportCards: false,
+            canPrintFeeDocs: false,
+            canPrintIdCards: true,
+            summary: 'Canteen POS checkout, student meal cards & daily basket sales only',
+          ),
+        _ => const RoleAccess(
+            role: 'ADMIN',
+            canViewAcademics: true,
+            canViewFinance: true,
+            canViewHostels: true,
+            canViewTransport: true,
+            canViewCanteen: true,
+            canManageStaff: true,
+            canEnrolLearners: true,
+            canViewAnalytics: true,
+            canViewInventory: true,
+            canViewAudit: true,
+            canBroadcast: true,
+            canPrintReportCards: true,
+            canPrintFeeDocs: true,
+            canPrintIdCards: true,
+            summary: 'Full administration: staff & role management, academics, finance & operations',
+          ),
+      };
 }
 
 @immutable
@@ -520,18 +700,18 @@ abstract final class SchoolProfile {
     StaffMember(id: 'demo-teacher', staffNo: 'ALT-STF-2026-002', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master', email: 'teacher@shule.pro', phone: '+255 754 220 315', active: true),
     StaffMember(id: 'demo-bursar', staffNo: 'ALT-STF-2026-003', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro', phone: '+255 765 890 421', active: true),
     StaffMember(id: 'demo-accountant', staffNo: 'ALT-STF-2026-004', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro', phone: '+255 714 550 201', active: true),
-    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. EMMANUEL KOMBA', role: 'TEACHER', department: 'Mathematics', title: 'Senior Teacher', email: 'e.komba@mnyerere.sc.tz', phone: '+255 784 311 089', active: true),
-    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'MWL. AGNES KIMARO', role: 'TEACHER', department: 'Languages', title: 'Kiswahili Master', email: 'a.kimaro@mnyerere.sc.tz', phone: '+255 713 502 918', active: true),
-    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MWL. PATRICK LYIMO', role: 'TEACHER', department: 'Humanities', title: 'Geography Master', email: 'p.lyimo@mnyerere.sc.tz', phone: '+255 756 914 203', active: true),
-    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@mnyerere.sc.tz', phone: '+255 742 781 664', active: true),
-    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@mnyerere.sc.tz', phone: '+255 788 129 440', active: true),
-    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@mnyerere.sc.tz', phone: '+255 755 301 921', active: true),
-    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@mnyerere.sc.tz', phone: '+255 717 624 880', active: true),
-    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@mnyerere.sc.tz', phone: '+255 768 109 412', active: true),
-    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@mnyerere.sc.tz', phone: '+255 782 440 715', active: true),
-    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@mnyerere.sc.tz', phone: '+255 719 882 301', active: false),
-    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@mnyerere.sc.tz', phone: '+255 744 217 990', active: true),
-    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'TEACHER', department: 'Humanities', title: 'Civics Mistress', email: 'a.mwangosi@mnyerere.sc.tz', phone: '+255 758 903 114', active: true),
+    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. ELIZABETH MUSHI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Boarding Master', email: 'warden@shule.pro', phone: '+255 784 311 089', active: true),
+    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'BAKARI SAID', role: 'TRANSPORT', department: 'Campus Transport', title: 'Fleet Coordinator', email: 'transport@shule.pro', phone: '+255 712 333 444', active: true),
+    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MARIAM HASSAN', role: 'CANTEEN', department: 'Catering & POS', title: 'Canteen Manager', email: 'canteen@shule.pro', phone: '+255 756 914 203', active: true),
+    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.ac.tz', phone: '+255 742 781 664', active: true),
+    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@shulealtra.ac.tz', phone: '+255 788 129 440', active: true),
+    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@shulealtra.ac.tz', phone: '+255 755 301 921', active: true),
+    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.ac.tz', phone: '+255 717 624 880', active: true),
+    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.ac.tz', phone: '+255 768 109 412', active: true),
+    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.ac.tz', phone: '+255 782 440 715', active: true),
+    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@shulealtra.ac.tz', phone: '+255 719 882 301', active: false),
+    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.ac.tz', phone: '+255 744 217 990', active: true),
+    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Girls Wing Warden', email: 'a.mwangosi@shulealtra.ac.tz', phone: '+255 758 903 114', active: true),
   ];
 }
 
@@ -575,8 +755,12 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<PettyCashExpense> _pettyCash = <PettyCashExpense>[];
   final List<SchoolAnnouncement> _announcements = <SchoolAnnouncement>[];
   final List<AuditEntry> _auditTrail = <AuditEntry>[];
+  final List<StaffMember> _staff = <StaffMember>[];
 
   DemoRoleAccount get activeStaff => _activeStaff;
+  RoleAccess get access => RoleAccess.forRole(_activeStaff.role);
+  List<StaffMember> get staffRoster => List.unmodifiable(_staff);
+  int get activeStaffCount => _staff.where((s) => s.active).length;
   List<Learner> get learners => List.unmodifiable(_learners);
   List<FeeTransaction> get transactions => List.unmodifiable(_transactions);
   List<SchoolAsset> get assets => List.unmodifiable(_assets);
@@ -589,6 +773,66 @@ class SchoolWorkspace extends ChangeNotifier {
   void setActiveStaff(DemoRoleAccount role) {
     _activeStaff = role;
     _logAudit('Switched active session role', '${role.label} (${role.email})');
+    notifyListeners();
+  }
+
+  /// Admin people-management: add a new staff account and log to audit trail.
+  StaffMember addStaffMember({
+    required String fullName,
+    required String role,
+    required String department,
+    required String title,
+    required String email,
+    required String phone,
+  }) {
+    final nextNum = _staff.length + 1;
+    final member = StaffMember(
+      id: 'staff-${nextNum.toString().padLeft(3, '0')}',
+      staffNo: 'ALT-STF-2026-${nextNum.toString().padLeft(3, '0')}',
+      fullName: fullName.trim().toUpperCase(),
+      role: role.toUpperCase(),
+      department: department.trim(),
+      title: title.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim(),
+      active: true,
+    );
+    _staff.insert(0, member);
+    _logAudit('Added staff account', '${member.fullName} (${member.role} · ${member.department})');
+    notifyListeners();
+    return member;
+  }
+
+  /// Admin people-management: reassign a staff member's role & department.
+  void updateStaffRole({
+    required String staffId,
+    required String role,
+    required String department,
+    String? title,
+  }) {
+    final idx = _staff.indexWhere((s) => s.id == staffId);
+    if (idx == -1) return;
+    final current = _staff[idx];
+    _staff[idx] = current.copyWith(
+      role: role.toUpperCase(),
+      department: department.trim(),
+      title: title ?? current.title,
+    );
+    _logAudit('Updated staff role', '${current.fullName} -> ${role.toUpperCase()} ($department)');
+    notifyListeners();
+  }
+
+  /// Admin people-management: suspend or reactivate a staff account.
+  void toggleStaffStatus(String staffId) {
+    final idx = _staff.indexWhere((s) => s.id == staffId);
+    if (idx == -1) return;
+    final current = _staff[idx];
+    final nextActive = !current.active;
+    _staff[idx] = current.copyWith(active: nextActive);
+    _logAudit(
+      nextActive ? 'Reactivated staff account' : 'Suspended staff account',
+      '${current.fullName} (${current.staffNo})',
+    );
     notifyListeners();
   }
 
@@ -1206,6 +1450,9 @@ class SchoolWorkspace extends ChangeNotifier {
         ),
       );
     }
+
+    // Seed mutable institutional staff roster for Admin Staff & Access desk
+    _staff.addAll(SchoolProfile.staffRoster);
 
     // Sort learners alphabetically A–Z just like the website Student Directory!
     _learners.sort((a, b) => a.name.compareTo(b.name));

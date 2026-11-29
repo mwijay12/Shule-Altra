@@ -1,10 +1,17 @@
-/// Native device capabilities: website-parity vector PDF engine, Android
-/// printing, local notifications, gallery & camera passport photos, and
-/// runtime Android permissions.
+/// Native device capabilities: Website-Exact Full-Bleed Vector PDF engine,
+/// Android printing, local notifications, gallery & camera passport photos,
+/// and runtime Android permissions.
 ///
-/// Every PDF follows the exact design system of the website's `src/lib/pdf/`
-/// vector kit (`kit.ts`, `report-card.ts`, `fee-statement.ts`, `id-card.ts`,
-/// `timetable.ts`, `tabular-report.ts`) branded strictly as **Shule Altra**.
+/// Every PDF matches the exact visual geometry of `fee-ledger-2026-11-29.pdf`
+/// and `src/lib/pdf/{kit,tabular-report,report-card,fee-statement,id-card,timetable}.ts`:
+///  * Full-bleed 112pt Deep Navy `#0A2F6C` letterhead across full A4 width
+///  * Full-bleed 6pt 62% / 38% Cobalt `#1256C4` & Ocean `#0A73A4` accent stripe
+///  * Exact vector Shield + Open Book + Gold Torch + `SA` + Motto Ribbon crest
+///  * 44pt left/right body margin (`507.28pt` content grid)
+///  * `REPORT PARAMETERS` 3-column metadata grid + 3pt-accent KPI cards
+///  * Compact 15pt Navy-header zebra tables (`#F7F7F7` odd rows, no heavy grid)
+///  * Full-bleed 34pt `#F7F7F7` footer bar with page numbers & Altraware credit
+///  * Strictly branded **Shule Altra** (zero purple, zero Mwalimu Nyerere).
 library;
 
 import 'package:flutter/foundation.dart';
@@ -26,20 +33,21 @@ bool get _isMobilePlatform =>
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
 
-/// Vector PDF builders matching `src/lib/pdf/*.ts` on the live website.
 abstract final class ShulePdfService {
-  // Blue-only Shule Altra mobile PDF palette (zero purple/violet)
-  static final PdfColor _navy = PdfColor.fromHex('#0F172A'); // Deep Navy Slate
-  static final PdfColor _primary = PdfColor.fromHex('#1D4ED8'); // Brand Cobalt
-  static final PdfColor _accent = PdfColor.fromHex('#3B82F6'); // Accent Azure
-  static final PdfColor _gold = PdfColor.fromHex('#D4B04F'); // Crest Gold Rim
-  static final PdfColor _ink = PdfColor.fromHex('#1F1F1F');
-  static final PdfColor _muted = PdfColor.fromHex('#666666');
-  static final PdfColor _line = PdfColor.fromHex('#DEDEDE');
-  static final PdfColor _soft = PdfColor.fromHex('#F7F7F7');
+  // Exact RGB values verified from website's `fee-ledger-2026-11-29.pdf`
+  static final PdfColor _navy = PdfColor.fromHex('#0A2F6C'); // (0.039, 0.186, 0.423)
+  static final PdfColor _primary = PdfColor.fromHex('#1256C4'); // (0.071, 0.339, 0.769)
+  static final PdfColor _accent = PdfColor.fromHex('#0A73A4'); // (0.037, 0.451, 0.643)
+  static final PdfColor _gold = PdfColor.fromHex('#D4B04F'); // (0.83, 0.69, 0.31)
+  static final PdfColor _ink = PdfColor.fromHex('#1F1F1F'); // (0.12, 0.12, 0.12)
+  static final PdfColor _muted = PdfColor.fromHex('#666666'); // (0.40, 0.40, 0.40)
+  static final PdfColor _line = PdfColor.fromHex('#DEDEDE'); // (0.87, 0.87, 0.87)
+  static final PdfColor _soft = PdfColor.fromHex('#F7F7F7'); // (0.97, 0.97, 0.97)
   static final PdfColor _success = PdfColor.fromHex('#179966');
   static final PdfColor _danger = PdfColor.fromHex('#CC383D');
   static final PdfColor _warning = PdfColor.fromHex('#D98C1A');
+
+  static const double _pageMarginH = 44.0;
 
   static String _ascii(String text) => text
       .replaceAll('·', '|')
@@ -61,157 +69,317 @@ abstract final class ShulePdfService {
     return '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
   }
 
-  /// Vector school crest emblem (shield + gold rim + SA monogram) matching `drawCrest`.
-  static pw.Widget _crest({double size = 40}) {
-    return pw.Container(
-      width: size,
-      height: size * 1.12,
-      decoration: pw.BoxDecoration(
-        color: PdfColors.white,
-        borderRadius: pw.BorderRadius.only(
-          topLeft: const pw.Radius.circular(5),
-          topRight: const pw.Radius.circular(5),
-          bottomLeft: pw.Radius.circular(size * 0.48),
-          bottomRight: pw.Radius.circular(size * 0.48),
-        ),
-        border: pw.Border.all(color: _gold, width: 1.8),
-      ),
+  static String _shortDate() {
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+  }
+
+  static String _docStamp() {
+    final now = DateTime.now();
+    final ymd =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    return 'SA-$ymd-${(now.millisecondsSinceEpoch % 8999 + 1000)}';
+  }
+
+  /// Exact vector school crest matching `drawCrest` in `fee-ledger-2026-11-29.pdf`:
+  /// White shield with gold rim, navy open book, gold spine, gold torch flame,
+  /// `SA` monogram, and white motto ribbon underneath.
+  static pw.Widget _vectorCrest({double width = 42, double height = 48}) {
+    return pw.Stack(
       alignment: pw.Alignment.center,
-      child: pw.Column(
-        mainAxisAlignment: pw.MainAxisAlignment.center,
-        children: [
-          pw.Container(
-            width: size * 0.24,
-            height: size * 0.24,
-            decoration: pw.BoxDecoration(color: _gold, shape: pw.BoxShape.circle),
+      children: [
+        pw.CustomPaint(
+          size: PdfPoint(width, height),
+          painter: (PdfGraphics canvas, PdfPoint size) {
+            final sx = size.x / 100.0;
+            final sy = size.y / 116.0;
+            // PDF graphics origin is bottom-left; flip y from SVG/top-down 0..116
+            double x(double vx) => vx * sx;
+            double y(double vy) => (116.0 - vy) * sy;
+
+            // 1. White shield with gold rim
+            canvas
+              ..setFillColor(PdfColors.white)
+              ..setStrokeColor(_gold)
+              ..setLineWidth(1.2)
+              ..moveTo(x(50), y(2))
+              ..lineTo(x(95), y(16))
+              ..lineTo(x(95), y(58))
+              ..curveTo(x(95), y(88), x(72), y(106), x(50), y(115))
+              ..curveTo(x(28), y(106), x(5), y(88), x(5), y(58))
+              ..lineTo(x(5), y(16))
+              ..closePath()
+              ..fillAndStrokePath();
+
+            // 2. Navy open book
+            canvas
+              ..setFillColor(_navy)
+              ..moveTo(x(22), y(56))
+              ..lineTo(x(50), y(49))
+              ..lineTo(x(78), y(56))
+              ..lineTo(x(78), y(77))
+              ..lineTo(x(50), y(70))
+              ..lineTo(x(22), y(77))
+              ..closePath()
+              ..fillPath();
+
+            // 3. Gold book spine
+            canvas
+              ..setStrokeColor(_gold)
+              ..setLineWidth(0.8)
+              ..moveTo(x(50), y(49))
+              ..lineTo(x(50), y(70))
+              ..strokePath();
+
+            // 4. Gold torch flame
+            canvas
+              ..setFillColor(_gold)
+              ..moveTo(x(50), y(20))
+              ..curveTo(x(58), y(30), x(60), y(38), x(56), y(45))
+              ..curveTo(x(52), y(38), x(46), y(41), x(48), y(47))
+              ..curveTo(x(42), y(42), x(43), y(29), x(50), y(20))
+              ..closePath()
+              ..fillPath();
+
+            // 5. White motto ribbon at base
+            canvas
+              ..setFillColor(PdfColors.white)
+              ..moveTo(x(20), y(100))
+              ..lineTo(x(80), y(100))
+              ..lineTo(x(74), y(108))
+              ..lineTo(x(26), y(108))
+              ..closePath()
+              ..fillPath();
+          },
+        ),
+        pw.Positioned(
+          top: height * 0.49,
+          child: pw.Text(
+            'SA',
+            style: pw.TextStyle(
+              color: _gold,
+              fontSize: (width * 0.145).clamp(5.2, 7.5),
+              fontWeight: pw.FontWeight.bold,
+            ),
           ),
-          pw.SizedBox(height: 2),
-          pw.Container(
-            width: size * 0.56,
-            height: size * 0.26,
-            decoration: pw.BoxDecoration(
-              color: _navy,
-              borderRadius: pw.BorderRadius.circular(2),
-            ),
-            alignment: pw.Alignment.center,
-            child: pw.Text(
-              'SA',
-              style: pw.TextStyle(
-                color: _gold,
-                fontSize: (size * 0.20).clamp(5.0, 9.5),
-                fontWeight: pw.FontWeight.bold,
+        ),
+      ],
+    );
+  }
+
+  /// Full-bleed 112pt Deep Navy letterhead + 6pt 62%/38% split cobalt/ocean bar.
+  static pw.Widget _fullBleedLetterhead({
+    required String title,
+    required String reference,
+    required String subtitle,
+  }) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
+          height: 112,
+          color: _navy,
+          padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 16, _pageMarginH, 14),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              _vectorCrest(width: 42, height: 48),
+              pw.SizedBox(width: 16),
+              pw.Expanded(
+                flex: 6,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'SHULE ALTRA',
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 13.5,
+                        fontWeight: pw.FontWeight.bold,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      _ascii('Plot 45, Ali Hassan Mwinyi Road, Kinondoni | Dar es Salaam'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('altrawaretechnology@gmail.com | +255 790 942 616'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('NECTA Centre SD-2026-0421'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 6.8),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 4,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      _ascii(title.toUpperCase()),
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 5),
+                    pw.Text(
+                      _ascii('Ref $reference'),
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7),
+                    ),
+                    pw.SizedBox(height: 2.5),
+                    pw.Text(
+                      _ascii('Issued ${_issuedDate()}'),
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Full-bleed 6pt split accent bar (62% Cobalt, 38% Ocean — zero purple)
+        pw.Row(
+          children: [
+            pw.Expanded(flex: 62, child: pw.Container(height: 6, color: _primary)),
+            pw.Expanded(flex: 38, child: pw.Container(height: 6, color: _accent)),
+          ],
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 8, _pageMarginH, 4),
+          child: pw.Text(
+            _ascii(subtitle),
+            style: pw.TextStyle(color: _muted, fontSize: 8.5),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Continuation page header on pages 2+ matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _continuationHeader({required String title}) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
+          height: 26,
+          color: _navy,
+          padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'SHULE ALTRA',
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 8,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(
+                _ascii(title.toUpperCase()),
+                style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+              ),
+            ],
+          ),
+        ),
+        pw.Row(
+          children: [
+            pw.Expanded(flex: 62, child: pw.Container(height: 3, color: _primary)),
+            pw.Expanded(flex: 38, child: pw.Container(height: 3, color: _accent)),
+          ],
+        ),
+        pw.SizedBox(height: 14),
+      ],
+    );
+  }
+
+  /// Full-bleed 34pt soft footer bar matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _fullBleedFooter(pw.Context ctx, String docStamp) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(top: 10),
+      height: 34,
+      decoration: pw.BoxDecoration(
+        color: _soft,
+        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.7)),
+      ),
+      padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH, vertical: 6),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                _ascii('Computer-generated report | vector PDF | official institutional copy'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii('Doc $docStamp | Page ${ctx.pageNumber} of ${ctx.pagesCount}'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                _ascii('SHULE ALTRA | Elimu Kwanza'),
+                style: pw.TextStyle(
+                  color: _navy,
+                  fontSize: 6.5,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii('Shule Altra by Altraware Technology | +255 792 867 427'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  /// Exact website letterhead: deep navy band + 62%/38% primary/accent bar + crest.
-  static pw.Widget _letterhead({
-    required String title,
-    required String subtitle,
-    required String reference,
-  }) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: [
-        pw.Container(
-          color: _navy,
-          padding: const pw.EdgeInsets.fromLTRB(18, 14, 18, 14),
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.center,
-            children: [
-              _crest(size: 38),
-              pw.SizedBox(width: 14),
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      _ascii(SchoolProfile.schoolName.toUpperCase()),
-                      style: pw.TextStyle(
-                        color: PdfColors.white,
-                        fontSize: 13.5,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                    pw.SizedBox(height: 2),
-                    pw.Text(
-                      _ascii(SchoolProfile.location),
-                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
-                    ),
-                    pw.Text(
-                      _ascii(SchoolProfile.contacts),
-                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
-                    ),
-                    pw.Text(
-                      _ascii(SchoolProfile.registration),
-                      style: const pw.TextStyle(color: PdfColors.grey300, fontSize: 6.8),
-                    ),
-                  ],
-                ),
-              ),
-              pw.SizedBox(width: 10),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text(
-                    _ascii(title.toUpperCase()),
-                    style: pw.TextStyle(
-                      color: PdfColors.white,
-                      fontSize: 10,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 3),
-                  pw.Text(
-                    _ascii('Ref $reference'),
-                    style: const pw.TextStyle(color: PdfColors.grey300, fontSize: 7),
-                  ),
-                  pw.Text(
-                    _ascii('Issued ${_issuedDate()}'),
-                    style: const pw.TextStyle(color: PdfColors.grey300, fontSize: 7),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        // Exact website 62% primary blue + 38% brand violet bar
-        pw.Row(
-          children: [
-            pw.Expanded(flex: 62, child: pw.Container(height: 5, color: _primary)),
-            pw.Expanded(flex: 38, child: pw.Container(height: 5, color: _accent)),
-          ],
-        ),
-        pw.SizedBox(height: 8),
-        pw.Text(
-          _ascii(subtitle),
-          style: pw.TextStyle(fontSize: 8.5, color: _muted),
-        ),
-        pw.SizedBox(height: 10),
-      ],
-    );
-  }
-
-  static pw.Widget _sectionTitle(String title) {
+  /// Section title: 3×14pt cobalt bar + bold uppercase navy label + hairline.
+  static pw.Widget _sectionTitle(String text) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 10, bottom: 8),
+      padding: const pw.EdgeInsets.only(top: 12, bottom: 8),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              pw.Container(width: 3, height: 12, color: _primary),
+              pw.Container(width: 3, height: 14, color: _primary),
               pw.SizedBox(width: 6),
               pw.Text(
-                _ascii(title.toUpperCase()),
+                _ascii(text.toUpperCase()),
                 style: pw.TextStyle(
-                  fontSize: 8.8,
-                  fontWeight: pw.FontWeight.bold,
                   color: _navy,
+                  fontSize: 9,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.3,
                 ),
               ),
             ],
@@ -223,10 +391,11 @@ abstract final class ShulePdfService {
     );
   }
 
-  static pw.Widget _keyValueGrid(List<({String label, String value, bool emphasis})> entries) {
+  /// Clean 3-column metadata key/value grid matching `REPORT PARAMETERS`.
+  static pw.Widget _keyValueGrid(List<({String label, String value})> items) {
     final rows = <pw.Widget>[];
-    for (var i = 0; i < entries.length; i += 3) {
-      final slice = entries.skip(i).take(3).toList();
+    for (var i = 0; i < items.length; i += 3) {
+      final slice = items.sublist(i, (i + 3).clamp(0, items.length));
       rows.add(
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 8),
@@ -238,7 +407,7 @@ abstract final class ShulePdfService {
                   pw.Container(
                     width: 0.6,
                     height: 24,
-                    margin: const pw.EdgeInsets.symmetric(horizontal: 8),
+                    margin: const pw.EdgeInsets.symmetric(horizontal: 10),
                     color: _line,
                   ),
                 pw.Expanded(
@@ -249,20 +418,18 @@ abstract final class ShulePdfService {
                             pw.Text(
                               _ascii(slice[c].label.toUpperCase()),
                               style: pw.TextStyle(
-                                fontSize: 6.5,
-                                fontWeight: pw.FontWeight.bold,
                                 color: _muted,
+                                fontSize: 6.6,
+                                fontWeight: pw.FontWeight.bold,
                               ),
                             ),
-                            pw.SizedBox(height: 2),
+                            pw.SizedBox(height: 2.5),
                             pw.Text(
                               _ascii(slice[c].value),
                               style: pw.TextStyle(
-                                fontSize: slice[c].emphasis ? 9.5 : 8.8,
-                                fontWeight: slice[c].emphasis
-                                    ? pw.FontWeight.bold
-                                    : pw.FontWeight.normal,
-                                color: slice[c].emphasis ? _navy : _ink,
+                                color: _ink,
+                                fontSize: 9,
+                                fontWeight: pw.FontWeight.bold,
                               ),
                             ),
                           ],
@@ -278,7 +445,13 @@ abstract final class ShulePdfService {
     return pw.Column(children: rows);
   }
 
-  static pw.Widget _summaryCard(String label, String value, PdfColor accent) {
+  /// 3pt left-accent KPI summary card matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _kpiCard({
+    required String label,
+    required String value,
+    required PdfColor accent,
+    String? caption,
+  }) {
     return pw.Expanded(
       child: pw.Container(
         decoration: pw.BoxDecoration(
@@ -286,31 +459,40 @@ abstract final class ShulePdfService {
           border: pw.Border.all(color: _line, width: 0.6),
         ),
         child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            pw.Container(width: 3, height: 42, color: accent),
+            pw.Container(width: 3, color: accent),
             pw.Expanded(
               child: pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const pw.EdgeInsets.fromLTRB(9, 8, 8, 8),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
                   children: [
                     pw.Text(
                       _ascii(label.toUpperCase()),
                       style: pw.TextStyle(
+                        color: _muted,
                         fontSize: 6.5,
                         fontWeight: pw.FontWeight.bold,
-                        color: _muted,
                       ),
                     ),
-                    pw.SizedBox(height: 4),
+                    pw.SizedBox(height: 3),
                     pw.Text(
                       _ascii(value),
                       style: pw.TextStyle(
-                        fontSize: 12,
+                        color: _navy,
+                        fontSize: 11.5,
                         fontWeight: pw.FontWeight.bold,
-                        color: accent,
                       ),
                     ),
+                    if (caption != null) ...[
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        _ascii(caption),
+                        style: pw.TextStyle(color: _muted, fontSize: 6.5),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -321,13 +503,73 @@ abstract final class ShulePdfService {
     );
   }
 
-  static pw.Widget _signatureRow(List<({String role, String name})> signatures) {
+  /// Crisp 15pt Navy-header Zebra table matching `fee-ledger-2026-11-29.pdf`
+  /// (borderless alternating `#F7F7F7` rows, clean horizontal padding).
+  static pw.Widget _zebraTable({
+    required List<String> headers,
+    required List<List<String>> rows,
+    Map<int, pw.TableColumnWidth>? columnWidths,
+    Set<int> rightAlignColumns = const {},
+  }) {
+    return pw.Table(
+      columnWidths: columnWidths,
+      border: pw.TableBorder(
+        bottom: pw.BorderSide(color: _line, width: 0.7),
+      ),
+      children: [
+        pw.TableRow(
+          decoration: pw.BoxDecoration(color: _navy),
+          children: [
+            for (var c = 0; c < headers.length; c++)
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
+                child: pw.Text(
+                  _ascii(headers[c].toUpperCase()),
+                  textAlign: rightAlignColumns.contains(c)
+                      ? pw.TextAlign.right
+                      : pw.TextAlign.left,
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 7,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        for (var r = 0; r < rows.length; r++)
+          pw.TableRow(
+            decoration: pw.BoxDecoration(
+              color: r.isOdd ? _soft : PdfColors.white,
+            ),
+            children: [
+              for (var c = 0; c < rows[r].length; c++)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                  child: pw.Text(
+                    _ascii(rows[r][c]),
+                    textAlign: rightAlignColumns.contains(c)
+                        ? pw.TextAlign.right
+                        : pw.TextAlign.left,
+                    style: pw.TextStyle(
+                      color: _ink,
+                      fontSize: 7.6,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  static pw.Widget _signatureRow(List<String> roles) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 18),
+      padding: const pw.EdgeInsets.only(top: 22),
       child: pw.Row(
         children: [
-          for (var i = 0; i < signatures.length; i++) ...[
-            if (i > 0) pw.SizedBox(width: 18),
+          for (var i = 0; i < roles.length; i++) ...[
+            if (i > 0) pw.SizedBox(width: 24),
             pw.Expanded(
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -335,16 +577,16 @@ abstract final class ShulePdfService {
                   pw.Container(height: 0.7, color: _muted),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    _ascii(signatures[i].name),
+                    _ascii(roles[i]),
                     style: pw.TextStyle(
-                      fontSize: 7.8,
+                      color: _navy,
+                      fontSize: 7.5,
                       fontWeight: pw.FontWeight.bold,
-                      color: _ink,
                     ),
                   ),
                   pw.Text(
-                    _ascii(signatures[i].role.toUpperCase()),
-                    style: pw.TextStyle(fontSize: 6.3, color: _muted),
+                    'Date & Stamp',
+                    style: pw.TextStyle(color: _muted, fontSize: 6.5),
                   ),
                 ],
               ),
@@ -355,452 +597,504 @@ abstract final class ShulePdfService {
     );
   }
 
-  static pw.Widget _footer(pw.Context context, String note) {
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(top: 10),
-      padding: const pw.EdgeInsets.fromLTRB(10, 6, 10, 6),
-      decoration: pw.BoxDecoration(
-        color: _soft,
-        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.8)),
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(_ascii(note), style: pw.TextStyle(fontSize: 6.5, color: _muted)),
-              pw.Text(
-                'Page ${context.pageNumber} of ${context.pagesCount}',
-                style: pw.TextStyle(fontSize: 6.2, color: _muted),
-              ),
-            ],
-          ),
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text(
-                _ascii('${SchoolProfile.schoolName} | ${SchoolProfile.brandTagline}'),
-                style: pw.TextStyle(
-                  fontSize: 6.5,
-                  fontStyle: pw.FontStyle.italic,
-                  color: _muted,
-                ),
-              ),
-              pw.Text(
-                _ascii(SchoolProfile.registration),
-                style: pw.TextStyle(fontSize: 6, color: _muted),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Assessment Report Card matching `src/lib/pdf/report-card.ts`.
-  static Future<Uint8List> buildReportCardPdf({
-    required Learner learner,
-    required Map<String, int> scores,
-    required NectaDivisionResult result,
+  /// 1. Official Fee Collection Ledger PDF — matches attached `fee-ledger-2026-11-29.pdf`.
+  static Future<Uint8List> buildFeeLedgerPdf({
+    required List<FeeTransaction> transactions,
+    required int cohortSize,
   }) async {
-    final doc = pw.Document(
-      title: _ascii('Report card - ${learner.name}'),
-      author: SchoolProfile.schoolName,
-      creator: 'Shule Altra Command OS',
-    );
-    final sorted = scores.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final best = sorted.isNotEmpty ? sorted.first : null;
-    final weakest = sorted.isNotEmpty ? sorted.last : null;
-    final ref = 'RC-2026-${learner.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}';
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final ref = 'RPT-FEELEDGER-${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}';
+
+    final verifiedTotal = transactions
+        .where((t) => t.status == 'Verified')
+        .fold<double>(0, (s, t) => s + t.amount);
+    final awaitingTotal = transactions
+        .where((t) => t.status != 'Verified')
+        .fold<double>(0, (s, t) => s + t.amount);
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(32, 24, 32, 24),
-        footer: (ctx) => _footer(
-          ctx,
-          'Assessment report | verify marks and school grading policy before use',
-        ),
-        build: (context) => [
-          _letterhead(
-            title: 'Assessment report',
-            subtitle: 'Term 2 | ${SchoolProfile.termLabel} | School grade scale',
-            reference: ref,
-          ),
-          _sectionTitle('Learner particulars'),
-          _keyValueGrid([
-            (label: 'Learner', value: learner.name, emphasis: true),
-            (label: 'Admission no.', value: learner.id, emphasis: false),
-            (label: 'Class / stream', value: '${learner.className} ${learner.stream}', emphasis: false),
-            (label: 'Category', value: learner.type, emphasis: false),
-            (label: 'Subjects assessed', value: '${sorted.length}', emphasis: false),
-            (label: 'Attendance', value: learner.attendanceStatus, emphasis: false),
-          ]),
-          _sectionTitle('Academic performance'),
-          pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-              fontSize: 7.5,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Fee Collection Ledger',
+                reference: ref,
+                subtitle: 'Every captured payment | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Fee Collection Ledger'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle('Report Parameters'),
+                _keyValueGrid([
+                  (label: 'Institution', value: SchoolProfile.schoolName),
+                  (label: 'Cohort', value: '$cohortSize learners'),
+                  (label: 'Term', value: SchoolProfile.termLabel),
+                  (label: 'Generated', value: _shortDate()),
+                  (label: 'Prepared By', value: 'Institutional Registry'),
+                  (label: 'Currency', value: 'TZS'),
+                ]),
+                pw.SizedBox(height: 6),
+                pw.IntrinsicHeight(
+                  child: pw.Row(
+                    children: [
+                      _kpiCard(
+                        label: 'Verified Value',
+                        value: formatTzs(verifiedTotal),
+                        accent: _success,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'Awaiting Verification',
+                        value: formatTzs(awaitingTotal),
+                        accent: _warning,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'Receipts In Window',
+                        value: '${transactions.length}',
+                        accent: _primary,
+                      ),
+                    ],
+                  ),
+                ),
+                _sectionTitle('Ledger Entries'),
+                _zebraTable(
+                  headers: const ['Date', 'Reference', 'Learner', 'Class', 'Method', 'Status', 'Amount'],
+                  columnWidths: const {
+                    0: pw.FlexColumnWidth(1.2),
+                    1: pw.FlexColumnWidth(1.9),
+                    2: pw.FlexColumnWidth(2.6),
+                    3: pw.FlexColumnWidth(1.0),
+                    4: pw.FlexColumnWidth(1.4),
+                    5: pw.FlexColumnWidth(1.1),
+                    6: pw.FlexColumnWidth(1.5),
+                  },
+                  rightAlignColumns: const {6},
+                  rows: [
+                    for (final tx in transactions)
+                      [
+                        tx.dateLabel,
+                        tx.controlNumber,
+                        tx.studentName,
+                        tx.className,
+                        tx.paymentMethod,
+                        tx.status,
+                        formatTzs(tx.amount),
+                      ],
+                  ],
+                ),
+              ],
             ),
-            headerDecoration: pw.BoxDecoration(color: _navy),
-            cellStyle: pw.TextStyle(fontSize: 8.2, color: _ink),
-            oddRowDecoration: pw.BoxDecoration(color: _soft),
-            border: pw.TableBorder.symmetric(
-              inside: pw.BorderSide(color: _line, width: 0.4),
-              outside: pw.BorderSide(color: _line, width: 0.6),
-            ),
-            headers: const ['SUBJECT', 'SCORE', 'GRADE', 'POINTS', 'REMARK'],
-            data: sorted.map((entry) {
-              final grade = NectaGrading.gradeLetter(entry.value);
-              final pts = NectaGrading.gradePoints(entry.value);
-              final remark = switch (grade) {
-                'A' => 'Excellent',
-                'B' => 'Very Good',
-                'C' => 'Good',
-                'D' => 'Satisfactory',
-                _ => 'Fail',
-              };
-              return [_ascii(entry.key), '${entry.value}%', grade, '$pts', remark];
-            }).toList(),
           ),
-          pw.SizedBox(height: 12),
-          pw.Row(
-            children: [
-              _summaryCard('Average score', '${result.average.toStringAsFixed(1)}%', _primary),
-              pw.SizedBox(width: 10),
-              _summaryCard('Division', result.division, _navy),
-              pw.SizedBox(width: 10),
-              _summaryCard('Aggregate points', '${result.points} pts', _accent),
-            ],
-          ),
-          if (best != null && weakest != null) ...[
-            pw.SizedBox(height: 10),
-            pw.Text(
-              _ascii(
-                'Strongest subject: ${best.key} (${best.value}%). Focus area: ${weakest.key} (${weakest.value}%).',
-              ),
-              style: pw.TextStyle(fontSize: 8.2, color: _ink),
-            ),
-          ],
-          _sectionTitle('Conduct & remarks'),
-          pw.Text(
-            'CLASS TEACHER: Consistent participation in class assessments. Maintain study discipline.',
-            style: pw.TextStyle(fontSize: 8, color: _ink),
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            'HEAD OF SCHOOL: Commendable effort recorded for this academic term.',
-            style: pw.TextStyle(fontSize: 8, color: _ink),
-          ),
-          _signatureRow(const [
-            (role: 'Class teacher', name: '________________'),
-            (role: 'Head of school', name: 'Dr. J. Mwakalinga'),
-            (role: 'Guardian', name: '________________'),
-          ]),
         ],
       ),
     );
     return doc.save();
   }
 
-  /// Official Fee Statement matching `src/lib/pdf/fee-statement.ts`.
+  /// 2. Official NECTA Academic Report Card PDF — full-bleed website format.
+  static Future<Uint8List> buildReportCardPdf({
+    required Learner learner,
+    required Map<String, int> scores,
+    required NectaResult result,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Academic Progress Report',
+                reference: 'RC-${learner.id}',
+                subtitle: 'NECTA CSEE Assessment | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Academic Progress Report'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle('Candidate Particulars'),
+                _keyValueGrid([
+                  (label: 'Learner Name', value: learner.name),
+                  (label: 'Admission No', value: learner.id),
+                  (label: 'Class & Stream', value: '${learner.className} ${learner.stream}'),
+                  (label: 'Residence', value: learner.type),
+                  (label: 'Guardian', value: learner.guardianName),
+                  (label: 'Academic Term', value: SchoolProfile.termLabel),
+                ]),
+                pw.SizedBox(height: 6),
+                pw.IntrinsicHeight(
+                  child: pw.Row(
+                    children: [
+                      _kpiCard(
+                        label: 'Mean Score',
+                        value: '${result.average.toStringAsFixed(1)}%',
+                        accent: _primary,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'NECTA Division',
+                        value: result.division,
+                        accent: _success,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'Best 7 Points',
+                        value: '${result.points} PTS',
+                        accent: _accent,
+                      ),
+                    ],
+                  ),
+                ),
+                _sectionTitle('Subject Performance'),
+                _zebraTable(
+                  headers: const ['Subject', 'Score (%)', 'Grade', 'Points', 'Remarks'],
+                  columnWidths: const {
+                    0: pw.FlexColumnWidth(2.8),
+                    1: pw.FlexColumnWidth(1.1),
+                    2: pw.FlexColumnWidth(0.9),
+                    3: pw.FlexColumnWidth(0.9),
+                    4: pw.FlexColumnWidth(1.8),
+                  },
+                  rightAlignColumns: const {1, 3},
+                  rows: [
+                    for (final entry in scores.entries)
+                      [
+                        entry.key,
+                        '${entry.value}',
+                        NectaGrading.gradeLetter(entry.value),
+                        '${NectaGrading.gradePoints(entry.value)}',
+                        entry.value >= 75
+                            ? 'Excellent'
+                            : entry.value >= 65
+                                ? 'Very Good'
+                                : entry.value >= 45
+                                    ? 'Good'
+                                    : entry.value >= 30
+                                        ? 'Satisfactory'
+                                        : 'Needs Support',
+                      ],
+                  ],
+                ),
+                pw.SizedBox(height: 12),
+                pw.Container(
+                  padding: const pw.EdgeInsets.all(10),
+                  decoration: pw.BoxDecoration(
+                    color: _soft,
+                    border: pw.Border.all(color: _line, width: 0.7),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'CLASS MASTER REMARKS',
+                        style: pw.TextStyle(
+                          color: _navy,
+                          fontSize: 7.5,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.SizedBox(height: 3),
+                      pw.Text(
+                        _ascii(
+                          '${learner.name} achieved ${result.division} (${result.average.toStringAsFixed(1)}% average, ${result.points} points). Continue consistent revision ahead of NECTA CSEE.',
+                        ),
+                        style: pw.TextStyle(color: _ink, fontSize: 8.2),
+                      ),
+                    ],
+                  ),
+                ),
+                _signatureRow(const ['Class Teacher', 'Academic Master', 'Head Master']),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 3. Official Fee Statement PDF — full-bleed website format.
   static Future<Uint8List> buildFeeStatementPdf({
     required Learner learner,
     required double annualFee,
     required double paid,
     required List<FeeTransaction> transactions,
   }) async {
-    final doc = pw.Document(
-      title: _ascii('Fee statement - ${learner.name}'),
-      author: SchoolProfile.schoolName,
-      creator: 'Shule Altra Command OS',
-    );
-    final learnerTxs = transactions.where((tx) => tx.studentId == learner.id).toList();
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final studentTx = transactions.where((t) => t.studentId == learner.id).toList();
     final balance = learner.balance ?? 0;
-    final pendingAmt = learnerTxs
-        .where((tx) => tx.status == 'Pending')
-        .fold<double>(0, (s, t) => s + t.amount);
-    final ref = 'FEE-2026-${learner.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}';
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(32, 24, 32, 24),
-        footer: (ctx) => _footer(
-          ctx,
-          'Computer-generated fee statement | vector PDF | verify against the institutional ledger',
-        ),
-        build: (context) => [
-          _letterhead(
-            title: 'Fee statement of account',
-            subtitle: 'Term 2 | ${SchoolProfile.termLabel}',
-            reference: ref,
-          ),
-          _sectionTitle('Learner particulars'),
-          _keyValueGrid([
-            (label: 'Learner', value: learner.name, emphasis: true),
-            (label: 'Admission no.', value: learner.id, emphasis: false),
-            (label: 'Class / stream', value: '${learner.className} ${learner.stream}', emphasis: false),
-            (label: 'Guardian', value: learner.guardianName, emphasis: false),
-            (label: 'Guardian contact', value: learner.guardianPhone, emphasis: false),
-            (label: 'Statement ref.', value: ref, emphasis: false),
-          ]),
-          pw.SizedBox(height: 6),
-          pw.Row(
-            children: [
-              _summaryCard('Total billed', formatTzs(annualFee), _navy),
-              pw.SizedBox(width: 10),
-              _summaryCard('Total paid', formatTzs(paid), _success),
-              pw.SizedBox(width: 10),
-              _summaryCard('Outstanding', formatTzs(balance), balance > 0 ? _danger : _success),
-            ],
-          ),
-          _sectionTitle('Payment history (${learnerTxs.length} entries)'),
-          if (learnerTxs.isEmpty)
-            pw.Text(
-              'No individual payment entries recorded yet for this term.',
-              style: pw.TextStyle(fontSize: 8.5, color: _muted),
-            )
-          else
-            pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.white,
-                fontSize: 7.2,
-              ),
-              headerDecoration: pw.BoxDecoration(color: _navy),
-              cellStyle: pw.TextStyle(fontSize: 7.8, color: _ink),
-              oddRowDecoration: pw.BoxDecoration(color: _soft),
-              border: pw.TableBorder.symmetric(
-                inside: pw.BorderSide(color: _line, width: 0.4),
-                outside: pw.BorderSide(color: _line, width: 0.6),
-              ),
-              headers: const ['DATE', 'REFERENCE', 'FEE TYPE', 'METHOD', 'STATUS', 'AMOUNT'],
-              data: learnerTxs
-                  .take(24)
-                  .map(
-                    (tx) => [
-                      _ascii(tx.dateLabel),
-                      _ascii(tx.controlNumber),
-                      _ascii(tx.feeType),
-                      _ascii(tx.paymentMethod),
-                      _ascii(tx.status),
-                      _ascii(formatTzs(tx.amount)),
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Student Fee Statement',
+                reference: 'FS-${learner.id}',
+                subtitle: 'Official Accounts Statement | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Student Fee Statement'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle('Account Particulars'),
+                _keyValueGrid([
+                  (label: 'Learner Name', value: learner.name),
+                  (label: 'Admission No', value: learner.id),
+                  (label: 'Class & Residence', value: '${learner.className} | ${learner.type}'),
+                  (label: 'Guardian', value: learner.guardianName),
+                  (label: 'Guardian Phone', value: learner.guardianPhone),
+                  (label: 'Currency', value: 'TZS'),
+                ]),
+                pw.SizedBox(height: 6),
+                pw.IntrinsicHeight(
+                  child: pw.Row(
+                    children: [
+                      _kpiCard(
+                        label: 'Annual Billed',
+                        value: formatTzs(annualFee),
+                        accent: _navy,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'Total Paid',
+                        value: formatTzs(paid),
+                        accent: _success,
+                      ),
+                      pw.SizedBox(width: 10),
+                      _kpiCard(
+                        label: 'Balance Due',
+                        value: balance == 0 ? 'CLEARED' : formatTzs(balance),
+                        accent: balance == 0 ? _success : _danger,
+                      ),
                     ],
+                  ),
+                ),
+                _sectionTitle('Payment Receipts'),
+                if (studentTx.isEmpty)
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(10),
+                    color: _soft,
+                    child: pw.Text(
+                      'No payments recorded for this learner in the current window.',
+                      style: pw.TextStyle(color: _muted, fontSize: 8),
+                    ),
                   )
-                  .toList(),
+                else
+                  _zebraTable(
+                    headers: const ['Date', 'Control / Ref', 'Category', 'Method', 'Status', 'Amount'],
+                    rightAlignColumns: const {5},
+                    rows: [
+                      for (final tx in studentTx)
+                        [
+                          tx.dateLabel,
+                          tx.controlNumber,
+                          tx.feeType,
+                          tx.paymentMethod,
+                          tx.status,
+                          formatTzs(tx.amount),
+                        ],
+                    ],
+                  ),
+                _signatureRow(const ['School Bursar', 'Accounts Officer', 'Head Master']),
+              ],
             ),
-          if (pendingAmt > 0) ...[
-            pw.SizedBox(height: 8),
-            pw.Text(
-              _ascii(
-                'Note: ${formatTzs(pendingAmt)} is recorded but awaiting bank/ClickPesa verification.',
-              ),
-              style: pw.TextStyle(
-                fontSize: 7.8,
-                fontStyle: pw.FontStyle.italic,
-                color: _warning,
-              ),
-            ),
-          ],
-          _sectionTitle('Declaration'),
-          pw.Text(
-            '- This statement is produced from the Shule Altra institutional ledger and reflects every payment captured to date.',
-            style: pw.TextStyle(fontSize: 7.8, color: _ink),
           ),
-          pw.SizedBox(height: 3),
-          pw.Text(
-            '- Payments should quote the learner admission number and ClickPesa control number shown on the fee bill.',
-            style: pw.TextStyle(fontSize: 7.8, color: _ink),
-          ),
-          pw.SizedBox(height: 3),
-          pw.Text(
-            '- Any discrepancy must be reported to the bursar within 14 days of the issue date.',
-            style: pw.TextStyle(fontSize: 7.8, color: _ink),
-          ),
-          _signatureRow([
-            (role: 'Bursar', name: 'CPA. A. Mtenga'),
-            (role: 'Head of school', name: 'Dr. J. Mwakalinga'),
-            (role: 'Guardian acknowledgement', name: learner.guardianName),
-          ]),
         ],
       ),
     );
     return doc.save();
   }
 
-  /// Learner Identity Card matching `src/lib/pdf/id-card.ts` (ID-1 card on A4).
+  /// 4. Official ISO ID-1 Student ID Card PDF (85.6 × 54mm card on A4 sheet).
   static Future<Uint8List> buildStudentIdCardPdf({
     required Learner learner,
     Uint8List? photoBytes,
   }) async {
-    final doc = pw.Document(
-      title: _ascii('Learner ID - ${learner.name}'),
-      author: SchoolProfile.schoolName,
-      creator: 'Shule Altra Command OS',
-    );
+    final doc = pw.Document();
+    final photo = photoBytes != null ? pw.MemoryImage(photoBytes) : null;
+    final stamp = _docStamp();
+
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
-        build: (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
+        margin: pw.EdgeInsets.zero,
+        build: (ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            pw.Text(
-              _ascii('LEARNER IDENTITY CARD | ${SchoolProfile.termLabel} | ${SchoolProfile.schoolName.toUpperCase()}'),
-              style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _navy),
+            _fullBleedLetterhead(
+              title: 'Student Identity Card',
+              reference: 'ID-${learner.id}',
+              subtitle: 'ISO/IEC 7810 ID-1 Print Sheet | ${SchoolProfile.termLabel}',
             ),
-            pw.SizedBox(height: 3),
-            pw.Text(
-              'Cut along the border guide. Print at 100% scale on 300gsm card stock.',
-              style: pw.TextStyle(fontSize: 7, color: _muted),
-            ),
-            pw.SizedBox(height: 28),
-            pw.Center(
-              child: pw.Container(
-                width: 268,
-                decoration: pw.BoxDecoration(
-                  color: PdfColors.white,
-                  border: pw.Border.all(color: _line, width: 0.9),
-                ),
-                child: pw.Column(
-                  mainAxisSize: pw.MainAxisSize.min,
-                  children: [
-                    pw.Container(
-                      color: _navy,
-                      padding: const pw.EdgeInsets.fromLTRB(10, 8, 10, 8),
-                      child: pw.Row(
-                        children: [
-                          _crest(size: 24),
-                          pw.SizedBox(width: 8),
-                          pw.Expanded(
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.Text(
-                                  _ascii(SchoolProfile.schoolName.toUpperCase()),
-                                  style: pw.TextStyle(
-                                    color: PdfColors.white,
-                                    fontSize: 9,
-                                    fontWeight: pw.FontWeight.bold,
-                                  ),
-                                ),
-                                pw.Text(
-                                  _ascii(SchoolProfile.location),
-                                  style: const pw.TextStyle(color: PdfColors.grey300, fontSize: 5.8),
-                                ),
-                                pw.Text(
-                                  'LEARNER IDENTITY CARD',
-                                  style: pw.TextStyle(
-                                    color: PdfColors.white,
-                                    fontSize: 6.2,
-                                    fontWeight: pw.FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    pw.Row(
-                      children: [
-                        pw.Expanded(flex: 60, child: pw.Container(height: 4, color: _primary)),
-                        pw.Expanded(flex: 40, child: pw.Container(height: 4, color: _accent)),
-                      ],
-                    ),
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.all(12),
-                      child: pw.Row(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Expanded(
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.Text(
-                                  _ascii(learner.name.toUpperCase()),
-                                  style: pw.TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: pw.FontWeight.bold,
-                                    color: _navy,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 4),
-                                pw.Text(
-                                  _ascii(learner.id),
-                                  style: pw.TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: pw.FontWeight.bold,
-                                    color: _primary,
-                                  ),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  _ascii('${learner.className} ${learner.stream} | ${learner.type}'),
-                                  style: pw.TextStyle(fontSize: 7.5, color: _muted),
-                                ),
-                                pw.Text(
-                                  _ascii('Guardian: ${learner.guardianPhone}'),
-                                  style: pw.TextStyle(fontSize: 7, color: _muted),
-                                ),
-                                pw.SizedBox(height: 3),
-                                pw.Text(
-                                  _ascii(SchoolProfile.termLabel),
-                                  style: pw.TextStyle(fontSize: 6.5, color: _muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                          pw.SizedBox(width: 10),
-                          pw.Container(
-                            width: 56,
-                            height: 64,
-                            decoration: pw.BoxDecoration(
-                              color: _soft,
-                              border: pw.Border.all(color: _line, width: 0.7),
-                            ),
-                            alignment: pw.Alignment.center,
-                            child: photoBytes != null
-                                ? pw.Image(
-                                    pw.MemoryImage(photoBytes),
-                                    width: 54,
-                                    height: 62,
-                                    fit: pw.BoxFit.cover,
-                                  )
-                                : pw.Text(
-                                    learner.initials,
+            pw.Expanded(
+              child: pw.Center(
+                child: pw.Container(
+                  width: 242.65,
+                  height: 153.07,
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    border: pw.Border.all(color: _navy, width: 1.1),
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                    children: [
+                      pw.Container(
+                        color: _navy,
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: pw.Row(
+                          children: [
+                            _vectorCrest(width: 22, height: 26),
+                            pw.SizedBox(width: 7),
+                            pw.Expanded(
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  pw.Text(
+                                    'SHULE ALTRA',
                                     style: pw.TextStyle(
-                                      fontSize: 18,
+                                      color: PdfColors.white,
+                                      fontSize: 8.5,
                                       fontWeight: pw.FontWeight.bold,
-                                      color: _navy,
                                     ),
                                   ),
-                          ),
-                        ],
+                                  pw.Text(
+                                    'OFFICIAL STUDENT ID CARD',
+                                    style: const pw.TextStyle(
+                                      color: PdfColors.white,
+                                      fontSize: 5.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            pw.Text(
+                              '2026',
+                              style: pw.TextStyle(
+                                color: _gold,
+                                fontSize: 8,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    pw.Container(
-                      padding: const pw.EdgeInsets.fromLTRB(12, 4, 12, 7),
-                      decoration: pw.BoxDecoration(
-                        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.5)),
-                      ),
-                      child: pw.Row(
-                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      pw.Row(
                         children: [
-                          pw.Text(
-                            _ascii('${SchoolProfile.contacts} | ${SchoolProfile.registration}'),
-                            style: pw.TextStyle(fontSize: 5, color: _muted),
-                          ),
+                          pw.Expanded(flex: 62, child: pw.Container(height: 3, color: _primary)),
+                          pw.Expanded(flex: 38, child: pw.Container(height: 3, color: _accent)),
                         ],
                       ),
-                    ),
-                  ],
+                      pw.Expanded(
+                        child: pw.Padding(
+                          padding: const pw.EdgeInsets.fromLTRB(10, 8, 10, 6),
+                          child: pw.Row(
+                            crossAxisAlignment: pw.CrossAxisAlignment.center,
+                            children: [
+                              pw.Container(
+                                width: 52,
+                                height: 64,
+                                decoration: pw.BoxDecoration(
+                                  color: _soft,
+                                  border: pw.Border.all(color: _line, width: 0.8),
+                                  borderRadius: pw.BorderRadius.circular(4),
+                                ),
+                                alignment: pw.Alignment.center,
+                                child: photo != null
+                                    ? pw.Image(photo, fit: pw.BoxFit.cover)
+                                    : pw.Text(
+                                        learner.initials,
+                                        style: pw.TextStyle(
+                                          color: _navy,
+                                          fontSize: 16,
+                                          fontWeight: pw.FontWeight.bold,
+                                        ),
+                                      ),
+                              ),
+                              pw.SizedBox(width: 10),
+                              pw.Expanded(
+                                child: pw.Column(
+                                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                                  children: [
+                                    pw.Text(
+                                      _ascii(learner.name),
+                                      maxLines: 2,
+                                      style: pw.TextStyle(
+                                        color: _navy,
+                                        fontSize: 8.5,
+                                        fontWeight: pw.FontWeight.bold,
+                                      ),
+                                    ),
+                                    pw.SizedBox(height: 3),
+                                    pw.Text(
+                                      _ascii('ID: ${learner.id}'),
+                                      style: pw.TextStyle(color: _ink, fontSize: 7.2),
+                                    ),
+                                    pw.Text(
+                                      _ascii('${learner.className} ${learner.stream} | ${learner.type}'),
+                                      style: pw.TextStyle(color: _muted, fontSize: 6.8),
+                                    ),
+                                    pw.SizedBox(height: 4),
+                                    pw.Text(
+                                      _ascii('Emergency: ${learner.guardianPhone}'),
+                                      style: pw.TextStyle(color: _muted, fontSize: 6.3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      pw.Container(
+                        color: _soft,
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                        child: pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text(
+                              'Valid Academic Year 2026',
+                              style: pw.TextStyle(color: _muted, fontSize: 5.8),
+                            ),
+                            pw.Text(
+                              'Elimu Kwanza',
+                              style: pw.TextStyle(
+                                color: _navy,
+                                fontSize: 5.8,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
+            _fullBleedFooter(ctx, stamp),
           ],
         ),
       ),
@@ -808,131 +1102,119 @@ abstract final class ShulePdfService {
     return doc.save();
   }
 
-  /// Tabular Institutional Report matching `src/lib/pdf/tabular-report.ts`.
+  /// 5. Institutional Class / Boarding / Transport Register PDF — role-safe
+  /// (when `includeBalances` is false, omits fee balances cleanly!).
   static Future<Uint8List> buildClassRegisterPdf({
     required String title,
     required List<Learner> learners,
-    required String Function(String id) attendanceOf,
+    required String Function(String learnerId) attendanceOf,
+    bool includeBalances = true,
   }) async {
-    final doc = pw.Document(
-      title: _ascii(title),
-      author: SchoolProfile.schoolName,
-      creator: 'Shule Altra Command OS',
-    );
+    final doc = pw.Document();
+    final stamp = _docStamp();
     final present = learners.where((l) => attendanceOf(l.id) == 'Present').length;
-    final totalBalance = learners.fold<double>(0, (s, l) => s + (l.balance ?? 0));
-    final ref = 'REG-2026-${learners.length.toString().padLeft(3, '0')}';
+    final absent = learners.where((l) => attendanceOf(l.id) == 'Absent').length;
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(28, 24, 28, 24),
-        footer: (ctx) => _footer(
-          ctx,
-          'Computer-generated report | vector PDF | official institutional copy',
-        ),
-        build: (context) => [
-          _letterhead(
-            title: title,
-            subtitle: '${learners.length} learners | ${SchoolProfile.termLabel}',
-            reference: ref,
-          ),
-          pw.Row(
-            children: [
-              _summaryCard('Total learners', '${learners.length}', _navy),
-              pw.SizedBox(width: 10),
-              _summaryCard('Present today', '$present', _success),
-              pw.SizedBox(width: 10),
-              _summaryCard('Outstanding fees', formatTzs(totalBalance), totalBalance > 0 ? _danger : _success),
-            ],
-          ),
-          _sectionTitle('Institutional register'),
-          pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-              fontSize: 7.5,
-            ),
-            headerDecoration: pw.BoxDecoration(color: _navy),
-            cellStyle: pw.TextStyle(fontSize: 7.8, color: _ink),
-            oddRowDecoration: pw.BoxDecoration(color: _soft),
-            border: pw.TableBorder.symmetric(
-              inside: pw.BorderSide(color: _line, width: 0.4),
-              outside: pw.BorderSide(color: _line, width: 0.6),
-            ),
-            headers: const ['ID', 'STUDENT NAME', 'CLASS', 'TYPE', 'ATTENDANCE', 'BALANCE'],
-            data: learners
-                .map(
-                  (l) => [
-                    _ascii(l.id),
-                    _ascii(l.name),
-                    _ascii('${l.className} ${l.stream}'),
-                    _ascii(l.type),
-                    _ascii(attendanceOf(l.id)),
-                    (l.balance ?? 0) == 0 ? 'Cleared' : _ascii(formatTzs(l.balance)),
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: title,
+                reference: 'RPT-REG-${learners.length}',
+                subtitle: 'Official Institutional Register | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: title),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle('Report Parameters'),
+                _keyValueGrid([
+                  (label: 'Institution', value: SchoolProfile.schoolName),
+                  (label: 'Records', value: '${learners.length} learners'),
+                  (label: 'Term', value: SchoolProfile.termLabel),
+                  (label: 'Present Today', value: '$present'),
+                  (label: 'Absent Today', value: '$absent'),
+                  (label: 'Generated', value: _shortDate()),
+                ]),
+                _sectionTitle('Register Entries'),
+                _zebraTable(
+                  headers: includeBalances
+                      ? const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Balance']
+                      : const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Guardian Phone'],
+                  rightAlignColumns: includeBalances ? const {5} : const {},
+                  rows: [
+                    for (final l in learners)
+                      [
+                        l.id,
+                        l.name,
+                        '${l.className} ${l.stream}',
+                        l.type,
+                        attendanceOf(l.id),
+                        includeBalances
+                            ? ((l.balance ?? 0) == 0 ? 'Cleared' : formatTzs(l.balance))
+                            : l.guardianPhone,
+                      ],
                   ],
-                )
-                .toList(),
+                ),
+              ],
+            ),
           ),
-          _signatureRow(const [
-            (role: 'Prepared by', name: 'Registry / Accounts office'),
-            (role: 'Head of school', name: 'Dr. J. Mwakalinga'),
-          ]),
         ],
       ),
     );
     return doc.save();
   }
 
-  /// Landscape A4 Master Class Timetable matching `src/lib/pdf/timetable.ts`.
+  /// 6. Official Landscape Weekly Class Timetable PDF — full-bleed website format.
   static Future<Uint8List> buildTimetablePdf({
     required String className,
     required String stream,
   }) async {
-    final doc = pw.Document(
-      title: _ascii('Timetable - $className $stream'),
-      author: SchoolProfile.schoolName,
-      creator: 'Shule Altra Command OS',
-    );
-    final days = sampleTimetable.keys.toList();
-    final periods = sampleTimetable[days.first]?.length ?? 0;
-    final ref = 'TT-${className.replaceAll(' ', '')}-$stream-2026';
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final days = const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    final slotTimes = <String>[
+      for (final p in SampleTimetable.forDay('Monday')) p.time,
+    ];
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.fromLTRB(28, 20, 28, 20),
-        footer: (ctx) => _footer(
-          ctx,
-          'Master class timetable | verify assignments and period times with the academic office',
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => _fullBleedLetterhead(
+          title: 'Weekly Class Timetable',
+          reference: 'TT-${className.replaceAll(' ', '')}-$stream',
+          subtitle: '$className Stream $stream | ${SchoolProfile.termLabel}',
         ),
-        build: (context) => [
-          _letterhead(
-            title: 'Master class timetable',
-            subtitle: '$className | Stream $stream | ${SchoolProfile.termLabel}',
-            reference: ref,
-          ),
-          pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-              fontSize: 7.6,
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _sectionTitle('$className Stream $stream Schedule'),
+                _zebraTable(
+                  headers: ['Time', ...days],
+                  rows: [
+                    for (var i = 0; i < slotTimes.length; i++)
+                      [
+                        slotTimes[i],
+                        for (final day in days)
+                          i < SampleTimetable.forDay(day).length
+                              ? '${SampleTimetable.forDay(day)[i].subject} (${SampleTimetable.forDay(day)[i].teacher})'
+                              : '-',
+                      ],
+                  ],
+                ),
+              ],
             ),
-            headerDecoration: pw.BoxDecoration(color: _navy),
-            cellStyle: pw.TextStyle(fontSize: 7.4, color: _ink),
-            oddRowDecoration: pw.BoxDecoration(color: _soft),
-            border: pw.TableBorder.all(color: _line, width: 0.5),
-            headers: ['TIME SLOT', ...days.map((d) => d.toUpperCase())],
-            data: List.generate(periods, (rowIdx) {
-              final time = sampleTimetable[days.first]![rowIdx].time;
-              return [
-                _ascii(time),
-                for (final day in days)
-                  _ascii(
-                    '${sampleTimetable[day]![rowIdx].subject}\n${sampleTimetable[day]![rowIdx].teacher}',
-                  ),
-              ];
-            }),
           ),
         ],
       ),
@@ -956,28 +1238,32 @@ abstract final class ShulePdfService {
   }
 }
 
-/// Native Android local notification helper.
+/* -------------------------------------------------------------------------- */
+/*  Local Notifications                                                       */
+/* -------------------------------------------------------------------------- */
+
 abstract final class ShuleNotificationService {
-  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
-  static bool _initialized = false;
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
 
   static Future<void> initialize() async {
-    if (_initialized || !_isMobilePlatform) return;
+    if (_ready || !_isMobilePlatform) return;
     try {
-      const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
-      );
-      await _plugin.initialize(settings);
-      _initialized = true;
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await _plugin.initialize(const InitializationSettings(android: android));
+      _ready = true;
     } on MissingPluginException {
-      // Ignored in tests.
+      _ready = false;
     } catch (_) {
-      // Keep app booting even if notification setup is unavailable.
+      _ready = false;
     }
   }
 
-  static Future<bool> sendAlert({required String title, required String body}) async {
+  static Future<bool> sendAlert({
+    required String title,
+    required String body,
+  }) async {
     if (!_isMobilePlatform) return false;
     try {
       await initialize();
@@ -985,14 +1271,13 @@ abstract final class ShuleNotificationService {
         android: AndroidNotificationDetails(
           'shule_altra_alerts',
           'Shule Altra School Alerts',
-          channelDescription: 'Attendance reminders, fee receipts and school notices',
+          channelDescription: 'Attendance, fee receipts, and staff broadcasts',
           importance: Importance.high,
           priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
         ),
       );
       await _plugin.show(
-        DateTime.now().millisecondsSinceEpoch.remainder(100000),
+        DateTime.now().millisecondsSinceEpoch % 100000,
         title,
         body,
         details,
@@ -1006,68 +1291,88 @@ abstract final class ShuleNotificationService {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Device Permissions & Gallery / Camera Media Picker                        */
+/* -------------------------------------------------------------------------- */
+
 @immutable
 class DevicePermissionSnapshot {
   const DevicePermissionSnapshot({
     required this.notifications,
-    required this.photos,
     required this.camera,
+    required this.photos,
   });
 
   final String notifications;
-  final String photos;
   final String camera;
-
-  static const DevicePermissionSnapshot initial = DevicePermissionSnapshot(
-    notifications: 'Ask on tap',
-    photos: 'Ask on tap',
-    camera: 'Ask on tap',
-  );
+  final String photos;
 }
 
-/// Gallery/camera photo picker and runtime permission manager.
 abstract final class ShuleMediaService {
   static final ImagePicker _picker = ImagePicker();
 
   static String _label(PermissionStatus status) {
     if (status.isGranted || status.isLimited) return 'Allowed';
-    if (status.isPermanentlyDenied) return 'Blocked in Settings';
-    if (status.isRestricted) return 'Restricted';
-    return 'Not allowed yet';
+    if (status.isPermanentlyDenied) return 'Open Settings';
+    return 'Not enabled';
   }
 
-  static Future<DevicePermissionSnapshot> readStatus() async {
-    if (!_isMobilePlatform) return DevicePermissionSnapshot.initial;
+  static Future<DevicePermissionSnapshot> readPermissions() async {
+    if (!_isMobilePlatform) {
+      return const DevicePermissionSnapshot(
+        notifications: 'Ready on Android',
+        camera: 'Ready on Android',
+        photos: 'Ready on Android',
+      );
+    }
     try {
-      final notif = await Permission.notification.status;
-      final photos = await Permission.photos.status;
-      final camera = await Permission.camera.status;
+      final n = await Permission.notification.status;
+      final c = await Permission.camera.status;
+      final p = await Permission.photos.status;
       return DevicePermissionSnapshot(
-        notifications: _label(notif),
-        photos: _label(photos),
-        camera: _label(camera),
+        notifications: _label(n),
+        camera: _label(c),
+        photos: _label(p),
       );
     } on MissingPluginException {
-      return DevicePermissionSnapshot.initial;
+      return const DevicePermissionSnapshot(
+        notifications: 'Ready on Android',
+        camera: 'Ready on Android',
+        photos: 'Ready on Android',
+      );
     } catch (_) {
-      return DevicePermissionSnapshot.initial;
+      return const DevicePermissionSnapshot(
+        notifications: 'Not enabled',
+        camera: 'Not enabled',
+        photos: 'Not enabled',
+      );
     }
   }
 
   static Future<String> requestNotifications() async {
-    if (!_isMobilePlatform) return 'Supported on Android / iOS devices';
+    if (!_isMobilePlatform) return 'Ready on Android';
     try {
-      final status = await Permission.notification.request();
-      return _label(status);
+      return _label(await Permission.notification.request());
     } on MissingPluginException {
-      return 'Unavailable';
+      return 'Ready on Android';
     } catch (_) {
-      return 'Unavailable';
+      return 'Not enabled';
+    }
+  }
+
+  static Future<String> requestCamera() async {
+    if (!_isMobilePlatform) return 'Ready on Android';
+    try {
+      return _label(await Permission.camera.request());
+    } on MissingPluginException {
+      return 'Ready on Android';
+    } catch (_) {
+      return 'Not enabled';
     }
   }
 
   static Future<String> requestPhotos() async {
-    if (!_isMobilePlatform) return 'Supported on Android / iOS devices';
+    if (!_isMobilePlatform) return 'Ready on Android';
     try {
       var status = await Permission.photos.request();
       if (!status.isGranted && !status.isLimited) {
@@ -1075,35 +1380,30 @@ abstract final class ShuleMediaService {
       }
       return _label(status);
     } on MissingPluginException {
-      return 'Unavailable';
+      return 'Ready on Android';
     } catch (_) {
-      return 'Unavailable';
+      return 'Not enabled';
     }
   }
 
-  static Future<String> requestCamera() async {
-    if (!_isMobilePlatform) return 'Supported on Android / iOS devices';
+  static Future<void> openSystemSettings() async {
+    if (!_isMobilePlatform) return;
     try {
-      final status = await Permission.camera.request();
-      return _label(status);
-    } on MissingPluginException {
-      return 'Unavailable';
-    } catch (_) {
-      return 'Unavailable';
-    }
+      await openAppSettings();
+    } catch (_) {}
   }
 
   static Future<Uint8List?> pickPhoto({required bool fromCamera}) async {
     if (!_isMobilePlatform) return null;
     try {
-      final picked = await _picker.pickImage(
+      final file = await _picker.pickImage(
         source: fromCamera ? ImageSource.camera : ImageSource.gallery,
-        maxWidth: 720,
-        maxHeight: 720,
-        imageQuality: 84,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 85,
       );
-      if (picked == null) return null;
-      return await picked.readAsBytes();
+      if (file == null) return null;
+      return await file.readAsBytes();
     } on MissingPluginException {
       return null;
     } catch (_) {

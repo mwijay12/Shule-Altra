@@ -9,6 +9,7 @@ import '../app/session.dart';
 import '../data/demo_school_store.dart';
 import '../design/doodles.dart';
 import '../design/glass.dart';
+import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../format.dart';
@@ -262,61 +263,103 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: Space.lg),
-            // Exact 4 Command Deck KPIs matching shule-direct-pro.vercel.app
-            Row(
-              children: [
-                Expanded(
-                  child: ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    onTap: onOpenLearners,
-                    child: MetricBlock(
-                      value: '${workspace.learners.length}',
-                      label: 'Enrolled',
-                      caption: '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
+            // Phase 3 staggered entrance + count-up KPIs
+            Rise(
+              delay: MotionPrefs.of(context).delay(0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      onTap: onOpenLearners,
+                      child: MetricBlock(
+                        value: '${workspace.learners.length}',
+                        label: 'Enrolled',
+                        caption: '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
-                    child: MetricBlock(
-                      value: '${workspace.attendanceRate.toStringAsFixed(1)}%',
-                      label: 'Presence',
-                      caption: '${workspace.absentCount} absent today',
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
+                      child: MetricBlock(
+                        value: '${workspace.attendanceRate.toStringAsFixed(1)}%',
+                        label: 'Presence',
+                        caption: '${workspace.absentCount} absent today',
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: Space.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
-                    child: MetricBlock(
-                      value: formatCompactTzs(workspace.totalOutstandingFees),
-                      label: 'Outstanding',
-                      caption: '${workspace.learnersWithBalanceCount} learners',
+            Rise(
+              delay: MotionPrefs.of(context).delay(1),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
+                      child: MetricBlock(
+                        value: formatCompactTzs(workspace.totalOutstandingFees),
+                        label: 'Outstanding',
+                        caption: '${workspace.learnersWithBalanceCount} learners',
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: ShuleGlassCard(
-                    padding: const EdgeInsets.all(Space.md),
-                    onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
-                    child: MetricBlock(
-                      value: '${workspace.feeCollectionRate.toStringAsFixed(1)}%',
-                      label: 'Fee Collection',
-                      caption: '${workspace.verifiedReceiptCount} verified receipts',
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
+                      child: MetricBlock(
+                        value: '${workspace.feeCollectionRate.toStringAsFixed(1)}%',
+                        label: 'Fee Collection',
+                        caption: '${workspace.verifiedReceiptCount} verified receipts',
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            // Dedicated Admin Staff & Access Management card (manage people, not students only)
+            Rise(
+              delay: MotionPrefs.of(context).delay(2),
+              child: ShuleGlassCard(
+                padding: const EdgeInsets.all(Space.md),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CampusScreen(workspace: workspace),
+                  ),
                 ),
-              ],
+                child: Row(
+                  children: [
+                    const ShuleGlyph(icon: Icons.admin_panel_settings_rounded, size: 44),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Manage Staff & Roles', style: Theme.of(context).textTheme.titleMedium),
+                          Text(
+                            '${workspace.activeStaffCount} active of ${workspace.staffRoster.length} staff · RBAC data isolation active',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    StatusPill(
+                      label: 'Manage',
+                      background: tokens.blueWash,
+                      foreground: tokens.blueInk,
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: Space.lg),
             // Animated Fee Collections chart right on the Command Deck

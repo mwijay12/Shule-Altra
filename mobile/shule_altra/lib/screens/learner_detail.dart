@@ -1,7 +1,10 @@
-/// Full Learner Profile modal sheet — parity with the Shule Altra website's
-/// student dossier: passport photo (Gallery/Camera), attendance status,
-/// conduct points, hostel wing / bus route, guardian info, fee account &
-/// ClickPesa payment recording, NECTA CSEE grades, and native Android PDF printing.
+/// Role-Scoped Learner Dossier modal sheet — strict RBAC data isolation:
+///  * `ADMIN`: full dossier (academics, finance, hostel/route, photo, PDFs)
+///  * `TEACHER`: NECTA grades, attendance, conduct, guardian & Report Card PDF (NO fees)
+///  * `BURSAR`: fee account, ClickPesa payment recording, guardian & Fee Statement PDF (NO exam grades)
+///  * `HOSTEL`: boarding wing, roll call, conduct, emergency contact & Student ID PDF (NO grades, NO fees)
+///  * `TRANSPORT`: bus route, roll call, emergency pickup phone & Student ID PDF (NO grades, NO fees)
+///  * `CANTEEN`: meal card photo, ID & recent canteen baskets (NO grades, NO tuition fees)
 library;
 
 import 'package:flutter/foundation.dart';
@@ -192,6 +195,8 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
     return ListenableBuilder(
       listenable: widget.workspace,
       builder: (context, _) {
+        final access = widget.workspace.access;
+        final staff = widget.workspace.activeStaff;
         final learner = widget.workspace.learners.firstWhere(
           (l) => l.id == widget.learnerId,
           orElse: () => widget.workspace.learners.first,
@@ -203,6 +208,10 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         final result = widget.workspace.resultFor(learner.id);
         final annual = widget.workspace.annualFeeFor(learner);
         final paid = widget.workspace.paidFor(learner);
+        final canteenOrders = widget.workspace.canteenSales
+            .where((s) => s.studentName == learner.name)
+            .take(5)
+            .toList();
 
         return DraggableScrollableSheet(
           initialChildSize: 0.88,
@@ -258,11 +267,12 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                               spacing: Space.xs,
                               runSpacing: Space.xs,
                               children: [
-                                StatusPill(
-                                  label: result.division,
-                                  background: tokens.blueWash,
-                                  foreground: tokens.blueInk,
-                                ),
+                                if (access.canViewAcademics)
+                                  StatusPill(
+                                    label: result.division,
+                                    background: tokens.blueWash,
+                                    foreground: tokens.blueInk,
+                                  ),
                                 StatusPill(
                                   label: attendance,
                                   background: attendance == 'Present'
@@ -283,6 +293,14 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       ),
                     ],
                   ),
+                  if (!access.canManageStaff) ...[
+                    const SizedBox(height: Space.md),
+                    Notice(
+                      tone: NoticeTone.info,
+                      title: '${staff.label} restricted view',
+                      body: access.summary,
+                    ),
+                  ],
                   const SizedBox(height: Space.md),
                   Wrap(
                     spacing: Space.sm,
@@ -308,80 +326,114 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       body: _statusNote!,
                     ),
                   ],
-                  const SizedBox(height: Space.lg),
-                  const SectionHead(title: 'Print official documents', trailing: 'PDF'),
-                  const SizedBox(height: Space.sm),
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => _printReportCard(learner),
-                        icon: const Icon(Icons.print_rounded, size: 18),
-                        label: const Text('Report card'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _printFeeStatement(learner),
-                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                        label: const Text('Fee statement'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _printIdCard(learner),
-                        icon: const Icon(Icons.badge_outlined, size: 18),
-                        label: const Text('Student ID'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.lg),
-                  ShuleGlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  if (access.canPrintReportCards ||
+                      access.canPrintFeeDocs ||
+                      access.canPrintIdCards) ...[
+                    const SizedBox(height: Space.lg),
+                    const SectionHead(title: 'Print official documents', trailing: 'PDF'),
+                    const SizedBox(height: Space.sm),
+                    Wrap(
+                      spacing: Space.sm,
+                      runSpacing: Space.sm,
                       children: [
-                        Text('Today\'s attendance', style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: Space.sm),
-                        Wrap(
-                          spacing: Space.sm,
-                          children: [
-                            for (final status in const ['Present', 'Late', 'Absent'])
-                              ChoicePill(
-                                label: status,
-                                selected: attendance == status,
-                                onSelected: () => widget.workspace.setAttendance(learner.id, status),
+                        if (access.canPrintReportCards)
+                          FilledButton.icon(
+                            onPressed: () => _printReportCard(learner),
+                            icon: const Icon(Icons.print_rounded, size: 18),
+                            label: const Text('Report card'),
+                          ),
+                        if (access.canPrintFeeDocs)
+                          OutlinedButton.icon(
+                            onPressed: () => _printFeeStatement(learner),
+                            icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                            label: const Text('Fee statement'),
+                          ),
+                        if (access.canPrintIdCards)
+                          OutlinedButton.icon(
+                            onPressed: () => _printIdCard(learner),
+                            icon: const Icon(Icons.badge_outlined, size: 18),
+                            label: const Text('Student ID'),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (access.canViewAcademics ||
+                      access.canViewHostels ||
+                      access.canViewTransport) ...[
+                    const SizedBox(height: Space.lg),
+                    ShuleGlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Today\'s attendance', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: Space.sm),
+                          Wrap(
+                            spacing: Space.sm,
+                            children: [
+                              for (final status in const ['Present', 'Late', 'Absent'])
+                                ChoicePill(
+                                  label: status,
+                                  compact: true,
+                                  selected: attendance == status,
+                                  onSelected: () => widget.workspace.setAttendance(learner.id, status),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (access.canViewFinance) ...[
+                    const SizedBox(height: Space.md),
+                    ShuleGlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text('Fee account', style: Theme.of(context).textTheme.titleMedium),
                               ),
-                          ],
-                        ),
-                      ],
+                              TextButton.icon(
+                                onPressed: () => _openPaymentDialog(learner),
+                                icon: const Icon(Icons.add_card_rounded, size: 18),
+                                label: const Text('Record payment'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.xs),
+                          FactRow(label: 'Annual fee', value: formatTzs(annual)),
+                          if (extra.arrears > 0)
+                            FactRow(label: 'Prior arrears', value: formatTzs(extra.arrears)),
+                          FactRow(label: 'Paid to date', value: formatTzs(paid)),
+                          FactRow(
+                            label: 'Balance due',
+                            value: (learner.balance ?? 0) == 0 ? 'Cleared' : formatTzs(learner.balance),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: Space.md),
-                  ShuleGlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text('Fee account', style: Theme.of(context).textTheme.titleMedium),
-                            ),
-                            TextButton.icon(
-                              onPressed: () => _openPaymentDialog(learner),
-                              icon: const Icon(Icons.add_card_rounded, size: 18),
-                              label: const Text('Record payment'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.xs),
-                        FactRow(label: 'Annual fee', value: formatTzs(annual)),
-                        if (extra.arrears > 0)
-                          FactRow(label: 'Prior arrears', value: formatTzs(extra.arrears)),
-                        FactRow(label: 'Paid to date', value: formatTzs(paid)),
-                        FactRow(
-                          label: 'Balance due',
-                          value: (learner.balance ?? 0) == 0 ? 'Cleared' : formatTzs(learner.balance),
-                        ),
-                      ],
+                  ],
+                  if (access.canViewCanteen && !access.canManageStaff) ...[
+                    const SizedBox(height: Space.md),
+                    ShuleGlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Recent canteen card activity', style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: Space.xs),
+                          if (canteenOrders.isEmpty)
+                            Text(
+                              'No recent canteen purchases on this student card.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            )
+                          else
+                            for (final order in canteenOrders)
+                              FactRow(label: '${order.item} (${order.timeLabel})', value: formatTzs(order.amount)),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: Space.md),
                   ShuleGlassCard(
                     child: Column(
@@ -391,75 +443,81 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                         const SizedBox(height: Space.xs),
                         FactRow(label: 'Guardian', value: learner.guardianName),
                         FactRow(label: 'Phone', value: learner.guardianPhone),
-                        FactRow(label: 'Email', value: learner.guardianEmail),
-                        if (extra.hostel.isNotEmpty)
+                        if (access.canViewAcademics || access.canViewFinance)
+                          FactRow(label: 'Email', value: learner.guardianEmail),
+                        if (extra.hostel.isNotEmpty &&
+                            (access.canViewHostels || access.canViewAcademics))
                           FactRow(label: 'Hostel wing', value: extra.hostel),
-                        if (extra.route.isNotEmpty)
+                        if (extra.route.isNotEmpty &&
+                            (access.canViewTransport || access.canViewAcademics))
                           FactRow(label: 'Bus route', value: extra.route),
                       ],
                     ),
                   ),
-                  const SizedBox(height: Space.md),
-                  ShuleGlassCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'NECTA O-Level subjects',
-                                style: Theme.of(context).textTheme.titleMedium,
+                  // Strict RBAC: ONLY Admin & Teacher see NECTA academic scores!
+                  if (access.canViewAcademics) ...[
+                    const SizedBox(height: Space.md),
+                    ShuleGlassCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'NECTA O-Level subjects',
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
                               ),
-                            ),
-                            StatusPill(
-                              label: '${result.average.toStringAsFixed(1)}% · ${result.points} pts',
-                              background: tokens.blueWash,
-                              foreground: tokens.blueInk,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: Space.sm),
-                        for (final entry in scores.entries)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    entry.key,
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                              StatusPill(
+                                label: '${result.average.toStringAsFixed(1)}% · ${result.points} pts',
+                                background: tokens.blueWash,
+                                foreground: tokens.blueInk,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.sm),
+                          for (final entry in scores.entries)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      entry.key,
+                                      style: Theme.of(context).textTheme.bodyMedium,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '${entry.value}%',
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontFeatures: const [FontFeature.tabularFigures()],
-                                      ),
-                                ),
-                                const SizedBox(width: Space.sm),
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: tokens.blueWash,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    NectaGrading.gradeLetter(entry.value),
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          color: tokens.blueInk,
-                                          fontWeight: FontWeight.w800,
+                                  Text(
+                                    '${entry.value}%',
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          fontFeatures: const [FontFeature.tabularFigures()],
                                         ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: Space.sm),
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: tokens.blueWash,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      NectaGrading.gradeLetter(entry.value),
+                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                            color: tokens.blueInk,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             );

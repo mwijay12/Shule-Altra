@@ -532,61 +532,63 @@ class AnalyticsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: Space.lg),
-            SectionHead(title: 'NECTA CSEE divisions', trailing: '$total learners'),
-            const SizedBox(height: Space.sm),
-            ShuleGlassCard(
-              child: Column(
-                children: [
-                  for (var i = 0; i < divCounts.entries.length; i++) ...[
-                    Builder(
-                      builder: (context) {
-                        final entry = divCounts.entries.elementAt(i);
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      entry.key,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.bodyMedium,
+            if (workspace.access.canViewAcademics) ...[
+              const SizedBox(height: Space.lg),
+              SectionHead(title: 'NECTA CSEE divisions', trailing: '$total learners'),
+              const SizedBox(height: Space.sm),
+              ShuleGlassCard(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < divCounts.entries.length; i++) ...[
+                      Builder(
+                        builder: (context) {
+                          final entry = divCounts.entries.elementAt(i);
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        entry.key,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.bodyMedium,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: Space.sm),
-                                  Text(
-                                    '${entry.value} students',
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          color: tokens.blueInk,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              AnimatedStatBar(
-                                fraction: entry.value / maxDiv,
-                                color: i == 0
-                                    ? tokens.success
-                                    : i <= 2
-                                        ? tokens.primary
-                                        : tokens.warning,
-                                height: 8,
-                                delayMs: i * 50,
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                                    const SizedBox(width: Space.sm),
+                                    Text(
+                                      '${entry.value} students',
+                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                            color: tokens.blueInk,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                AnimatedStatBar(
+                                  fraction: entry.value / maxDiv,
+                                  color: i == 0
+                                      ? tokens.success
+                                      : i <= 2
+                                          ? tokens.primary
+                                          : tokens.warning,
+                                  height: 8,
+                                  delayMs: i * 50,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+            ],
           ],
         );
       },
@@ -693,6 +695,7 @@ class HostelHubView extends StatelessWidget {
                       title: 'Boarding Hostels Register',
                       learners: boarders,
                       attendanceOf: workspace.attendanceFor,
+                      includeBalances: false,
                     ),
                   ),
                   icon: const Icon(Icons.print_rounded, size: 18),
@@ -811,6 +814,7 @@ class TransportHubView extends StatelessWidget {
                       title: 'School Transport Riders Manifest',
                       learners: riders,
                       attendanceOf: workspace.attendanceFor,
+                      includeBalances: false,
                     ),
                   ),
                   icon: const Icon(Icons.print_rounded, size: 18),
@@ -1339,12 +1343,26 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
     if (q.isEmpty) return;
     final lower = q.toLowerCase();
     final w = widget.workspace;
+    final access = w.access;
     String answer;
 
-    if (lower.contains('owe') || lower.contains('balance') || lower.contains('follow')) {
-      final top = w.topFollowUpQueue.take(3).map((l) => '${l.name} (${formatTzs(l.balance)})').join(', ');
-      answer =
-          '${w.learnersWithBalanceCount} learners have an open balance totalling ${formatTzs(w.totalOutstandingFees)} (${w.feeCollectionRate.toStringAsFixed(1)}% collected). Highest balances: $top.';
+    if (lower.contains('owe') || lower.contains('balance') || lower.contains('follow') || lower.contains('fee')) {
+      if (!access.canViewFinance) {
+        answer =
+            'Fee balances are restricted to Accounts and Admin roles. Your current role (${w.activeStaff.label}) does not have financial ledger access.';
+      } else {
+        final top = w.topFollowUpQueue.take(3).map((l) => '${l.name} (${formatTzs(l.balance)})').join(', ');
+        answer =
+            '${w.learnersWithBalanceCount} learners have an open balance totalling ${formatTzs(w.totalOutstandingFees)} (${w.feeCollectionRate.toStringAsFixed(1)}% collected). Highest balances: $top.';
+      }
+    } else if (lower.contains('grade') || lower.contains('necta') || lower.contains('result') || lower.contains('exam')) {
+      if (!access.canViewAcademics) {
+        answer =
+            'Academic results and NECTA grades are restricted to Teaching and Admin roles. Your current role (${w.activeStaff.label}) cannot inspect student grades.';
+      } else {
+        answer =
+            'NECTA CSEE results are tracked across Form 1–4 (${w.learners.length} learners). Open Academics or tap any learner card to inspect subject scores and print Report Cards.';
+      }
     } else if (lower.contains('absent') || lower.contains('attend') || lower.contains('present')) {
       final absentNames = w.learners
           .where((l) => w.attendanceFor(l.id) == 'Absent')
@@ -1353,14 +1371,20 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
       answer =
           'Register presence is ${w.attendanceRate.toStringAsFixed(1)}%. ${w.presentCount} present, ${w.lateCount} late, and ${w.absentCount} absent today: $absentNames.';
     } else if (lower.contains('disput') || lower.contains('pending') || lower.contains('ledger')) {
-      answer =
-          'Finance ledger has ${w.transactions.length} entries: ${w.verifiedReceiptCount} Verified, ${w.pendingReceiptCount} Pending (${formatTzs(w.pendingPaymentsAmount)}), and ${w.disputedReceiptCount} Disputed.';
-    } else if (lower.contains('hostel') || lower.contains('board')) {
+      if (!access.canViewFinance) {
+        answer =
+            'Ledger verification status is restricted to Accounts and Admin roles.';
+      } else {
+        answer =
+            'Finance ledger has ${w.transactions.length} entries: ${w.verifiedReceiptCount} Verified, ${w.pendingReceiptCount} Pending (${formatTzs(w.pendingPaymentsAmount)}), and ${w.disputedReceiptCount} Disputed.';
+      }
+    } else if (lower.contains('hostel') || lower.contains('board') || lower.contains('bus') || lower.contains('route')) {
       answer =
           'There are ${w.boarderCount} boarders across 5 wings (Kilimanjaro, Serengeti, Lake Victoria, Zanzibar, Ruaha) and ${w.dayScholarCount} day scholars across 5 bus routes.';
     } else {
-      answer =
-          '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (Form 1–4), ${w.attendanceRate.toStringAsFixed(1)}% present today, with ${formatCompactTzs(w.totalCollectedFees)} collected and ${formatCompactTzs(w.totalOutstandingFees)} outstanding.';
+      answer = access.canViewFinance
+          ? '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (Form 1–4), ${w.attendanceRate.toStringAsFixed(1)}% present today, with ${formatCompactTzs(w.totalCollectedFees)} collected and ${formatCompactTzs(w.totalOutstandingFees)} outstanding.'
+          : '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (${w.boarderCount} boarders, ${w.dayScholarCount} day), with ${w.attendanceRate.toStringAsFixed(1)}% present today. ${access.summary}';
     }
 
     setState(() {

@@ -61,40 +61,48 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
     return ListenableBuilder(
       listenable: widget.workspace,
       builder: (context, _) {
+        final access = widget.workspace.access;
+        final allowedTabs = <(SchoolDayTab, String)>[
+          (SchoolDayTab.attendance, 'Attendance'),
+          if (access.canViewFinance) (SchoolDayTab.finance, 'Finance'),
+          if (access.canViewAcademics) (SchoolDayTab.academics, 'Academics'),
+          if (access.canViewAcademics) (SchoolDayTab.timetable, 'Timetable'),
+        ];
+        final activeTab = allowedTabs.any((e) => e.$1 == _tab)
+            ? _tab
+            : allowedTabs.first.$1;
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             Text(
-              'School Day',
+              allowedTabs.length == 1 ? 'Daily Roll Call' : 'School Day',
               style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
             ),
             Text(
               '${SchoolProfile.schoolName} · ${SchoolProfile.termLabel}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: Space.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final entry in const [
-                    (SchoolDayTab.attendance, 'Attendance'),
-                    (SchoolDayTab.finance, 'Finance'),
-                    (SchoolDayTab.academics, 'Academics'),
-                    (SchoolDayTab.timetable, 'Timetable'),
-                  ]) ...[
-                    ChoicePill(
-                      label: entry.$2,
-                      selected: _tab == entry.$1,
-                      onSelected: () => setState(() => _tab = entry.$1),
-                    ),
-                    const SizedBox(width: Space.xs),
+            if (allowedTabs.length > 1) ...[
+              const SizedBox(height: Space.md),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final entry in allowedTabs) ...[
+                      ChoicePill(
+                        label: entry.$2,
+                        selected: activeTab == entry.$1,
+                        onSelected: () => setState(() => _tab = entry.$1),
+                      ),
+                      const SizedBox(width: Space.xs),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: Space.lg),
-            switch (_tab) {
+            switch (activeTab) {
               SchoolDayTab.attendance => _buildAttendance(context, tokens),
               SchoolDayTab.finance => _buildFinance(context, tokens),
               SchoolDayTab.academics => _buildAcademics(context, tokens),
@@ -115,14 +123,13 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
       child: Row(
         children: [
           for (final cls in classes) ...[
-            Padding(
-              padding: const EdgeInsets.only(right: Space.xs),
-              child: FilterChip(
-                label: Text(cls),
-                selected: _selectedClass == cls,
-                onSelected: (_) => setState(() => _selectedClass = cls),
-              ),
+            ChoicePill(
+              label: cls,
+              compact: true,
+              selected: _selectedClass == cls,
+              onSelected: () => setState(() => _selectedClass = cls),
             ),
+            const SizedBox(width: Space.xs),
           ],
         ],
       ),

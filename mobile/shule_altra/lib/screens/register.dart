@@ -284,13 +284,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _printRegister(List<Learner> visible) async {
-    final title = _selectedClass == 'All' ? 'School Learners Register' : '$_selectedClass Register';
+    final access = widget.workspace.access;
+    final title = _selectedClass == 'All'
+        ? '${widget.headerTitle} Register'
+        : '$_selectedClass ${widget.headerTitle} Register';
     await ShulePdfService.printDocument(
       name: '${title.replaceAll(' ', '_')}.pdf',
       build: () => ShulePdfService.buildClassRegisterPdf(
         title: title,
         learners: visible,
         attendanceOf: widget.workspace.attendanceFor,
+        includeBalances: access.canViewFinance,
       ),
     );
   }
@@ -329,11 +333,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ],
                           ),
                         ),
-                        FilledButton.icon(
-                          onPressed: _openEnrolSheet,
-                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                          label: const Text('Enrol'),
-                        ),
+                        if (widget.workspace.access.canEnrolLearners)
+                          FilledButton.icon(
+                            onPressed: _openEnrolSheet,
+                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                            label: const Text('Enrol'),
+                          ),
                       ],
                     ),
                     const SizedBox(height: Space.md),
@@ -356,11 +361,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                           Expanded(
-                            child: MetricBlock(
-                              value: formatCompactTzs(widget.workspace.totalOutstandingFees),
-                              label: 'Outstanding',
-                              caption: '${widget.workspace.learnersWithBalanceCount} owing',
-                            ),
+                            child: widget.workspace.access.canViewFinance
+                                ? MetricBlock(
+                                    value: formatCompactTzs(widget.workspace.totalOutstandingFees),
+                                    label: 'Outstanding',
+                                    caption: '${widget.workspace.learnersWithBalanceCount} owing',
+                                  )
+                                : widget.workspace.access.canViewHostels
+                                    ? MetricBlock(
+                                        value: '${SchoolProfile.hostels.length}',
+                                        label: 'Hostel wings',
+                                        caption: '${widget.workspace.boarderCount} boarders',
+                                      )
+                                    : widget.workspace.access.canViewTransport
+                                        ? MetricBlock(
+                                            value: '${SchoolProfile.routes.length}',
+                                            label: 'Bus routes',
+                                            caption: '${widget.workspace.dayScholarCount} riders',
+                                          )
+                                        : MetricBlock(
+                                            value: '4',
+                                            label: 'Forms',
+                                            caption: 'O-Level F1–F4',
+                                          ),
                           ),
                         ],
                       ),
@@ -409,15 +432,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final filter in _statusFilters) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(right: Space.xs),
-                              child: FilterChip(
-                                label: Text(filter),
-                                selected: _statusFilter == filter,
-                                onSelected: (_) => setState(() => _statusFilter = filter),
-                              ),
+                          for (final filter in widget.workspace.access.canViewFinance
+                              ? _statusFilters
+                              : const <String>['All', 'Boarder', 'Day', 'Absent / Late']) ...[
+                            ChoicePill(
+                              label: filter,
+                              compact: true,
+                              selected: _statusFilter == filter,
+                              onSelected: () => setState(() => _statusFilter = filter),
                             ),
+                            const SizedBox(width: Space.xs),
                           ],
                         ],
                       ),
@@ -476,6 +500,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       extra: widget.workspace.extraFor(learner.id),
                       photo: widget.workspace.photoFor(learner.id),
                       attendance: widget.workspace.attendanceFor(learner.id),
+                      showBalance: widget.workspace.access.canViewFinance,
                       onTap: () => showLearnerDetail(
                         context: context,
                         workspace: widget.workspace,
@@ -498,6 +523,7 @@ class _LearnerRowCard extends StatelessWidget {
     required this.extra,
     required this.photo,
     required this.attendance,
+    required this.showBalance,
     required this.onTap,
   });
 
@@ -505,6 +531,7 @@ class _LearnerRowCard extends StatelessWidget {
   final LearnerExtra extra;
   final Uint8List? photo;
   final String attendance;
+  final bool showBalance;
   final VoidCallback onTap;
 
   @override
@@ -572,11 +599,12 @@ class _LearnerRowCard extends StatelessWidget {
                               ? tokens.danger
                               : tokens.warning,
                     ),
-                    StatusPill(
-                      label: owes ? formatTzs(learner.balance) : 'Cleared',
-                      background: owes ? tokens.blueWash : tokens.success.withValues(alpha: 0.12),
-                      foreground: owes ? tokens.blueInk : tokens.success,
-                    ),
+                    if (showBalance)
+                      StatusPill(
+                        label: owes ? formatTzs(learner.balance) : 'Cleared',
+                        background: owes ? tokens.blueWash : tokens.success.withValues(alpha: 0.12),
+                        foreground: owes ? tokens.blueInk : tokens.success,
+                      ),
                     StatusPill(
                       label: '${extra.conductPoints} PTS',
                       background: tokens.innerSurface,

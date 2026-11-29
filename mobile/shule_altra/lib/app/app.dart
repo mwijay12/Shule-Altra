@@ -192,6 +192,23 @@ class _ShuleAppState extends State<ShuleApp> {
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
+                if (_workspace.access.canManageStaff) ...[
+                  _QuickActionTile(
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: 'Manage Staff & Roles',
+                    subtitle:
+                        '${_workspace.activeStaffCount} active of ${_workspace.staffRoster.length} staff · add, reassign or suspend',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CampusScreen(workspace: _workspace),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
                 if (role == 'HOSTEL') ...[
                   _QuickActionTile(
                     icon: Icons.bed_rounded,
@@ -206,18 +223,33 @@ class _ShuleAppState extends State<ShuleApp> {
                   _QuickActionTile(
                     icon: Icons.groups_rounded,
                     title: 'Boarders Directory',
-                    subtitle: 'Inspect wing assignments, guardians & conduct',
+                    subtitle: 'Inspect wing assignments, conduct & emergency contacts',
                     onTap: () {
                       Navigator.pop(ctx);
                       setState(() => _tab = 1);
                     },
                   ),
                   const SizedBox(height: Space.xs),
+                ] else if (role == 'TRANSPORT') ...[
+                  _QuickActionTile(
+                    icon: Icons.directions_bus_rounded,
+                    title: 'Bus Routes & Manifest',
+                    subtitle: '5 corridors · ${_workspace.dayScholarCount} day riders',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      setState(() => _tab = 0);
+                    },
+                  ),
+                  const SizedBox(height: Space.xs),
                 ] else ...[
                   _QuickActionTile(
                     icon: Icons.groups_rounded,
-                    title: 'Learners & Enrolment',
-                    subtitle: 'Search directory, add photos & enrol students',
+                    title: _workspace.access.canEnrolLearners
+                        ? 'Learners & Enrolment'
+                        : 'Learner Directory',
+                    subtitle: _workspace.access.canEnrolLearners
+                        ? 'Search directory, add photos & enrol students'
+                        : 'Search authorised learners for your desk',
                     onTap: () {
                       Navigator.pop(ctx);
                       setState(() => _tab = 1);
@@ -225,43 +257,31 @@ class _ShuleAppState extends State<ShuleApp> {
                   ),
                   const SizedBox(height: Space.xs),
                 ],
-                _QuickActionTile(
-                  icon: Icons.analytics_outlined,
-                  title: 'Animated Analytics',
-                  subtitle: 'Collection rings, 7D–TERM trend chart & NECTA divisions',
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => AnalyticsScreen(workspace: _workspace),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: Space.xs),
+                if (_workspace.access.canViewAnalytics) ...[
+                  _QuickActionTile(
+                    icon: Icons.analytics_outlined,
+                    title: 'Animated Analytics',
+                    subtitle: 'Collection rings, 7D–TERM trend chart & breakdown',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AnalyticsScreen(workspace: _workspace),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
                 _QuickActionTile(
                   icon: Icons.print_rounded,
                   title: 'Reports & PDF Printing',
-                  subtitle: 'Print Shule Altra report cards, fee statements & registers',
+                  subtitle: 'Website-exact vector PDFs scoped to ${_workspace.activeStaff.label}',
                   onTap: () {
                     Navigator.pop(ctx);
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => ReportsScreen(workspace: _workspace),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: Space.xs),
-                _QuickActionTile(
-                  icon: Icons.domain_rounded,
-                  title: 'Staff, Hostels & Transport',
-                  subtitle: '16 staff, 5 wings & 5 school bus routes',
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CampusScreen(workspace: _workspace),
                       ),
                     );
                   },
