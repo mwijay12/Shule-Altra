@@ -66,23 +66,35 @@ class _SignInScreenState extends State<SignInScreen> {
       _error = null;
     });
 
-    if (widget.session.acceptsDemoCredential) {
-      final matched = SchoolProfile.matchDemoLogin(email, password);
-      if (matched != null) {
-        widget.workspace.setActiveStaff(matched);
-        await widget.session.signInWithDemo(
-          DemoCredentials.demoEmail,
-          DemoCredentials.demoPassword,
-        );
+    // Silent support for official Shule Altra demo credentials when typed
+    // directly into the clean login form (zero demo UI shown on screen).
+    final matchedDemo = SchoolProfile.matchDemoLogin(email, password);
+    if (matchedDemo != null &&
+        (widget.session.acceptsDemoCredential ||
+            widget.onEnterDemoRole != null)) {
+      if (widget.onEnterDemoRole != null) {
+        await widget.onEnterDemoRole!(matchedDemo);
         if (!mounted) return;
         setState(() => _busy = false);
-        widget.onAuthenticated();
         return;
       }
+      widget.workspace.setActiveStaff(matchedDemo);
+      await widget.session.signInWithDemo(
+        DemoCredentials.demoEmail,
+        DemoCredentials.demoPassword,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      widget.onAuthenticated();
+      return;
+    }
+
+    if (widget.session.acceptsDemoCredential) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Invalid school email or password. Check your credentials and try again.';
+        _error =
+            'Invalid school email or password. Check your credentials and try again.';
       });
       return;
     }

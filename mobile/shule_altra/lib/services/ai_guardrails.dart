@@ -127,10 +127,30 @@ AiSecurityResult inspectMobilePromptSecurity(String raw) {
   return AiSecurityResult(safe: true, normalized: normalized);
 }
 
-/// Strips hidden model reasoning blocks and redacts accidental credential leaks.
+/// Strips hidden model reasoning blocks, raw Markdown clutter (`***`, `**`,
+/// `##`, `###`, `__`, code fences), and accidental credential leaks.
 String sanitizeMobileAiOutput(String raw) {
-  return raw
+  var cleaned = raw
       .replaceAll(_thinkTag, '')
       .replaceAll(_secretLeakPattern, '[REDACTED]')
+      .replaceAll('\r\n', '\n')
+      .replaceAll(RegExp(r'```[a-zA-Z0-9_-]*\n?'), '')
+      .replaceAll(RegExp(r'^\s*#{1,6}\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*_]{3,}\s*$', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*\*\s+', multiLine: true), '• ');
+
+  cleaned = cleaned
+      .replaceAllMapped(RegExp(r'\*\*\*([^*\n]+)\*\*\*'), (m) => m.group(1) ?? '')
+      .replaceAllMapped(RegExp(r'\*\*([^*\n]+)\*\*'), (m) => m.group(1) ?? '')
+      .replaceAllMapped(RegExp(r'__([^_\n]+)__'), (m) => m.group(1) ?? '')
+      .replaceAllMapped(
+        RegExp(r'(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)'),
+        (m) => '${m.group(1) ?? ''}${m.group(2) ?? ''}',
+      )
+      .replaceAll(RegExp(r'\*{2,}'), '')
+      .replaceAllMapped(RegExp(r'`([^`\n]+)`'), (m) => m.group(1) ?? '')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
+
+  return cleaned;
 }

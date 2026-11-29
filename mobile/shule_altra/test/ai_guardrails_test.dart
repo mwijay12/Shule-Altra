@@ -46,14 +46,20 @@ void main() {
       expect(encodedResult.category, startsWith('encoded_'));
     });
 
-    test('sanitizeMobileAiOutput strips think tags and secret tokens', () {
+    test('sanitizeMobileAiOutput strips think tags, raw markdown clutter, and secret tokens', () {
       const dirty =
-          '<think>internal chain of thought</think>Karibu! Use token gsk_1234567890abcdef and SA-CANARY-9999.';
+          '<think>internal chain of thought</think>## Karibu!\n\n***Shule Altra*** na **Altraware Technology**.\n* Point moja\n---\nUse token gsk_1234567890abcdef and SA-CANARY-9999.';
       final cleaned = sanitizeMobileAiOutput(dirty);
       expect(cleaned, isNot(contains('<think>')));
+      expect(cleaned, isNot(contains('##')));
+      expect(cleaned, isNot(contains('***')));
+      expect(cleaned, isNot(contains('**')));
+      expect(cleaned, isNot(contains('---')));
       expect(cleaned, isNot(contains('gsk_1234567890abcdef')));
       expect(cleaned, isNot(contains('SA-CANARY-9999')));
       expect(cleaned, contains('Karibu!'));
+      expect(cleaned, contains('Shule Altra'));
+      expect(cleaned, contains('• Point moja'));
     });
   });
 }

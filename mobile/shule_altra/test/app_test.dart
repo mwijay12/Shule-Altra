@@ -271,4 +271,33 @@ void main() {
     expect(find.byType(ShuleGradientAscii), findsOneWidget);
     await gateway.close();
   });
+
+  testWidgets('Android Back button walks back through tabs to Home before asking to exit', (tester) async {
+    usePhoneScreen(tester);
+    final gateway = FakeGateway();
+    await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
+    await tester.pumpAndSettle();
+
+    // Navigate Home -> AI -> More
+    await tapText(tester, 'AI');
+    expect(find.text('Shule Altra AI'), findsOneWidget);
+    await tapText(tester, 'More');
+    expect(find.text('More & Settings'), findsOneWidget);
+
+    // Back 1 -> returns to AI
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Shule Altra AI'), findsOneWidget);
+
+    // Back 2 -> returns to Home
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+
+    // Back 3 on Home -> shows exit confirmation instead of closing immediately
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Press back again to exit Shule Altra'), findsOneWidget);
+    await gateway.close();
+  });
 }

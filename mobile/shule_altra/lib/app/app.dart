@@ -88,6 +88,8 @@ class _ShuleAppState extends State<ShuleApp> {
   Future<void>? _liveBootFuture;
   String? _liveBootError;
   int _tab = 0;
+  final List<int> _tabHistory = <int>[];
+  DateTime? _lastBackAt;
   SchoolDayTab _schoolDayTab = SchoolDayTab.attendance;
 
   bool get _hasLiveConfig => SchoolFirebaseConfig.fromEnvironment.projectMatches;
@@ -240,6 +242,8 @@ class _ShuleAppState extends State<ShuleApp> {
   }
 
   void _onAuthenticated() {
+    _tabHistory.clear();
+    _lastBackAt = null;
     setState(() {
       _mode = _workspace.isLive ? AppMode.live : AppMode.sample;
       _tab = 0;
@@ -281,11 +285,76 @@ class _ShuleAppState extends State<ShuleApp> {
     });
   }
 
+  void _selectTab(int next) {
+    if (next == _tab) return;
+    _tabHistory.add(_tab);
+    if (_tabHistory.length > 12) {
+      _tabHistory.removeAt(0);
+    }
+    setState(() => _tab = next);
+  }
+
   void _openSchoolDay(SchoolDayTab tab) {
+    if (_tab != 3) {
+      _tabHistory.add(_tab);
+      if (_tabHistory.length > 12) {
+        _tabHistory.removeAt(0);
+      }
+    }
     setState(() {
       _schoolDayTab = tab;
       _tab = 3;
     });
+  }
+
+  void _handleRootBack(BuildContext context) {
+    if (_mode == AppMode.signIn || _mode == AppMode.liveUnavailable) {
+      HapticFeedback.selectionClick();
+      setState(() => _mode = AppMode.onboarding);
+      return;
+    }
+
+    if (_mode == AppMode.sample || _mode == AppMode.live) {
+      if (_tabHistory.isNotEmpty) {
+        HapticFeedback.selectionClick();
+        final previous = _tabHistory.removeLast();
+        setState(() => _tab = previous);
+        return;
+      }
+      if (_tab != 0) {
+        HapticFeedback.selectionClick();
+        setState(() => _tab = 0);
+        return;
+      }
+      if (_workspace.isPreviewingRole) {
+        HapticFeedback.selectionClick();
+        _workspace.resetRolePreview();
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text('Returned to Administrator view'),
+            duration: Duration(milliseconds: 1400),
+          ),
+        );
+        return;
+      }
+    }
+
+    final now = DateTime.now();
+    if (_lastBackAt != null &&
+        now.difference(_lastBackAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackAt = now;
+    HapticFeedback.lightImpact();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text('Press back again to exit Shule Altra'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   void _openQuickActionsSheet(BuildContext context) {
@@ -539,10 +608,14 @@ class _ShuleAppState extends State<ShuleApp> {
           themeController: _themeController,
           tab: _tab,
           schoolDayTab: _schoolDayTab,
-          onSelectTab: (next) => setState(() => _tab = next),
+          onSelectTab: _selectTab,
           onOpenSchoolDay: _openSchoolDay,
           onOpenQuickActions: _openQuickActionsSheet,
-          onSignOut: _signOut,
+          onSignOut: () {
+            _tabHistory.clear();
+            _lastBackAt = null;
+            _signOut();
+          },
           onReplayOnboarding: () => setState(() => _mode = AppMode.onboarding),
         ),
     };
@@ -550,22 +623,30 @@ class _ShuleAppState extends State<ShuleApp> {
     return Builder(
       builder: (context) {
         final prefs = MotionPrefs.of(context);
-        return AnimatedSwitcher(
-          duration: prefs.base,
-          switchInCurve: Curves2.enter,
-          switchOutCurve: Curves2.exit,
-          transitionBuilder: (child, animation) {
-            if (prefs.reduced) return child;
-            final slide = Tween<Offset>(
-              begin: const Offset(0.04, 0),
-              end: Offset.zero,
-            ).animate(animation);
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(position: slide, child: child),
-            );
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              _handleRootBack(context);
+            }
           },
-          child: page,
+          child: AnimatedSwitcher(
+            duration: prefs.base,
+            switchInCurve: Curves2.enter,
+            switchOutCurve: Curves2.exit,
+            transitionBuilder: (child, animation) {
+              if (prefs.reduced) return child;
+              final slide = Tween<Offset>(
+                begin: const Offset(0.04, 0),
+                end: Offset.zero,
+              ).animate(animation);
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(position: slide, child: child),
+              );
+            },
+            child: page,
+          ),
         );
       },
     );
