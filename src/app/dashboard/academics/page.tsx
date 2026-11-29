@@ -371,7 +371,7 @@ export default function AcademicsPage() {
             Academics
           </h1>
           <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
-            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> candidates · {activeTerm} · {activeExam} · {activeYear}
+            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> Candidates · {activeTerm} · {activeExam} · {activeYear}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
