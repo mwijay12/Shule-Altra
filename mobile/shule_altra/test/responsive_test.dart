@@ -5,8 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/app/app.dart';
-
-import 'fake_gateway.dart';
+import 'package:shule_altra_mobile/data/demo_credentials.dart';
+import 'package:shule_altra_mobile/data/sample_gateway.dart';
 
 const _sizes = <({String name, Size size, double ratio})>[
   (name: 'phone 390x844', size: Size(390, 844), ratio: 3),
@@ -39,7 +39,7 @@ void main() {
         tester.view.devicePixelRatio = device.ratio;
         addTearDown(tester.view.reset);
 
-        final gateway = FakeGateway(pageSize: 2);
+        final gateway = SampleGateway();
         await tester.pumpWidget(
           ShuleApp.withGateway(gateway: gateway, textScale: scale),
         );
@@ -53,12 +53,9 @@ void main() {
         await _tap(tester, 'Sign in to Shule Altra');
         await _expectNoOverflow(tester, 'staff sign-in');
 
-        await tester.scrollUntilVisible(
-          find.textContaining('Administrator'),
-          180,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await _tap(tester, 'Administrator · Head Master');
+        await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
+        await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
+        await _tap(tester, 'Sign in');
         await _expectNoOverflow(tester, 'home');
 
         await _tap(tester, 'Learners');
@@ -70,6 +67,9 @@ void main() {
         await _expectNoOverflow(tester, 'learner detail');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+
+        await _tap(tester, 'AI');
+        await _expectNoOverflow(tester, 'ai assistant');
 
         await _tap(tester, 'School Day');
         await _expectNoOverflow(tester, 'school day attendance');
@@ -91,7 +91,7 @@ void main() {
           await _expectNoOverflow(tester, 'more scrolled $step');
         }
 
-        await gateway.close();
+        await gateway.dispose();
       });
     }
   }

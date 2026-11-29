@@ -18,19 +18,18 @@ void main() {
     expect(prefs.getKeys(), {'introduction_seen_v1'});
   });
 
-  testWidgets('OnboardingPage wires single-school sign-in and demo callbacks', (tester) async {
+  testWidgets('OnboardingPage wires single-school sign-in with zero demo button', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     var signInTapped = 0;
-    var demoTapped = 0;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
         home: OnboardingPage(
           onSignIn: () => signInTapped++,
-          onQuickDemo: () => demoTapped++,
+          onQuickDemo: () {},
         ),
       ),
     );
@@ -38,13 +37,10 @@ void main() {
 
     expect(find.byType(ShuleLogoMark), findsWidgets);
     expect(find.text('Connect my school'), findsNothing);
+    expect(find.text('Explore with demo account'), findsNothing);
 
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
     expect(signInTapped, 1);
-
-    await tester.tap(find.text('Explore with demo account'));
-    await tester.pumpAndSettle();
-    expect(demoTapped, 1);
   });
 }

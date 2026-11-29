@@ -339,17 +339,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         icon: isLast ? Icons.login_rounded : Icons.arrow_forward_rounded,
                         onPressed: _next,
                       ),
-                      const SizedBox(height: Space.sm),
-                      SizedBox(
-                        height: 48,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            widget.onQuickDemo();
-                          },
-                          child: const Text('Explore with demo account'),
-                        ),
-                      ),
                     ],
                   ),
                 ),

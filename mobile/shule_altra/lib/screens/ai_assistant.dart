@@ -13,10 +13,12 @@ class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({
     super.key,
     required this.workspace,
+    this.embedded = false,
     N8nAiService? service,
   }) : _service = service;
 
   final SchoolWorkspace workspace;
+  final bool embedded;
   final N8nAiService? _service;
 
   @override
@@ -141,22 +143,24 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       backgroundColor: tokens.canvas,
       body: ShuleBackdrop(
         child: SafeArea(
+          bottom: !widget.embedded,
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.sm,
+                padding: EdgeInsets.fromLTRB(
+                  widget.embedded ? Space.lg : Space.sm,
                   Space.sm,
                   Space.lg,
                   Space.sm,
                 ),
                 child: Row(
                   children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.arrow_back_rounded, color: tokens.ink),
-                    ),
+                    if (!widget.embedded)
+                      IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: Icon(Icons.arrow_back_rounded, color: tokens.ink),
+                      ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,11 +338,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
               ),
               Container(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   Space.lg,
                   Space.sm,
                   Space.lg,
-                  Space.md,
+                  widget.embedded ? Space.dockClearance : Space.md,
                 ),
                 decoration: BoxDecoration(
                   color: tokens.surface,

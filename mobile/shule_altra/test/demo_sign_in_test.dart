@@ -103,7 +103,7 @@ void main() {
   });
 
   group('dedicated Staff Sign-In screen', () {
-    testWidgets('signs in with website demo email & password', (tester) async {
+    testWidgets('signs in with typed staff email & password without demo buttons', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -113,8 +113,10 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, 'Skip');
-      expect(find.text('Staff Portal Login'), findsOneWidget);
+      expect(find.textContaining('School operations,'), findsOneWidget);
+      expect(find.text('One-tap demo roles'), findsNothing);
 
+      await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
       await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
       await tester.pumpAndSettle();
       await _tap(tester, 'Sign in');
@@ -134,12 +136,13 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, 'Skip');
+      await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
       await tester.enterText(find.byType(TextField).last, 'wrong-password');
       await tester.pumpAndSettle();
       await _tap(tester, 'Sign in');
 
-      expect(find.text('Sign-in notice'), findsOneWidget);
-      expect(find.text('Staff Portal Login'), findsOneWidget);
+      expect(find.textContaining('Invalid school email or password'), findsOneWidget);
+      expect(find.textContaining('School operations,'), findsOneWidget);
       await gateway.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
     });

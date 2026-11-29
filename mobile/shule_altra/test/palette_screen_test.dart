@@ -139,7 +139,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('floating blue glass dock and quick-action orb open school shortcuts', (tester) async {
+  testWidgets('unified floating frosted glass dock opens center AI and Learners directly', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -151,20 +151,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ShuleBackdrop), findsWidgets);
-    expect(find.byType(ShuleGlassDock), findsOneWidget);
-    expect(find.byKey(const Key('shule-quick-orb')), findsOneWidget);
+    final dock = find.byType(ShuleGlassDock);
+    expect(dock, findsOneWidget);
+    expect(find.descendant(of: dock, matching: find.text('AI')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('shule-quick-orb')));
+    await tester.tap(find.descendant(of: dock, matching: find.text('AI')));
     await tester.pumpAndSettle();
+    expect(find.text('Shule Altra AI'), findsOneWidget);
+    expect(find.text('Protected · n8n EC2'), findsOneWidget);
 
-    expect(find.text('Quick school actions'), findsOneWidget);
-    expect(find.text('Learners & Enrolment'), findsOneWidget);
-    expect(find.text('Reports & PDF Printing'), findsOneWidget);
-
-    await tester.tap(find.text('Learners & Enrolment'));
+    await tester.tap(find.descendant(of: dock, matching: find.text('Learners')));
     await tester.pumpAndSettle();
-
     expect(find.text('150 shown'), findsOneWidget);
+
     await gateway.close();
     await tester.pumpWidget(const SizedBox.shrink());
   });

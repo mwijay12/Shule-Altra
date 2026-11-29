@@ -284,7 +284,7 @@ class _ShuleAppState extends State<ShuleApp> {
   void _openSchoolDay(SchoolDayTab tab) {
     setState(() {
       _schoolDayTab = tab;
-      _tab = 2;
+      _tab = 3;
     });
   }
 
@@ -600,6 +600,13 @@ class _AuthenticatedShell extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onReplayOnboarding;
 
+  static const _aiTab = ShuleDockItem(
+    label: 'AI',
+    icon: Icons.auto_awesome_outlined,
+    activeIcon: Icons.auto_awesome_rounded,
+    isFeatured: true,
+  );
+
   List<ShuleDockItem> _destinationsFor(String role) => switch (role) {
         'HOSTEL' => const [
             ShuleDockItem(
@@ -612,6 +619,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.groups_outlined,
               activeIcon: Icons.groups_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'Roll Call',
               icon: Icons.fact_check_outlined,
@@ -634,6 +642,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.receipt_long_outlined,
               activeIcon: Icons.receipt_long_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'Analytics',
               icon: Icons.analytics_outlined,
@@ -656,6 +665,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.fact_check_outlined,
               activeIcon: Icons.fact_check_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'Timetable',
               icon: Icons.calendar_today_outlined,
@@ -678,6 +688,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.groups_outlined,
               activeIcon: Icons.groups_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'Roll Call',
               icon: Icons.fact_check_outlined,
@@ -700,6 +711,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.badge_outlined,
               activeIcon: Icons.badge_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'Analytics',
               icon: Icons.analytics_outlined,
@@ -722,6 +734,7 @@ class _AuthenticatedShell extends StatelessWidget {
               icon: Icons.groups_outlined,
               activeIcon: Icons.groups_rounded,
             ),
+            _aiTab,
             ShuleDockItem(
               label: 'School Day',
               icon: Icons.calendar_today_outlined,
@@ -736,7 +749,13 @@ class _AuthenticatedShell extends StatelessWidget {
       };
 
   Widget _pageFor(String role) {
-    if (tab == 3) {
+    if (tab == 2) {
+      return AiAssistantScreen(
+        workspace: workspace,
+        embedded: true,
+      );
+    }
+    if (tab == 4) {
       return MoreScreen(
         session: session,
         workspace: workspace,
@@ -751,7 +770,7 @@ class _AuthenticatedShell extends StatelessWidget {
           0 => HostelHubView(
               workspace: workspace,
               onOpenBoarders: () => onSelectTab(1),
-              onOpenRollCall: () => onSelectTab(2),
+              onOpenRollCall: () => onSelectTab(3),
             ),
           1 => RegisterScreen(
               session: session,
@@ -837,7 +856,7 @@ class _AuthenticatedShell extends StatelessWidget {
               workspace: workspace,
               onOpenLearners: () => onSelectTab(1),
               onOpenSchoolDay: onOpenSchoolDay,
-              onOpenMore: () => onSelectTab(3),
+              onOpenMore: () => onSelectTab(4),
             ),
           1 => RegisterScreen(
               session: session,

@@ -1,20 +1,16 @@
-/// Dedicated Staff Sign-In screen matching `src/app/login/page.tsx`.
-///
-/// Offers:
-///  * Official Shule Altra shield icon & Elimu Kwanza header
-///  * Email + Password sign-in (`admin@shule.pro`, `warden@shule.pro`,
-///    `teacher@shule.pro`, `bursar@shule.pro`, `transport@shule.pro`,
-///    `canteen@shule.pro`, password `demo2026`, or live Firebase)
-///  * Role-based one-tap staff sign-in adapting the entire bottom navigation bar
+/// Dedicated Staff Sign-In screen featuring the luminous Cobalt-to-Ice
+/// `ShuleGradientAscii` horizon over deep midnight obsidian — zero demo buttons.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/session.dart';
 import '../app/theme_controller.dart';
 import '../data/demo_credentials.dart';
 import '../data/demo_school_store.dart';
-import '../design/glass.dart';
+import '../design/gradient_ascii.dart';
+import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
 
@@ -43,19 +39,11 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  late final TextEditingController _email;
-  final _password = TextEditingController();
+  final TextEditingController _email = TextEditingController();
+  final TextEditingController _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _email = TextEditingController(
-      text: widget.session.acceptsDemoCredential ? DemoCredentials.demoEmail : '',
-    );
-  }
 
   @override
   void dispose() {
@@ -68,30 +56,33 @@ class _SignInScreenState extends State<SignInScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Enter your school email and password.');
+      setState(() => _error = 'Enter your official school email and password.');
       return;
     }
 
+    HapticFeedback.lightImpact();
     setState(() {
       _busy = true;
       _error = null;
     });
 
     if (widget.session.acceptsDemoCredential) {
-      final matchedDemo = DemoCredentials.available
-          ? SchoolProfile.matchDemoLogin(email, password)
-          : null;
-
-      if (matchedDemo != null) {
-        await _enterDemoRole(matchedDemo);
+      final matched = SchoolProfile.matchDemoLogin(email, password);
+      if (matched != null) {
+        widget.workspace.setActiveStaff(matched);
+        await widget.session.signInWithDemo(
+          DemoCredentials.demoEmail,
+          DemoCredentials.demoPassword,
+        );
+        if (!mounted) return;
+        setState(() => _busy = false);
+        widget.onAuthenticated();
         return;
       }
-
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error =
-            'Use one of the Shule Altra staff demo accounts (password: ${DemoCredentials.demoPassword}) or tap a role below.';
+        _error = 'Invalid school email or password. Check your credentials and try again.';
       });
       return;
     }
@@ -117,36 +108,12 @@ class _SignInScreenState extends State<SignInScreen> {
     widget.onAuthenticated();
   }
 
-  Future<void> _enterDemoRole(DemoRoleAccount role) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    if (widget.onEnterDemoRole != null) {
-      await widget.onEnterDemoRole!(role);
-      if (!mounted) return;
-      setState(() => _busy = false);
-      return;
-    }
-    widget.workspace.setActiveStaff(role);
-    if (widget.session.acceptsDemoCredential) {
-      await widget.session.signInWithDemo(
-        DemoCredentials.demoEmail,
-        DemoCredentials.demoPassword,
-      );
-    } else if (!widget.session.signedIn) {
-      await widget.session.signIn();
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    widget.onAuthenticated();
-  }
-
   Future<void> _signInWithGoogle() async {
+    HapticFeedback.lightImpact();
     if (widget.session.acceptsDemoCredential) {
       setState(
         () => _error =
-            'Google sign-in requires live Firebase configuration. Pick a Shule Altra staff role below to sign in immediately.',
+            'Google sign-in requires a live Firebase school configuration.',
       );
       return;
     }
@@ -176,271 +143,366 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = ShuleTokens.of(context);
-    final mode = widget.themeController?.mode ?? ThemeMode.light;
+    const obsidian = Color(0xFF090C15);
+    const fieldFill = Color(0xFF131826);
+    const fieldBorder = Color(0xFF252D42);
+    const secondaryBtn = Color(0xFF1B2030);
+    const inkWhite = Color(0xFFF8FAFC);
+    const inkMuted = Color(0xFF94A3B8);
 
-    return Scaffold(
-      backgroundColor: tokens.canvas,
-      body: ShuleBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
-                children: [
-                  Row(
-                    children: [
-                      if (widget.onBack != null)
-                        IconButton(
-                          tooltip: 'Back to overview',
-                          onPressed: widget.onBack,
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                      const Spacer(),
-                      if (widget.themeController != null)
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: _MiniThemePill(
-                              mode: mode,
-                              onSelect: widget.themeController!.setMode,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.sm),
-                  Column(
-                    children: [
-                      const Hero(
-                        tag: 'shule-brand-shield',
-                        child: ShuleLogoMark(size: 74, radius: 22),
-                      ),
-                      const SizedBox(height: Space.md),
-                      Text(
-                        'Shule Altra',
-                        style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 30,
-                            ),
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        SchoolProfile.schoolName,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: tokens.blueInk,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${SchoolProfile.location} · Staff Sign-In',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.xl),
-                  ShuleGlassCard(
-                    glowCorner: true,
+    final screenH = MediaQuery.sizeOf(context).height;
+    final heroHeight = (screenH * 0.42).clamp(250.0, 390.0);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: obsidian,
+      ),
+      child: Scaffold(
+        backgroundColor: obsidian,
+        body: Stack(
+          children: [
+            // Full-bleed top luminous GradientASCII horizon
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: heroHeight + 70,
+              child: const ShuleGradientAscii(
+                colors: [
+                  Color(0xFF1E3FD8),
+                  Color(0xFF38BDF8),
+                  Color(0xFFA5D8FF),
+                  Color(0xFFF6F8FF),
+                ],
+                characters: ' =+xX0S8#@',
+                cellSize: 18,
+                density: 0.84,
+                grain: 0.085,
+              ),
+            ),
+            // Foreground scrollable sign-in layout
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.xl,
+                      Space.sm,
+                      Space.xl,
+                      Space.xl,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Minimal top bar overlaid over the bright horizon (like reference)
                         Row(
                           children: [
-                            Expanded(
+                            const Hero(
+                              tag: 'shule-brand-shield',
+                              child: ShuleLogoMark(size: 32, radius: 9),
+                            ),
+                            const SizedBox(width: Space.sm),
+                            const Expanded(
                               child: Text(
-                                'Staff Portal Login',
-                                style: Theme.of(context).textTheme.titleMedium,
+                                'Shule Altra',
+                                style: TextStyle(
+                                  fontFamily: 'Outfit',
+                                  color: inkWhite,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  shadows: [
+                                    Shadow(
+                                      color: Color(0x66090C15),
+                                      blurRadius: 10,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            const SizedBox(width: Space.xs),
-                            Flexible(
-                              child: StatusPill(
-                                label: 'SINGLE SCHOOL',
-                                background: tokens.blueWash,
-                                foreground: tokens.blueInk,
-                                uppercase: true,
+                            if (widget.onBack != null)
+                              IconButton(
+                                tooltip: 'Back',
+                                onPressed: widget.onBack,
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  color: inkWhite,
+                                ),
                               ),
-                            ),
                           ],
                         ),
-                        const SizedBox(height: Space.md),
-                        TextField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'School email',
-                            hintText: 'admin@shule.pro',
-                            prefixIcon: Icon(Icons.mail_outline_rounded),
-                          ),
-                        ),
-                        const SizedBox(height: Space.md),
-                        TextField(
-                          controller: _password,
-                          obscureText: _obscure,
-                          autofillHints: const [AutofillHints.password],
-                          onSubmitted: (_) => _submitCredentials(),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            hintText: DemoCredentials.demoPassword,
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            suffixIcon: IconButton(
-                              tooltip: _obscure ? 'Show password' : 'Hide password',
-                              onPressed: () => setState(() => _obscure = !_obscure),
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
+                        SizedBox(height: (heroHeight - 135).clamp(100.0, 230.0)),
+
+                        // Bold editorial typography below the horizon fade
+                        const Rise(
+                          offsetY: 14,
+                          child: Text(
+                            'School operations,\ntyped in clarity.',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              color: inkWhite,
+                              fontSize: 33,
+                              fontWeight: FontWeight.w700,
+                              height: 1.08,
+                              letterSpacing: -0.8,
                             ),
                           ),
                         ),
+                        const SizedBox(height: Space.md),
+                        const Rise(
+                          delay: Duration(milliseconds: 55),
+                          offsetY: 12,
+                          child: Text(
+                            'Sign in with your verified staff account to access attendance, finance, NECTA analytics, and AI tools.',
+                            style: TextStyle(
+                              fontFamily: 'PlusJakartaSans',
+                              color: inkMuted,
+                              fontSize: 14.5,
+                              height: 1.48,
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: Space.xl),
+
+                        // Sleek dark-glass credential fields (no demo hints or prefills)
+                        Rise(
+                          delay: const Duration(milliseconds: 95),
+                          offsetY: 12,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                controller: _email,
+                                keyboardType: TextInputType.emailAddress,
+                                autofillHints: const [AutofillHints.email],
+                                style: const TextStyle(
+                                  fontFamily: 'PlusJakartaSans',
+                                  color: inkWhite,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'Official school email',
+                                  hintStyle: const TextStyle(color: inkMuted),
+                                  prefixIcon: const Icon(
+                                    Icons.mail_outline_rounded,
+                                    color: inkMuted,
+                                    size: 20,
+                                  ),
+                                  filled: true,
+                                  fillColor: fieldFill,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: Space.lg,
+                                    vertical: 16,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(color: fieldBorder),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(color: fieldBorder),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF38BDF8),
+                                      width: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: Space.md),
+                              TextField(
+                                controller: _password,
+                                obscureText: _obscure,
+                                autofillHints: const [AutofillHints.password],
+                                onSubmitted: (_) => _submitCredentials(),
+                                style: const TextStyle(
+                                  fontFamily: 'PlusJakartaSans',
+                                  color: inkWhite,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'Password',
+                                  hintStyle: const TextStyle(color: inkMuted),
+                                  prefixIcon: const Icon(
+                                    Icons.lock_outline_rounded,
+                                    color: inkMuted,
+                                    size: 20,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscure
+                                        ? 'Show password'
+                                        : 'Hide password',
+                                    onPressed: () =>
+                                        setState(() => _obscure = !_obscure),
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      color: inkMuted,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  filled: true,
+                                  fillColor: fieldFill,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: Space.lg,
+                                    vertical: 16,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(color: fieldBorder),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(color: fieldBorder),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF38BDF8),
+                                      width: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
                         if (_error != null) ...[
                           const SizedBox(height: Space.md),
-                          Notice(
-                            tone: NoticeTone.danger,
-                            title: 'Sign-in notice',
-                            body: _error!,
+                          Container(
+                            padding: const EdgeInsets.all(Space.md),
+                            decoration: BoxDecoration(
+                              color: const Color(0x26EF4444),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0x66F87171),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: Color(0xFFF87171),
+                                  size: 18,
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Expanded(
+                                  child: Text(
+                                    _error!,
+                                    style: const TextStyle(
+                                      fontFamily: 'PlusJakartaSans',
+                                      color: Color(0xFFFECACA),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
+
                         const SizedBox(height: Space.lg),
-                        GradientButton(
-                          label: 'Sign in',
-                          icon: Icons.login_rounded,
-                          busy: _busy,
-                          onPressed: _submitCredentials,
+
+                        // Crisp white stadium primary pill CTA (matching reference "Start building >")
+                        Rise(
+                          delay: const Duration(milliseconds: 130),
+                          offsetY: 10,
+                          child: SizedBox(
+                            height: 54,
+                            child: ElevatedButton(
+                              onPressed: _busy ? null : _submitCredentials,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: inkWhite,
+                                foregroundColor: obsidian,
+                                disabledBackgroundColor:
+                                    inkWhite.withValues(alpha: 0.65),
+                                elevation: 0,
+                                shape: const StadiumBorder(),
+                              ),
+                              child: _busy
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: obsidian,
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          'Sign in',
+                                          style: TextStyle(
+                                            fontFamily: 'PlusJakartaSans',
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        SizedBox(width: 6),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: Space.sm),
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : _signInWithGoogle,
-                          icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
-                          label: const Text('Continue with Google'),
+                        const SizedBox(height: Space.md),
+
+                        // Sleek dark charcoal pill CTA (matching reference "Browse components")
+                        Rise(
+                          delay: const Duration(milliseconds: 165),
+                          offsetY: 10,
+                          child: SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: _busy ? null : _signInWithGoogle,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: secondaryBtn,
+                                foregroundColor: inkWhite,
+                                elevation: 0,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.g_mobiledata_rounded,
+                                size: 24,
+                              ),
+                              label: const Text(
+                                'Continue with Google',
+                                style: TextStyle(
+                                  fontFamily: 'PlusJakartaSans',
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  if (DemoCredentials.available) ...[
-                    const SizedBox(height: Space.xl),
-                    const SectionHead(
-                      title: 'One-tap demo roles',
-                      trailing: 'Password: ${DemoCredentials.demoPassword}',
-                    ),
-                    const SizedBox(height: Space.sm),
-                    Text(
-                      'Role-based staff login. Pick a role to launch Shule Altra with tailored navigation for that department.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: Space.md),
-                    for (final role in SchoolProfile.demoRoles) ...[
-                      ShuleGlassCard(
-                        padding: const EdgeInsets.all(Space.md),
-                        onTap: _busy ? null : () => _enterDemoRole(role),
-                        child: Row(
-                          children: [
-                            ShuleGlyph(
-                              icon: switch (role.role) {
-                                'ADMIN' => Icons.admin_panel_settings_rounded,
-                                'HOSTEL' => Icons.bed_rounded,
-                                'BURSAR' => Icons.account_balance_wallet_rounded,
-                                'TRANSPORT' => Icons.directions_bus_rounded,
-                                'CANTEEN' => Icons.restaurant_rounded,
-                                _ => Icons.menu_book_rounded,
-                              },
-                              size: 44,
-                            ),
-                            const SizedBox(width: Space.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${role.label} · ${role.title}',
-                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                          fontSize: 15,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${role.email} · ${role.scope}',
-                                    style: Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(Icons.arrow_forward_ios_rounded, size: 15, color: tokens.blueInk),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: Space.sm),
-                    ],
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
-      ),
-    );
-  }
-}
-
-class _MiniThemePill extends StatelessWidget {
-  const _MiniThemePill({required this.mode, required this.onSelect});
-
-  final ThemeMode mode;
-  final ValueChanged<ThemeMode> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = ShuleTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: tokens.mutedSurface,
-        borderRadius: BorderRadius.circular(Corners.pill),
-        border: Border.all(color: tokens.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final entry in const [
-            (ThemeMode.system, Icons.brightness_auto_rounded, 'Auto'),
-            (ThemeMode.light, Icons.light_mode_rounded, 'Light'),
-            (ThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
-          ])
-            GestureDetector(
-              onTap: () => onSelect(entry.$1),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: mode == entry.$1 ? tokens.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(Corners.pill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      entry.$2,
-                      size: 14,
-                      color: mode == entry.$1 ? tokens.onPrimary : tokens.inkMuted,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      entry.$3,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: mode == entry.$1 ? tokens.onPrimary : tokens.inkMuted,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

@@ -1,9 +1,9 @@
 /// End-to-end tests of the single-school Shule Altra mobile app:
-///  * official Shule Altra app icon on onboarding & sign-in
-///  * NO "Connect my school" multi-school selector
-///  * dedicated Staff Sign-In (Admin / Teacher / Bursar demo roles)
+///  * official Shule Altra app icon on onboarding & GradientASCII sign-in
+///  * NO "Connect my school" multi-school selector & ZERO demo buttons on login
+///  * unified 5-tab floating frosted glass dock with center Hardened AI tab
 ///  * Command Deck website parity (150 learners, Follow-up queue, ledger stream)
-///  * Learners directory (NO login buried inside Learners tab), search & dossier
+///  * Learners directory, search & dossier
 ///  * School Day operational tabs (Attendance, Finance, Academics, Timetable)
 ///  * More & Settings (Auto/Light/Dark adaptive theme, permissions, modules & sign out)
 library;
@@ -11,13 +11,17 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/app/app.dart';
+import 'package:shule_altra_mobile/data/demo_credentials.dart';
+import 'package:shule_altra_mobile/data/sample_gateway.dart';
 import 'package:shule_altra_mobile/design/dock.dart';
+import 'package:shule_altra_mobile/design/gradient_ascii.dart';
 import 'package:shule_altra_mobile/design/tokens.dart';
 import 'package:shule_altra_mobile/design/widgets.dart';
 
 import 'fake_gateway.dart';
 
-Widget _app(FakeGateway gateway) => ShuleApp.withGateway(gateway: gateway);
+Widget _app(FakeGateway gateway, {AppMode initialMode = AppMode.onboarding}) =>
+    ShuleApp.withGateway(gateway: gateway, initialMode: initialMode);
 
 void usePhoneScreen(WidgetTester tester) {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -45,7 +49,6 @@ void main() {
     expect(find.byType(ShuleShieldMark), findsOneWidget);
     expect(find.text('Shule Altra'), findsOneWidget);
 
-    // Let the shield draw-in, spring checkmark pop, and hold timer complete.
     await tester.pump(const Duration(milliseconds: 1400));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
@@ -54,7 +57,7 @@ void main() {
     await gateway.close();
   });
 
-  testWidgets('onboarding displays Shule Altra icon in default Light theme with zero Mwalimu Nyerere branding', (tester) async {
+  testWidgets('onboarding displays Shule Altra icon in Light theme with zero demo buttons', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
     await tester.pumpWidget(_app(gateway));
@@ -64,6 +67,7 @@ void main() {
     expect(tokens.brightness, Brightness.light);
     expect(find.byType(ShuleLogoMark), findsWidgets);
     expect(find.text('Connect my school'), findsNothing);
+    expect(find.text('Explore with demo account'), findsNothing);
     expect(find.textContaining('Mwalimu'), findsNothing);
     expect(find.textContaining('Nyerere'), findsNothing);
     expect(find.textContaining('Your school,'), findsOneWidget);
@@ -74,118 +78,105 @@ void main() {
     await tapText(tester, 'Next');
     expect(find.textContaining('Tailored to every'), findsOneWidget);
     expect(find.text('Sign in to Shule Altra'), findsOneWidget);
-    expect(find.text('Explore with demo account'), findsOneWidget);
+    expect(find.text('Explore with demo account'), findsNothing);
     await gateway.close();
   });
 
-  testWidgets('role-based navigation adapts bottom dock for Hostel Warden and Bursar Analytics', (tester) async {
+  testWidgets('sign-in uses GradientASCII horizon with zero demo buttons', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
     await tester.pumpWidget(_app(gateway));
     await tester.pumpAndSettle();
 
     await tapText(tester, 'Skip');
-    expect(find.text('Staff Portal Login'), findsOneWidget);
+    expect(find.byType(ShuleGradientAscii), findsOneWidget);
+    expect(find.textContaining('School operations,'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('One-tap demo roles'), findsNothing);
+    expect(find.text('Administrator · Head Master'), findsNothing);
+    await gateway.close();
+  });
 
-    // Sign in directly as Hostel Warden -> bottom bar morphs to Hostels / Boarders / Roll Call / More
-    await tester.scrollUntilVisible(
-      find.text('Hostel Warden · Boarding Master'),
-      200,
-      scrollable: find.byType(Scrollable).first,
+  testWidgets('role-based 5-tab dock keeps AI dead-center for Admin, Hostel, and Bursar', (tester) async {
+    usePhoneScreen(tester);
+    final gateway = SampleGateway();
+    await tester.pumpWidget(
+      ShuleApp.withGateway(gateway: gateway, initialMode: AppMode.signIn),
     );
-    await tapText(tester, 'Hostel Warden · Boarding Master');
+    await tester.pumpAndSettle();
+
+    // Sign in via real form as Hostel Warden
+    await tester.enterText(find.byType(TextField).first, 'warden@shule.pro');
+    await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
+    await tapText(tester, 'Sign in');
 
     final dock = find.byType(ShuleGlassDock);
     expect(find.descendant(of: dock, matching: find.text('Hostels')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('Boarders')), findsOneWidget);
+    expect(find.descendant(of: dock, matching: find.text('AI')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('Roll Call')), findsOneWidget);
+    expect(find.descendant(of: dock, matching: find.text('More')), findsOneWidget);
     expect(find.text('Boarding Wings & Occupancy'), findsOneWidget);
 
-    // Tap Boarders tab in the bottom dock -> pre-filtered to 101 boarders
+    // Tap center AI tab directly from bottom dock
+    await tester.tap(find.descendant(of: dock, matching: find.text('AI')));
+    await tester.pumpAndSettle();
+    expect(find.text('Shule Altra AI'), findsOneWidget);
+    expect(find.text('Protected · n8n EC2'), findsOneWidget);
+
+    // Tap Boarders tab -> pre-filtered to 101 boarders
     await tester.tap(find.descendant(of: dock, matching: find.text('Boarders')));
     await tester.pumpAndSettle();
     expect(find.text('101 shown'), findsOneWidget);
 
-    // Switch role to Bursar inside More -> bottom bar morphs to Finance / Balances / Analytics / More
+    // Switch role to Bursar inside More -> Finance / Balances / AI / Analytics / More
     await tester.tap(find.descendant(of: dock, matching: find.text('More')));
     await tester.pumpAndSettle();
     await tapText(tester, 'Bursar');
     expect(find.descendant(of: dock, matching: find.text('Finance')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('Balances')), findsOneWidget);
+    expect(find.descendant(of: dock, matching: find.text('AI')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('Analytics')), findsOneWidget);
 
-    // Open animated Analytics tab from the bottom dock and switch chart range from 30D to 90D
     await tester.tap(find.descendant(of: dock, matching: find.text('Analytics')));
     await tester.pumpAndSettle();
     expect(find.text('Fee Collection'), findsOneWidget);
-    expect(find.text('Fee collections trend'), findsOneWidget);
     await tapText(tester, '90D');
     expect(find.textContaining('90D window'), findsOneWidget);
-    await gateway.close();
+    await gateway.dispose();
   });
 
-  testWidgets('dedicated staff sign-in matches website roles and enters the Command Deck', (tester) async {
+  testWidgets('Command Deck home supports EN/SW toggle and opens Learners & AI', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
-    await tester.pumpWidget(_app(gateway));
+    await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
     await tester.pumpAndSettle();
-
-    await tapText(tester, 'Skip');
-    expect(find.byType(ShuleLogoMark), findsWidgets);
-    expect(find.text('Staff Portal Login'), findsOneWidget);
-
-    for (final label in const [
-      'Administrator · Head Master',
-      'Teacher · Academic Master',
-      'Bursar · School Bursar',
-    ]) {
-      await tester.scrollUntilVisible(
-        find.text(label),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text(label), findsOneWidget);
-    }
-
-    await tester.scrollUntilVisible(
-      find.text('Administrator · Head Master'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tapText(tester, 'Administrator · Head Master');
 
     expect(find.byType(ShuleGlassDock), findsOneWidget);
     expect(find.textContaining('Good morning'), findsOneWidget);
     expect(find.text('150'), findsOneWidget);
 
-    // Language toggle cleanly switches Home between English (EN) and Swahili (SW).
     await tapText(tester, 'EN');
     expect(find.textContaining('Habari za asubuhi'), findsOneWidget);
     await tapText(tester, 'SW');
     expect(find.textContaining('Good morning'), findsOneWidget);
-
     await gateway.close();
   });
 
-  testWidgets('Learners tab opens directly without login gate, searches real 150-student register and opens dossier', (tester) async {
+  testWidgets('Learners tab searches real 150-student register and opens dossier', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
-    await tester.pumpWidget(_app(gateway));
+    await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
     await tester.pumpAndSettle();
 
-    await tapText(tester, 'Explore with demo account');
     await tapText(tester, 'Learners');
-
-    // No login gate inside Learners tab; 150 learners immediately visible.
-    expect(find.text('Staff Portal Login'), findsNothing);
     expect(find.text('150'), findsOneWidget);
 
-    // Search for exact website follow-up #1 learner.
     await tester.enterText(find.byType(TextField).first, 'ALT-2026-107');
     await tester.pumpAndSettle();
     expect(find.text('FARAJA MUSSA SHAYO'), findsOneWidget);
 
-    // Tapping a learner opens the full profile sheet with photo & PDF actions.
     await tapText(tester, 'FARAJA MUSSA SHAYO');
     expect(find.text('Gallery photo'), findsOneWidget);
     expect(find.text('Take photo'), findsOneWidget);
@@ -198,12 +189,10 @@ void main() {
   testWidgets('School Day exposes Attendance, Finance, Academics and Timetable', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
-    await tester.pumpWidget(_app(gateway));
+    await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
     await tester.pumpAndSettle();
 
-    await tapText(tester, 'Explore with demo account');
     await tapText(tester, 'School Day');
-
     expect(find.text('Form 4 Roll Call'), findsOneWidget);
 
     await tapText(tester, 'Finance');
@@ -220,10 +209,9 @@ void main() {
   testWidgets('More supports Auto/Light/Dark switching, permissions, modules and sign out', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
-    await tester.pumpWidget(_app(gateway));
+    await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
     await tester.pumpAndSettle();
 
-    await tapText(tester, 'Explore with demo account');
     await tapText(tester, 'More');
 
     await tester.scrollUntilVisible(
@@ -253,14 +241,13 @@ void main() {
     );
     expect(find.text('Shule Guide'), findsOneWidget);
 
-    // Scroll back up to Sign out.
     await tester.scrollUntilVisible(
       find.text('Sign out'),
       -260,
       scrollable: find.byType(Scrollable).first,
     );
     await tapText(tester, 'Sign out');
-    expect(find.text('Staff Portal Login'), findsOneWidget);
+    expect(find.byType(ShuleGradientAscii), findsOneWidget);
     await gateway.close();
   });
 }
