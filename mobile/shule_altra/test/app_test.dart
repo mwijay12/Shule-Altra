@@ -17,6 +17,7 @@ import 'package:shule_altra_mobile/design/dock.dart';
 import 'package:shule_altra_mobile/design/gradient_ascii.dart';
 import 'package:shule_altra_mobile/design/tokens.dart';
 import 'package:shule_altra_mobile/design/widgets.dart';
+import 'package:shule_altra_mobile/screens/home.dart';
 
 import 'fake_gateway.dart';
 
@@ -147,20 +148,40 @@ void main() {
     await gateway.dispose();
   });
 
-  testWidgets('Command Deck home supports EN/SW toggle and opens Learners & AI', (tester) async {
+  test('timeGreetingFor adapts accurately across morning, afternoon, evening, and night', () {
+    expect(timeGreetingFor(sw: false, now: DateTime(2026, 1, 1, 8)), 'Good morning');
+    expect(timeGreetingFor(sw: true, now: DateTime(2026, 1, 1, 8)), 'Habari za asubuhi');
+    expect(timeGreetingFor(sw: false, now: DateTime(2026, 1, 1, 14)), 'Good afternoon');
+    expect(timeGreetingFor(sw: true, now: DateTime(2026, 1, 1, 14)), 'Habari za mchana');
+    expect(timeGreetingFor(sw: false, now: DateTime(2026, 1, 1, 19)), 'Good evening');
+    expect(timeGreetingFor(sw: true, now: DateTime(2026, 1, 1, 19)), 'Habari za jioni');
+    expect(timeGreetingFor(sw: false, now: DateTime(2026, 1, 1, 22)), 'Good evening');
+    expect(timeGreetingFor(sw: true, now: DateTime(2026, 1, 1, 22)), 'Habari za usiku');
+  });
+
+  testWidgets('Command Deck home supports time-aware EN/SW greeting and Admin role preview', (tester) async {
     usePhoneScreen(tester);
     final gateway = FakeGateway();
     await tester.pumpWidget(_app(gateway, initialMode: AppMode.sample));
     await tester.pumpAndSettle();
 
     expect(find.byType(ShuleGlassDock), findsOneWidget);
-    expect(find.textContaining('Good morning'), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
     expect(find.text('150'), findsOneWidget);
 
     await tapText(tester, 'EN');
-    expect(find.textContaining('Habari za asubuhi'), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
     await tapText(tester, 'SW');
-    expect(find.textContaining('Good morning'), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+
+    // Admin can preview any role right from Home and see the preview banner to exit back to Admin.
+    await tapText(tester, 'Bursar');
+    expect(find.text('Admin preview · Bursar'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ShuleGlassDock), matching: find.text('Finance')), findsOneWidget);
+    await tapText(tester, 'Exit');
+    expect(find.text('Admin preview · Bursar'), findsNothing);
+    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+
     await gateway.close();
   });
 

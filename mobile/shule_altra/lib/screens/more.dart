@@ -139,9 +139,25 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                     ],
                   ),
-                  if (!widget.workspace.isLive) ...[
+                  if (widget.workspace.canPreviewRoles) ...[
                     const SizedBox(height: Space.md),
-                    Text('Switch staff role (adapts bottom bar)', style: Theme.of(context).textTheme.labelMedium),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.workspace.isLive
+                                ? 'Admin role preview (live data stays active)'
+                                : 'Switch staff role (adapts bottom bar)',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ),
+                        if (widget.workspace.isPreviewingRole)
+                          TextButton(
+                            onPressed: widget.workspace.resetRolePreview,
+                            child: const Text('Back to Admin'),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: Space.xs),
                     Wrap(
                       spacing: Space.xs,
@@ -150,13 +166,13 @@ class _MoreScreenState extends State<MoreScreen> {
                         for (final role in SchoolProfile.demoRoles)
                           ChoicePill(
                             label: role.label,
-                            selected: staff.email == role.email,
+                            selected: staff.role == role.role,
                             onSelected: () {
-                              widget.workspace.setActiveStaff(role);
+                              widget.workspace.previewAsRole(role);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Switched to ${role.label} — bottom navigation updated for ${role.department}.',
+                                    'Viewing as ${role.label} — bottom navigation updated for ${role.department}.',
                                   ),
                                 ),
                               );

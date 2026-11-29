@@ -828,6 +828,7 @@ class SchoolWorkspace extends ChangeNotifier {
     'Urio', 'Minja', 'Swai', 'Mosha', 'Kivuyo', 'Laizer', 'Sanare',
   ];
 
+  DemoRoleAccount _authenticatedStaff = SchoolProfile.demoRoles.first;
   DemoRoleAccount _activeStaff = SchoolProfile.demoRoles.first;
   final List<Learner> _learners = <Learner>[];
   final Map<String, LearnerExtra> _extras = <String, LearnerExtra>{};
@@ -866,7 +867,12 @@ class SchoolWorkspace extends ChangeNotifier {
   Set<String> get teachingAssignments => Set.unmodifiable(_teachingAssignments);
   String? get lastSyncError => _lastSyncError;
 
+  DemoRoleAccount get authenticatedStaff => _authenticatedStaff;
   DemoRoleAccount get activeStaff => _activeStaff;
+  bool get isActualAdmin => _authenticatedStaff.role == 'ADMIN';
+  bool get canPreviewRoles => !isLive || isActualAdmin;
+  bool get isPreviewingRole =>
+      isActualAdmin && _activeStaff.role != _authenticatedStaff.role;
   RoleAccess get access => RoleAccess.forRole(_activeStaff.role);
   List<StaffMember> get staffRoster => List.unmodifiable(_staff);
   int get activeStaffCount => _staff.where((s) => s.active).length;
@@ -922,7 +928,10 @@ class SchoolWorkspace extends ChangeNotifier {
             return;
           }
 
-          _activeStaff = account;
+          _authenticatedStaff = account;
+          if (account.role != 'ADMIN' || !isPreviewingRole) {
+            _activeStaff = account;
+          }
           _lastSyncError = null;
           if (subscribedRole != account.role) {
             subscribedRole = account.role;
@@ -1179,8 +1188,12 @@ class SchoolWorkspace extends ChangeNotifier {
     if (reseedDemo) {
       _hostels = List<HostelWing>.of(SchoolProfile.hostels);
       _routes = List<TransportRoute>.of(SchoolProfile.routes);
+      _authenticatedStaff = SchoolProfile.demoRoles.first;
       _activeStaff = SchoolProfile.demoRoles.first;
       _seedFromWebsiteAlgorithm();
+    } else {
+      _authenticatedStaff = SchoolProfile.demoRoles.first;
+      _activeStaff = SchoolProfile.demoRoles.first;
     }
     if (!_disposed) notifyListeners();
   }
@@ -1234,8 +1247,29 @@ class SchoolWorkspace extends ChangeNotifier {
   }
 
   void setActiveStaff(DemoRoleAccount role) {
+    _authenticatedStaff = role;
     _activeStaff = role;
     _logAudit('Switched active session role', '${role.label} (${role.email})');
+    notifyListeners();
+  }
+
+  /// Lets a signed-in Administrator preview how the app and 5-tab navigation
+  /// look for any other staff role without disconnecting live Firestore data.
+  void previewAsRole(DemoRoleAccount role) {
+    if (!canPreviewRoles) return;
+    if (role.role == _authenticatedStaff.role) {
+      _activeStaff = _authenticatedStaff;
+    } else {
+      _activeStaff = role;
+    }
+    _logAudit('Admin role preview', 'Viewing workspace as ${role.label}');
+    notifyListeners();
+  }
+
+  /// Returns an Administrator from a role preview back to their live Admin desk.
+  void resetRolePreview() {
+    if (_activeStaff == _authenticatedStaff) return;
+    _activeStaff = _authenticatedStaff;
     notifyListeners();
   }
 

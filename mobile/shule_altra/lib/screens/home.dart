@@ -21,6 +21,22 @@ import 'modules.dart';
 import 'reports.dart';
 import 'school_day.dart';
 
+/// Returns a time-appropriate greeting in English or Kiswahili based on local
+/// device time (morning 05–11, afternoon 12–16, evening 17–20, night 21–04).
+String timeGreetingFor({required bool sw, DateTime? now}) {
+  final hour = (now ?? DateTime.now()).hour;
+  if (hour >= 5 && hour < 12) {
+    return sw ? 'Habari za asubuhi' : 'Good morning';
+  }
+  if (hour >= 12 && hour < 17) {
+    return sw ? 'Habari za mchana' : 'Good afternoon';
+  }
+  if (hour >= 17 && hour < 21) {
+    return sw ? 'Habari za jioni' : 'Good evening';
+  }
+  return sw ? 'Habari za usiku' : 'Good evening';
+}
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -263,13 +279,60 @@ class HomeScreen extends StatelessWidget {
               eyebrow: sw
                   ? 'DAWATI LA USIMAMIZI · ${SchoolProfile.termLabel.toUpperCase()}'
                   : 'COMMAND DECK · ${SchoolProfile.termLabel.toUpperCase()}',
-              title: sw ? 'Habari za asubuhi, ${staff.label}' : 'Good morning, ${staff.label}',
+              title: '${timeGreetingFor(sw: sw)}, ${staff.label}',
               body: sw
                   ? '${SchoolProfile.schoolName} · wanafunzi ${workspace.learners.length} (bweni ${workspace.boarderCount}, kutwa ${workspace.dayScholarCount}), mahudhurio ${workspace.attendanceRate.toStringAsFixed(1)}%, salio ${formatTzs(workspace.totalOutstandingFees)}.'
                   : '${SchoolProfile.schoolName} · ${workspace.learners.length} learners (${workspace.boarderCount} boarders, ${workspace.dayScholarCount} day), ${workspace.attendanceRate.toStringAsFixed(1)}% register presence, ${formatTzs(workspace.totalOutstandingFees)} outstanding.',
               actionLabel: sw ? 'Fungua Wanafunzi' : 'Open Learners',
               onAction: onOpenLearners,
             ),
+            if (workspace.canPreviewRoles) ...[
+              const SizedBox(height: Space.md),
+              ShuleGlassCard(
+                padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.md, Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.visibility_outlined, size: 16, color: tokens.primary),
+                        const SizedBox(width: Space.xs),
+                        Expanded(
+                          child: Text(
+                            sw
+                                ? 'Mwonekano wa Role (Admin Preview)'
+                                : 'Preview app as role (Admin)',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: tokens.ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.sm),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final role in SchoolProfile.demoRoles) ...[
+                            ChoicePill(
+                              label: role.label,
+                              selected: staff.role == role.role,
+                              onSelected: () {
+                                ShuleHaptics.selection();
+                                workspace.previewAsRole(role);
+                              },
+                            ),
+                            const SizedBox(width: Space.xs),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (disputed > 0) ...[
               const SizedBox(height: Space.md),
               ShuleGlassCard(

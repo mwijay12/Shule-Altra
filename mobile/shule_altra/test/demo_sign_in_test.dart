@@ -11,6 +11,7 @@ import 'package:shule_altra_mobile/data/demo_credentials.dart';
 import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/data/sample_gateway.dart';
 import 'package:shule_altra_mobile/data/school_gateway.dart';
+import 'package:shule_altra_mobile/screens/home.dart';
 
 import 'fake_gateway.dart';
 
@@ -121,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, 'Sign in');
 
-      expect(find.textContaining('Good morning'), findsOneWidget);
+      expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
       await gateway.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -600,6 +600,93 @@ class _AuthenticatedShell extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onReplayOnboarding;
 
+  void _openRolePreviewPicker(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: tokens.border,
+                  borderRadius: BorderRadius.circular(Corners.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            Text(
+              'Preview app as role',
+              style: Theme.of(ctx).textTheme.headlineSmall,
+            ),
+            Text(
+              'Inspect how every department sees Shule Altra while keeping your Admin session.',
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+            const SizedBox(height: Space.md),
+            for (final role in SchoolProfile.demoRoles) ...[
+              ShuleInnerTile(
+                onTap: () {
+                  ShuleHaptics.selection();
+                  workspace.previewAsRole(role);
+                  onSelectTab(0);
+                  Navigator.pop(ctx);
+                },
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md,
+                  vertical: Space.sm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      workspace.activeStaff.role == role.role
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 18,
+                      color: workspace.activeStaff.role == role.role
+                          ? tokens.primary
+                          : tokens.inkMuted,
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            role.label,
+                            style: Theme.of(ctx).textTheme.titleSmall,
+                          ),
+                          Text(
+                            '${role.department} · ${role.scope}',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.xs),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   static const _aiTab = ShuleDockItem(
     label: 'AI',
     icon: Icons.auto_awesome_outlined,
@@ -886,6 +973,15 @@ class _AuthenticatedShell extends StatelessWidget {
 
         final body = Column(
           children: [
+            if (workspace.isPreviewingRole)
+              _RolePreviewBanner(
+                activeLabel: workspace.activeStaff.label,
+                onSwitchRole: () => _openRolePreviewPicker(context),
+                onReset: () {
+                  workspace.resetRolePreview();
+                  onSelectTab(0);
+                },
+              ),
             if (workspace.isLive && workspace.syncStatus != SyncStatus.synced)
               _LiveSyncBanner(status: workspace.syncStatus),
             Expanded(
@@ -1007,6 +1103,66 @@ class _QuickActionTile extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: tokens.inkMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _RolePreviewBanner extends StatelessWidget {
+  const _RolePreviewBanner({
+    required this.activeLabel,
+    required this.onSwitchRole,
+    required this.onReset,
+  });
+
+  final String activeLabel;
+  final VoidCallback onSwitchRole;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 6),
+      decoration: BoxDecoration(
+        color: tokens.primary.withValues(alpha: 0.12),
+        border: Border(bottom: BorderSide(color: tokens.primary.withValues(alpha: 0.3))),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.visibility_rounded, size: 15, color: tokens.primary),
+          const SizedBox(width: Space.xs),
+          Expanded(
+            child: Text(
+              'Admin preview · $activeLabel',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          TextButton(
+            onPressed: onSwitchRole,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text('Switch'),
+          ),
+          TextButton(
+            onPressed: onReset,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            child: const Text('Exit'),
+          ),
         ],
       ),
     );
