@@ -33,9 +33,12 @@ import { AnimatedNumber } from '@/components/ui/animated-number';
 import { RevenueChart } from '@/components/admin/revenue-chart';
 import { PriorityBoard, type FollowUpItem } from '@/components/admin/priority-board';
 import { downloadFeeStatement } from '@/lib/pdf/fee-statement';
-import { formatTZSCompact } from '@/lib/finance-engine';
+import { formatTZS } from '@/lib/finance-engine';
 import { downloadIdCards } from '@/lib/pdf/id-card';
-import { cn } from '@/lib/utils';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { EmptyState } from '@/components/ui/empty-state';
+import { useDashboardLocale } from '@/lib/i18n/locale-context';
+import { EASE_OUT_QUART } from '@/lib/motion/tokens';
 import { DEMO_MODE } from '@/lib/demo/config';
 
 function toDate(value: any): Date | null {
@@ -58,6 +61,7 @@ export default function CommandDeckPage() {
   const db = useFirestore();
   const { role, canAccess } = useAuth();
   const { toast } = useToast();
+  const { locale } = useDashboardLocale();
   const [exportingIds, setExportingIds] = React.useState(false);
 
   const studentsQuery = useMemoFirebase(
@@ -149,10 +153,15 @@ export default function CommandDeckPage() {
 
   const greeting = React.useMemo(() => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Habari za asubuhi';
-    if (hour < 16) return 'Habari za mchana';
-    return 'Habari za jioni';
-  }, []);
+    if (locale === 'sw') {
+      if (hour < 12) return 'Habari za asubuhi';
+      if (hour < 16) return 'Habari za mchana';
+      return 'Habari za jioni';
+    }
+    if (hour < 12) return 'Good morning';
+    if (hour < 16) return 'Good afternoon';
+    return 'Good evening';
+  }, [locale]);
 
   const handleStatement = React.useCallback(
     async (item: FollowUpItem) => {
@@ -198,179 +207,236 @@ export default function CommandDeckPage() {
   const roleLabel = (role ?? 'Admin').toLowerCase().replace(/(^|[_\s-])([a-z])/g, (_, sep, char) => (sep ? ' ' : '') + char.toUpperCase());
 
   return (
-    <div className="space-y-6">
-      {/* A compact overview keeps the real register in focus. */}
-      <section data-reveal className="rounded-3xl bg-card px-5 py-6 sm:px-8 sm:py-8">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(15rem,1fr)] lg:items-end">
-          <div>
-            {DEMO_MODE && <p className="mb-3 text-sm font-medium text-muted-foreground">Demo school · sample records</p>}
-            <h1 className="font-headline text-2xl font-semibold tracking-tight text-foreground sm:text-3xl" style={{ textWrap: 'balance' }}>
-              {greeting}, {roleLabel}.
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Review the register, follow up on balances and prepare school documents from one place.
+    <div className="space-y-5">
+      {/* Slim ledger header row: single primary CTA, consistent language */}
+      <section data-reveal className="flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {greeting}, {roleLabel}.
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {locale === 'sw'
+              ? 'Kagua sajili ya wanafunzi, fuatilia madeni ya ada na andaa nyaraka za shule.'
+              : 'Review enrolment, follow up on balances, and prepare school documents.'}
+            {DEMO_MODE ? (locale === 'sw' ? ' · Data ya majaribio' : ' · Demo sample records') : ''}
+          </p>
+          {!(studentsLoading || txLoading) && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+              <span>
+                {locale === 'sw' ? 'Malipo yanayosubiri uthibitisho' : 'Pending receipts'}:{' '}
+                <strong className="font-semibold text-foreground">{formatTZS(metrics.pending)}</strong>
+              </span>
+              <span>·</span>
+              <span>
+                {locale === 'sw' ? 'Madeni ya kufuatilia' : 'Balances to follow up'}:{' '}
+                <strong className="font-semibold text-foreground">{metrics.outstandingCount}</strong>
+              </span>
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {canAccess('finance') && <Link href="/dashboard/finance#record-payment" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
-                <Banknote className="h-4 w-4" /> Record payment <ArrowRight className="h-4 w-4" />
-              </Link>}
-              {canAccess('reports') && <Link href="/dashboard/reports" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                <Receipt className="h-4 w-4" /> Open reports
-              </Link>}
-              {canAccess('students') && <button type="button" onClick={handleIdCards} disabled={exportingIds || learners.length === 0} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50">
-                {exportingIds ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} ID cards
-              </button>}
-            </div>
-          </div>
-          <div className="space-y-3 border-t border-border pt-4 text-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0" aria-label="Register overview">
-            <p className="font-semibold text-foreground">At a glance</p>
-            {studentsLoading || txLoading ? <p className="text-muted-foreground" role="status">Loading register and ledger…</p> : <>
-              <p className="flex justify-between gap-4 text-muted-foreground"><span>Learners on register</span><span className="font-semibold tabular-nums text-foreground"><AnimatedNumber value={metrics.enrolment} /></span></p>
-              <p className="flex justify-between gap-4 text-muted-foreground"><span>Balances to follow up</span><span className="font-semibold tabular-nums text-foreground"><AnimatedNumber value={metrics.outstandingCount} /></span></p>
-              <p className="flex justify-between gap-4 text-muted-foreground"><span>Pending payments</span><span className="font-semibold tabular-nums text-foreground"><AnimatedNumber value={metrics.pending} prefix="TZS " /></span></p>
-            </>}
-          </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canAccess('finance') && (
+            <Link
+              href="/dashboard/finance#record-payment"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+            >
+              <Banknote className="h-4 w-4" aria-hidden="true" />
+              <span>{locale === 'sw' ? 'Rekodi malipo' : 'Record payment'}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
+          {canAccess('reports') && (
+            <Link
+              href="/dashboard/reports"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Receipt className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <span>{locale === 'sw' ? 'Ripoti' : 'Reports'}</span>
+            </Link>
+          )}
+          {canAccess('students') && (
+            <button
+              type="button"
+              onClick={handleIdCards}
+              disabled={exportingIds || learners.length === 0}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
+            >
+              {exportingIds ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              )}
+              <span>{locale === 'sw' ? 'Vitambulisho' : 'ID cards'}</span>
+            </button>
+          )}
         </div>
       </section>
 
-      {/* KPI grid */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Compact 2-column mobile KPI grid -> 4-column desktop */}
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
-          label="Collected (all time)"
+          label={locale === 'sw' ? 'Makusanyo yote' : 'Collected (all time)'}
           value={metrics.collected}
-          format={formatTZSCompact}
+          format={formatTZS}
           caption={`${metrics.verifiedCount} verified receipts`}
           icon={CircleDollarSign}
           tone="primary"
           progress={metrics.rate}
-          spark={metrics.weeklySpark}
+          ratioLabel="Collected"
           delay={0}
         />
         <KpiCard
-          label="Outstanding"
+          label={locale === 'sw' ? 'Deni lililobaki' : 'Outstanding'}
           value={metrics.outstanding}
-          format={formatTZSCompact}
+          format={formatTZS}
           caption={`${metrics.outstandingCount} learners`}
           icon={Wallet}
           tone="amber"
-          progress={100 - metrics.rate}
-          spark={[...metrics.weeklySpark].reverse()}
-          delay={0.05}
+          delay={0.04}
         />
         <KpiCard
-          label="Enrolment"
+          label={locale === 'sw' ? 'Idadi ya wanafunzi' : 'Enrolment'}
           value={metrics.enrolment}
-          format={(value) => `${Math.round(value)} learners`}
-          caption={studentsLoading ? 'syncing register…' : 'active on register'}
+          format={(value) => `${Math.round(value).toLocaleString('en-US')}`}
+          caption={studentsLoading ? 'Syncing register...' : 'Active learners on register'}
           icon={Users}
           tone="accent"
-          progress={Math.min(100, (metrics.enrolment / 200) * 100)}
-          delay={0.1}
+          delay={0.08}
         />
         <KpiCard
-          label="Register presence"
+          label={locale === 'sw' ? 'Mahudhurio leo' : 'Register presence'}
           value={metrics.presence ?? 0}
-          format={(value) => metrics.presence === null ? 'No records' : `${value.toFixed(1)}%`}
-          caption={metrics.presence === null ? "No attendance status recorded" : "Present or late among marked learners"}
+          format={(value) => `${value.toFixed(1)}%`}
+          emptyLabel={metrics.presence === null ? 'Not marked' : undefined}
+          caption={
+            metrics.presence === null
+              ? 'No attendance marked today'
+              : 'Present or late among marked'
+          }
           icon={ClipboardCheck}
           tone="emerald"
           progress={metrics.presence ?? undefined}
-          delay={0.15}
+          ratioLabel={metrics.presence !== null ? 'Present' : undefined}
+          delay={0.12}
         />
       </section>
 
       {/* Chart + follow-up queue */}
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-[1.65fr_1fr]">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.65fr_1fr]">
         <RevenueChart transactions={ledger} isLoading={txLoading} />
         <PriorityBoard items={metrics.followUps} onExport={handleStatement} />
       </section>
 
       {/* Ledger + quick modules */}
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-[1.65fr_1fr]">
-        <div data-reveal className="glass-panel rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center justify-between">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.65fr_1fr]">
+        <div data-reveal className="min-w-0 rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
             <div>
-              <p className="text-[12px] font-semibold text-muted-foreground">
-                Ledger stream
+              <h3 className="text-sm font-semibold text-foreground">
+                {locale === 'sw' ? 'Miamala ya hivi karibuni' : 'Latest ledger activity'}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Recent fee receipts recorded in the school ledger
               </p>
-              <h3 className="mt-1 text-[13px] text-foreground">Latest ledger activity</h3>
             </div>
             <Link
               href="/dashboard/finance"
-              className="flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Open finance <ArrowUpRight className="h-3 w-3" />
+              Open finance <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-3 divide-y divide-border/60">
-            {recentLedger.length === 0 && (
-              <p className="py-8 text-center text-[13px] font-bold text-muted-foreground">
-                {txLoading ? 'Loading ledger activity…' : 'No ledger activity yet. Record a payment in Finance to see it here.'}
-              </p>
-            )}
-            {recentLedger.map((row, index) => {
-              const created = toDate(row.createdAt);
-              return (
-                <motion.div
-                  key={row.id ?? index}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.04 * index, duration: 0.3 }}
-                  className="flex items-center gap-3 py-2.5"
-                >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                    <Receipt className="h-3.5 w-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold tracking-tight text-foreground">
-                      {row.studentName ?? 'Learner'}
-                    </p>
-                    <p className="truncate text-[12px] font-bold text-muted-foreground">
-                      {row.feeType ?? 'Tuition'} · {row.paymentMethod ?? 'Control number'}
-                      {created ? ` · ${created.toLocaleDateString('en-GB')}` : ''}
-                    </p>
-                  </div>
-                  <span className="text-right">
-                    <span className="block text-[14px] font-bold tabular-nums text-foreground">
-                      TZS {Number(row.amount ?? 0).toLocaleString('en-US')}
-                    </span>
+          <div className="divide-y divide-border">
+            {recentLedger.length === 0 ? (
+              <EmptyState
+                title={txLoading ? 'Loading ledger activity...' : 'No ledger entries yet'}
+                description={
+                  txLoading
+                    ? 'Syncing recent transactions.'
+                    : 'Record a payment in Finance to see ledger activity here.'
+                }
+              />
+            ) : (
+              recentLedger.map((row, index) => {
+                const created = toDate(row.createdAt);
+                return (
+                  <motion.div
+                    key={row.id ?? index}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.03 * index, duration: 0.2, ease: EASE_OUT_QUART }}
+                    className="flex items-center gap-3 px-4 py-3 sm:px-5"
+                  >
                     <span
-                      className={cn(
-                        'mt-0.5 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-semibold',
-                        STATUS_STYLES[row.status] ?? 'bg-muted text-muted-foreground'
-                      )}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                      aria-hidden="true"
                     >
-                      {row.status ?? 'Verified'}
+                      <Receipt className="h-4 w-4" />
                     </span>
-                  </span>
-                </motion.div>
-              );
-            })}
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="truncate text-sm font-medium text-foreground"
+                        title={row.studentName ?? 'Learner'}
+                      >
+                        {row.studentName ?? 'Learner'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {row.feeType ?? 'Tuition'} · {row.paymentMethod ?? 'Control number'}
+                        {created ? ` · ${created.toLocaleDateString('en-GB')}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="text-sm font-semibold tabular-nums text-foreground">
+                        {formatTZS(Number(row.amount ?? 0))}
+                      </span>
+                      <StatusBadge status={row.status ?? 'Verified'} />
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
           </div>
         </div>
 
-        <div data-reveal className="glass-panel rounded-3xl p-4 sm:p-5">
-          <p className="text-[12px] font-semibold text-muted-foreground">
-            Jump back in
-          </p>
-          <h3 className="mt-1 text-[13px] text-foreground">Module shortcuts</h3>
-          <div className="mt-3 divide-y divide-border/60">
+        <div data-reveal className="min-w-0 rounded-xl border border-border bg-card">
+          <div className="border-b border-border px-4 py-3.5 sm:px-5">
+            <h3 className="text-sm font-semibold text-foreground">
+              {locale === 'sw' ? 'Njia za mkato' : 'Module shortcuts'}
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Jump directly to core registers
+            </p>
+          </div>
+          <div className="divide-y divide-border px-4 sm:px-5">
             {[
               { href: '/dashboard/students', label: 'Students', module: 'students', icon: Users },
               { href: '/dashboard/analytics', label: 'Analytics', module: 'analytics', icon: GraduationCap },
               { href: '/dashboard/attendance', label: 'Attendance', module: 'attendance', icon: ClipboardCheck },
               { href: '/dashboard/reports', label: 'Reports', module: 'reports', icon: CalendarClock },
-            ].filter(shortcut => canAccess(shortcut.module)).map((shortcut) => (
-              <Link key={shortcut.href} href={shortcut.href} className="flex min-h-11 items-center gap-3 rounded-md py-3 text-sm font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <shortcut.icon className="h-4 w-4 text-muted-foreground" /> {shortcut.label}
-                <ArrowUpRight className="ml-auto h-4 w-4 text-muted-foreground" />
-              </Link>
-            ))}
+            ]
+              .filter((shortcut) => canAccess(shortcut.module))
+              .map((shortcut) => (
+                <Link
+                  key={shortcut.href}
+                  href={shortcut.href}
+                  className="flex min-h-11 items-center gap-3 py-3 text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <shortcut.icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>{shortcut.label}</span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </Link>
+              ))}
           </div>
-          <div className="mt-4 flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <p><span className="font-semibold tabular-nums text-foreground">{metrics.disputed}</span> disputed ledger entries. Review their status in Finance.</p>
+          <div className="border-t border-border px-4 py-3.5 sm:px-5">
+            <div className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <p>
+                <span className="font-semibold tabular-nums text-foreground">{metrics.disputed}</span>{' '}
+                disputed ledger entries. Review their status in Finance.
+              </p>
+            </div>
           </div>
         </div>
       </section>

@@ -126,16 +126,16 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-border/70 bg-popover shadow-2xl"
+            className="relative w-full max-w-xl overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
           >
-            <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3.5">
+            <div className="flex items-center gap-3 border-b border-border px-4 py-3">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 ref={inputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search modules, learners, admission numbers…"
-                className="h-6 w-full bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground/70"
+                placeholder="Search modules, learners, admission numbers..."
+                className="h-8 w-full rounded-md bg-transparent px-1 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring placeholder:text-muted-foreground"
               />
               <button
                 type="button"

@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { Button } from "@/components/ui/button"
 import {
   Search,
@@ -363,36 +364,37 @@ export default function AcademicsPage() {
         {isAdmin && <details><summary className="cursor-pointer font-semibold">View records to review ({gradeReview.duplicates.length} duplicate groups, {gradeReview.missingYear.length} missing year)</summary><p className="mt-2 mb-3">Compare records with the original marks before making changes. Missing-year records are shown for review only.</p><div className="max-h-96 overflow-y-auto space-y-3"><DuplicateGradeReview groups={gradeReview.duplicates} students={students ?? []} /><ul className="space-y-2">{gradeReview.missingYear.map(g => <li key={g.id} className="break-all rounded border border-destructive/20 p-2">{students?.find(s => s.id === g.studentId)?.name ?? g.studentId} · {g.subject} · {g.score} · year missing · record: {g.id}</li>)}</ul></div></details>}</section>}
       {isAdmin && <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">Marks import and Word reports are temporarily unavailable while duplicate handling is reviewed. PDF assessment reports do not calculate division.</p>}
       {isAdmin && <CorrectionHistory students={students ?? []} />}
-      {/* HEADER Node */}
-      <WaveSection as="div" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="space-y-1">
-          <Badge data-wave="badge" variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            <Database className="h-2.5 w-2.5 mr-1.5" /> NECTA assessment · {activeYear}
-          </Badge>
-          <h1 data-wave="heading" className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">Academics</h1>
-          <p data-wave="subcopy" className="text-muted-foreground text-[13px] font-bold leading-none">
-            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> Candidates • Term: {activeTerm} • Exam: {activeExam}
+      {/* Slim ledger header */}
+      <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Academics
+          </h1>
+          <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
+            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> Candidates · {activeTerm} · {activeExam} · {activeYear}
           </p>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto overflow-x-auto pb-1">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Select value={activeClass} onValueChange={setActiveClass}>
-            <SelectTrigger aria-label="Academic class" className="h-10 shrink-0 rounded-full bg-white shadow-sm font-bold text-[13px] border-primary/10">
+            <SelectTrigger aria-label="Academic class" className="min-h-11 w-auto min-w-[110px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {O_LEVEL_CLASSES.map((className) => <SelectItem key={className} value={className}>{className}</SelectItem>)}
             </SelectContent>
           </Select>
-          {isAdmin && <Button
-            variant="outline"
-            disabled
-            title="Unavailable while duplicate handling is reviewed"
-            className="h-10 shrink-0 rounded-full bg-white shadow-sm font-semibold text-[13px] border-primary/20 text-primary"
-          >
-            <Upload className="mr-1.5 h-3.5 w-3.5" /> Import marks
-          </Button>}
+          {isAdmin && (
+            <Button
+              variant="outline"
+              disabled
+              title="Unavailable while duplicate handling is reviewed"
+              className="min-h-11 rounded-lg px-3.5 text-sm font-medium"
+            >
+              <Upload className="mr-1.5 h-4 w-4" /> Import marks
+            </Button>
+          )}
           <Select value={activeYear} onValueChange={setActiveYear}>
-            <SelectTrigger aria-label="Academic year" className="h-10 shrink-0 rounded-full bg-white shadow-sm font-bold text-[13px] border-primary/10">
+            <SelectTrigger aria-label="Academic year" className="min-h-11 w-auto min-w-[92px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
               <SelectValue placeholder="Academic year" />
             </SelectTrigger>
             <SelectContent>
@@ -400,7 +402,7 @@ export default function AcademicsPage() {
             </SelectContent>
           </Select>
           <Select value={activeTerm} onValueChange={setActiveTerm}>
-            <SelectTrigger className="h-10 rounded-full bg-white shadow-sm font-bold text-[13px] border-primary/10">
+            <SelectTrigger className="min-h-11 w-auto min-w-[100px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
               <SelectValue placeholder="Term" />
             </SelectTrigger>
             <SelectContent>
@@ -410,7 +412,7 @@ export default function AcademicsPage() {
             </SelectContent>
           </Select>
           <Select value={activeExam} onValueChange={setActiveExam}>
-            <SelectTrigger className="h-10 rounded-full bg-white shadow-sm font-bold text-[13px] border-primary/10">
+            <SelectTrigger className="min-h-11 w-auto min-w-[112px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
               <SelectValue placeholder="Exam" />
             </SelectTrigger>
             <SelectContent>
@@ -422,11 +424,45 @@ export default function AcademicsPage() {
         </div>
       </WaveSection>
 
-      {!hasDuplicateMarks && <><div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+      {!hasDuplicateMarks && <><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard index={0} label="Candidates" value={filteredStudents.length} icon={Users} tone="primary" sub={`${activeClass} · ${activeTerm}`} />
-        <StatCard index={1} label="Class mean" value={classAverage} format={(n) => (classPerformance.length ? n.toFixed(1) : '—')} suffix={classPerformance.length ? '%' : ''} icon={Target} tone="accent" progress={classAverage} sub={`${classPerformance.length} subjects marked`} />
-        <StatCard index={2} label="Pass rate" value={classPassRate} format={(n) => (classPerformance.length ? n.toFixed(1) : '—')} suffix={classPerformance.length ? '%' : ''} icon={ClipboardCheck} tone="emerald" progress={classPassRate} sub="Grade D or better, per subject" />
-        <StatCard index={3} label="Division I" value={divisionOne} icon={Trophy} tone="amber" progress={markedCandidates ? (divisionOne / markedCandidates) * 100 : 0} sub={`${markedCandidates} candidates ranked`} />
+        <StatCard
+          index={1}
+          label="Class mean"
+          value={classAverage}
+          format={(n) => n.toFixed(1)}
+          suffix="%"
+          emptyLabel={classPerformance.length === 0 ? 'No marks' : undefined}
+          icon={Target}
+          tone="accent"
+          progress={classPerformance.length > 0 ? classAverage : undefined}
+          ratioLabel={classPerformance.length > 0 ? 'Mean score' : undefined}
+          sub={classPerformance.length > 0 ? `${classPerformance.length} subjects marked` : 'Add marks below'}
+        />
+        <StatCard
+          index={2}
+          label="Pass rate"
+          value={classPassRate}
+          format={(n) => n.toFixed(1)}
+          suffix="%"
+          emptyLabel={classPerformance.length === 0 ? 'No marks' : undefined}
+          icon={ClipboardCheck}
+          tone="emerald"
+          progress={classPerformance.length > 0 ? classPassRate : undefined}
+          ratioLabel={classPerformance.length > 0 ? 'Grade D or better' : undefined}
+          sub="Threshold: Grade D+"
+        />
+        <StatCard
+          index={3}
+          label="Division I"
+          value={divisionOne}
+          emptyLabel={markedCandidates === 0 ? 'Not ranked' : undefined}
+          icon={Trophy}
+          tone="amber"
+          progress={markedCandidates ? (divisionOne / markedCandidates) * 100 : undefined}
+          ratioLabel={markedCandidates > 0 ? 'Share of ranked' : undefined}
+          sub={markedCandidates > 0 ? `${markedCandidates} candidates ranked` : 'No ranked candidates'}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -439,72 +475,72 @@ export default function AcademicsPage() {
       </div>
 
       </>}
-      <Tabs defaultValue="ledger" className="space-y-6">
-        <TabsList className="bg-muted/40 p-1 rounded-2xl h-12 w-full sm:w-fit flex shadow-inner border border-muted/50 px-1 overflow-x-auto">
-          <TabsTrigger value="ledger" className="rounded-xl font-semibold px-6 text-[12px]">Grading Ledger</TabsTrigger>
-          <TabsTrigger value="rankings" className="rounded-xl font-semibold px-6 text-[12px]">Class Rankings</TabsTrigger>
-          <TabsTrigger value="performance" className="rounded-xl font-semibold px-6 text-[12px]">Subject Analysis</TabsTrigger>
+      <Tabs defaultValue="ledger" className="space-y-5">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit">
+          <TabsTrigger value="ledger" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Grading Ledger</TabsTrigger>
+          <TabsTrigger value="rankings" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Class Rankings</TabsTrigger>
+          <TabsTrigger value="performance" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Subject Analysis</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="ledger" className="space-y-6">
-          <Card className="border-none shadow-xl overflow-hidden bg-card/60 rounded-[2.5rem]">
-            <CardHeader className="bg-muted/20 border-b p-6 sm:p-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <CardTitle className="text-lg font-semibold tracking-tight">Institutional Ledger</CardTitle>
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <TabsContent value="ledger" className="space-y-4">
+          <Card className="overflow-hidden rounded-xl border border-border bg-card">
+            <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:p-5">
+              <CardTitle className="text-base font-semibold text-foreground">Assessment Register</CardTitle>
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder="Find candidate..."
-                  className="pl-10 h-10 rounded-full border-none bg-white shadow-inner font-bold text-xs"
+                  className="min-h-11 rounded-lg bg-card pl-9 text-sm"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
             </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
+            <CardContent className="overflow-x-auto p-0">
               {studentsLoading ? (
-                <div className="p-20 text-center"><Loader2 className="animate-spin h-10 w-10 text-primary inline" /></div>
+                <div className="p-16 text-center"><Loader2 className="inline h-6 w-6 animate-spin text-primary" /></div>
               ) : (
-                <Table className="min-w-[900px]">
-                  <TableHeader className="bg-muted/10">
-                    <TableRow className="border-none h-14">
-                      <TableHead className="pl-8 text-[12px] font-semibold">Candidate Payload</TableHead>
-                      <TableHead className="text-[12px] font-semibold">Status</TableHead>
-                      <TableHead className="text-[12px] font-semibold text-center">Grades Recorded</TableHead>
-                      <TableHead className="text-right pr-8 text-[12px] font-semibold">Control</TableHead>
+                <Table className="min-w-[760px]">
+                  <TableHeader className="bg-muted/20">
+                    <TableRow className="h-11 border-b border-border">
+                      <TableHead className="pl-5 text-xs font-semibold">Candidate</TableHead>
+                      <TableHead className="text-xs font-semibold">Status</TableHead>
+                      <TableHead className="text-right text-xs font-semibold">Marks Recorded</TableHead>
+                      <TableHead className="pr-5 text-right text-xs font-semibold">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredStudents.map((student) => {
                       const studentGradesCount = scopedGrades.filter(g => g.studentId === student.id).length;
                       return (
-                        <TableRow key={student.id} className="group hover:bg-primary/[0.02] border-b last:border-none">
-                          <TableCell className="pl-8 py-5">
-                            <p className="font-semibold text-sm text-foreground/80">{student.name}</p>
-                            <p className="text-[12px] font-mono font-semibold text-muted-foreground">{student.id} • {student.class}</p>
+                        <TableRow key={student.id} className="border-b border-border last:border-none hover:bg-muted/30">
+                          <TableCell className="py-3.5 pl-5">
+                            <p className="truncate text-sm font-medium text-foreground" title={student.name}>{student.name}</p>
+                            <p className="font-mono text-xs text-muted-foreground">{student.id} · {student.class}</p>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[11px] font-semibold rounded-full px-3">{student.status || 'Active'}</Badge>
+                            <StatusBadge status={student.status || 'Active'} />
                           </TableCell>
-                          <TableCell className="text-center font-semibold text-xs text-primary">{studentGradesCount}</TableCell>
-                          <TableCell className="text-right pr-8">
+                          <TableCell className="text-right text-sm font-medium tabular-nums text-foreground">{studentGradesCount}</TableCell>
+                          <TableCell className="pr-5 text-right">
                             <div className="flex justify-end gap-2">
-                              <Button variant="ghost" size="sm" disabled={!isAdmin && (!isTeacher || assignmentsLoading || !!assignmentsError || !(assignments ?? []).some(a => a.className === student.class))} className="font-semibold text-primary text-[13px] rounded-full" onClick={() => setGradingStudent(student)}>
-                                Add Assessment <ChevronRight className="ml-1 h-3 w-3" />
+                              <Button variant="outline" size="sm" disabled={!isAdmin && (!isTeacher || assignmentsLoading || !!assignmentsError || !(assignments ?? []).some(a => a.className === student.class))} className="min-h-9 rounded-lg text-xs font-medium" onClick={() => setGradingStudent(student)}>
+                                Add Assessment <ChevronRight className="ml-1 h-3.5 w-3.5" />
                               </Button>
                               <Button
                                 size="sm"
-                                className="font-semibold text-[13px] rounded-full h-8 px-4 colorful-gradient text-white shadow-md shadow-primary/20"
+                                className="min-h-9 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                                 onClick={() => handleExportReport(student)}
                                 disabled={isExporting === student.id || gradesLoading || !!gradesError}
                                 title="Selected exam and year; division not calculated"
                               >
-                                {isExporting === student.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3 mr-1" />}
+                                {isExporting === student.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
                                 Report Card PDF
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="font-semibold text-[12px] rounded-full h-8 px-3 text-muted-foreground"
+                                className="min-h-9 rounded-lg px-2.5 text-xs font-medium text-muted-foreground"
                                 disabled
                                 title="Unavailable while report calculations are reviewed"
                               >
@@ -676,35 +712,35 @@ export default function AcademicsPage() {
                 Recording for {activeTerm} · {activeExam} · {activeYear}. Existing marks require administrator review; imports and legacy marks may still contain duplicates.
               </p>
             </div>
-            <Button type="submit" disabled={isSaving} className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-2xl group">
-              {isSaving ? <Loader2 className="animate-spin mr-2" /> : <GraduationCap className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" />}
+            <Button type="submit" disabled={isSaving} className="min-h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GraduationCap className="mr-2 h-4 w-4" />}
               Save marks
             </Button>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* MARKS IMPORT — the sheet is the input, the register is the referee. */}
+      {/* MARKS IMPORT: the sheet is the input, the register is the referee. */}
       <Dialog open={importOpen} onOpenChange={(open) => { setImportOpen(open); if (!open) { setImportResult(null); setImportFileName(null) } }}>
-        <DialogContent className="max-w-3xl rounded-[2rem] border-none p-0 overflow-hidden shadow-2xl">
-          <DialogHeader className="bg-primary/5 p-8 border-b">
-            <DialogTitle className="text-xl font-semibold tracking-tight text-primary">Import marks from Excel</DialogTitle>
-            <DialogDescription className="text-[13px] font-bold text-muted-foreground">
-              {activeClass} · {activeTerm} · {activeExam} — nothing is written until you press import.
+        <DialogContent className="max-w-3xl overflow-hidden rounded-xl border border-border p-0 shadow-lg">
+          <DialogHeader className="border-b border-border bg-muted/20 p-5 sm:p-6">
+            <DialogTitle className="text-lg font-semibold tracking-tight text-foreground">Import marks from Excel</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {activeClass} · {activeTerm} · {activeExam}. Nothing is written until you press import.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="max-h-[70vh] space-y-6 overflow-y-auto p-8">
+          <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button
                 variant="outline"
                 onClick={() => void handleDownloadMarksTemplate()}
-                className="h-11 flex-1 rounded-xl font-semibold text-[13px]"
+                className="min-h-11 flex-1 rounded-lg text-sm font-medium"
               >
                 <Download className="mr-2 h-4 w-4" /> Download template
               </Button>
-              <label className="h-11 flex-1 cursor-pointer">
-                <span className="flex h-11 items-center justify-center rounded-xl colorful-gradient text-[13px] font-semibold text-white shadow-lg">
+              <label className="min-h-11 flex-1 cursor-pointer">
+                <span className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
                   <Upload className="mr-2 h-4 w-4" /> Choose filled sheet
                 </span>
                 <input
@@ -716,7 +752,7 @@ export default function AcademicsPage() {
               </label>
             </div>
 
-            <p className="text-[12px] font-bold text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Columns: Admission No · Subject · Score (Term and Exam are taken from the selectors if the sheet omits them).
               {importFileName ? ` · ${importFileName}` : ""}
             </p>
@@ -728,11 +764,11 @@ export default function AcademicsPage() {
                     { label: "Rows read", value: importResult.stats.read },
                     { label: "Marks ready", value: importResult.stats.valid },
                     { label: "Learners", value: importResult.stats.learners },
-                    { label: "Average", value: importResult.stats.average === null ? "—" : `${importResult.stats.average}%` },
+                    { label: "Average", value: importResult.stats.average === null ? "No marks" : `${importResult.stats.average}%` },
                   ].map((cell) => (
-                    <div key={cell.label} className="rounded-2xl border border-border/60 bg-muted/20 p-4">
-                      <p className="text-[11px] font-semibold text-muted-foreground">{cell.label}</p>
-                      <p className="mt-1 text-xl font-bold tabular-nums text-foreground">{typeof cell.value === "number" ? <AnimatedNumber value={cell.value} /> : cell.value}</p>
+                    <div key={cell.label} className="rounded-xl border border-border bg-muted/20 p-3.5">
+                      <p className="text-xs font-medium text-muted-foreground">{cell.label}</p>
+                      <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{typeof cell.value === "number" ? <AnimatedNumber value={cell.value} /> : cell.value}</p>
                     </div>
                   ))}
                 </div>

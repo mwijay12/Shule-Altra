@@ -1,0 +1,1413 @@
+/// Native device capabilities: Website-Exact Full-Bleed Vector PDF engine,
+/// Android printing, local notifications, gallery & camera passport photos,
+/// and runtime Android permissions.
+///
+/// Every PDF matches the exact visual geometry of `fee-ledger-2026-11-29.pdf`
+/// and `src/lib/pdf/{kit,tabular-report,report-card,fee-statement,id-card,timetable}.ts`:
+///  * Full-bleed 112pt Deep Navy `#0A2F6C` letterhead across full A4 width
+///  * Full-bleed 6pt 62% / 38% Cobalt `#1256C4` & Ocean `#0A73A4` accent stripe
+///  * Exact vector Shield + Open Book + Gold Torch + `SA` + Motto Ribbon crest
+///  * 44pt left/right body margin (`507.28pt` content grid)
+///  * `REPORT PARAMETERS` 3-column metadata grid + 3pt-accent KPI cards
+///  * Compact 15pt Navy-header zebra tables (`#F7F7F7` odd rows, no heavy grid)
+///  * Full-bleed 34pt `#F7F7F7` footer bar with page numbers & Altraware credit
+///  * Strictly branded **Shule Altra** (zero purple, zero Mwalimu Nyerere).
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:permission_handler/permission_handler.dart';
+import 'package:printing/printing.dart';
+
+import '../data/demo_school_store.dart';
+import '../data/learner.dart';
+import '../data/sample_timetable.dart';
+import '../format.dart';
+
+bool get _isMobilePlatform =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+abstract final class ShulePdfService {
+  // Exact RGB values verified from website's `fee-ledger-2026-11-29.pdf`
+  static final PdfColor _navy = PdfColor.fromHex('#0A2F6C'); // (0.039, 0.186, 0.423)
+  static final PdfColor _primary = PdfColor.fromHex('#1256C4'); // (0.071, 0.339, 0.769)
+  static final PdfColor _accent = PdfColor.fromHex('#0A73A4'); // (0.037, 0.451, 0.643)
+  static final PdfColor _gold = PdfColor.fromHex('#D4B04F'); // (0.83, 0.69, 0.31)
+  static final PdfColor _ink = PdfColor.fromHex('#1F1F1F'); // (0.12, 0.12, 0.12)
+  static final PdfColor _muted = PdfColor.fromHex('#666666'); // (0.40, 0.40, 0.40)
+  static final PdfColor _line = PdfColor.fromHex('#DEDEDE'); // (0.87, 0.87, 0.87)
+  static final PdfColor _soft = PdfColor.fromHex('#F7F7F7'); // (0.97, 0.97, 0.97)
+  static final PdfColor _success = PdfColor.fromHex('#179966');
+  static final PdfColor _danger = PdfColor.fromHex('#CC383D');
+  static final PdfColor _warning = PdfColor.fromHex('#D98C1A');
+
+  static const double _pageMarginH = 44.0;
+
+  static String _ascii(String text) => text
+      .replaceAll('·', '|')
+      .replaceAll('–', '-')
+      .replaceAll('—', '-')
+      .replaceAll('−', '-')
+      .replaceAll('‘', "'")
+      .replaceAll('’', "'")
+      .replaceAll('“', '"')
+      .replaceAll('”', '"')
+      .replaceAll(RegExp(r'[^\x20-\x7E]'), '');
+
+  static String _issuedDate() {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
+  }
+
+  static String _shortDate() {
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+  }
+
+  static String _docStamp() {
+    final now = DateTime.now();
+    final ymd =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    return 'SA-$ymd-${(now.millisecondsSinceEpoch % 8999 + 1000)}';
+  }
+
+  /// Exact vector school crest matching `drawCrest` in `fee-ledger-2026-11-29.pdf`:
+  /// White shield with gold rim, navy open book, gold spine, gold torch flame,
+  /// `SA` monogram, and white motto ribbon underneath.
+  static pw.Widget _vectorCrest({double width = 42, double height = 48}) {
+    return pw.Stack(
+      alignment: pw.Alignment.center,
+      children: [
+        pw.CustomPaint(
+          size: PdfPoint(width, height),
+          painter: (PdfGraphics canvas, PdfPoint size) {
+            final sx = size.x / 100.0;
+            final sy = size.y / 116.0;
+            // PDF graphics origin is bottom-left; flip y from SVG/top-down 0..116
+            double x(double vx) => vx * sx;
+            double y(double vy) => (116.0 - vy) * sy;
+
+            // 1. White shield with gold rim
+            canvas
+              ..setFillColor(PdfColors.white)
+              ..setStrokeColor(_gold)
+              ..setLineWidth(1.2)
+              ..moveTo(x(50), y(2))
+              ..lineTo(x(95), y(16))
+              ..lineTo(x(95), y(58))
+              ..curveTo(x(95), y(88), x(72), y(106), x(50), y(115))
+              ..curveTo(x(28), y(106), x(5), y(88), x(5), y(58))
+              ..lineTo(x(5), y(16))
+              ..closePath()
+              ..fillAndStrokePath();
+
+            // 2. Navy open book
+            canvas
+              ..setFillColor(_navy)
+              ..moveTo(x(22), y(56))
+              ..lineTo(x(50), y(49))
+              ..lineTo(x(78), y(56))
+              ..lineTo(x(78), y(77))
+              ..lineTo(x(50), y(70))
+              ..lineTo(x(22), y(77))
+              ..closePath()
+              ..fillPath();
+
+            // 3. Gold book spine
+            canvas
+              ..setStrokeColor(_gold)
+              ..setLineWidth(0.8)
+              ..moveTo(x(50), y(49))
+              ..lineTo(x(50), y(70))
+              ..strokePath();
+
+            // 4. Gold torch flame
+            canvas
+              ..setFillColor(_gold)
+              ..moveTo(x(50), y(20))
+              ..curveTo(x(58), y(30), x(60), y(38), x(56), y(45))
+              ..curveTo(x(52), y(38), x(46), y(41), x(48), y(47))
+              ..curveTo(x(42), y(42), x(43), y(29), x(50), y(20))
+              ..closePath()
+              ..fillPath();
+
+            // 5. White motto ribbon at base
+            canvas
+              ..setFillColor(PdfColors.white)
+              ..moveTo(x(20), y(100))
+              ..lineTo(x(80), y(100))
+              ..lineTo(x(74), y(108))
+              ..lineTo(x(26), y(108))
+              ..closePath()
+              ..fillPath();
+          },
+        ),
+        pw.Positioned(
+          top: height * 0.49,
+          child: pw.Text(
+            'SA',
+            style: pw.TextStyle(
+              color: _gold,
+              fontSize: (width * 0.145).clamp(5.2, 7.5),
+              fontWeight: pw.FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Full-bleed 112pt Deep Navy letterhead + 6pt 62%/38% split cobalt/ocean bar.
+  static pw.Widget _fullBleedLetterhead({
+    required String title,
+    required String reference,
+    required String subtitle,
+  }) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
+          height: 112,
+          color: _navy,
+          padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 16, _pageMarginH, 14),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              _vectorCrest(width: 42, height: 48),
+              pw.SizedBox(width: 16),
+              pw.Expanded(
+                flex: 6,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'SHULE ALTRA',
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 13.5,
+                        fontWeight: pw.FontWeight.bold,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      _ascii('Plot 45, Ali Hassan Mwinyi Road, Kinondoni | Dar es Salaam'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('altrawaretechnology@gmail.com | +255 790 942 616'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('NECTA Centre SD-2026-0421'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 6.8),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 4,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      _ascii(title.toUpperCase()),
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 5),
+                    pw.Text(
+                      _ascii('Ref $reference'),
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7),
+                    ),
+                    pw.SizedBox(height: 2.5),
+                    pw.Text(
+                      _ascii('Issued ${_issuedDate()}'),
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Full-bleed 6pt split accent bar (62% Cobalt, 38% Ocean — zero purple)
+        pw.Row(
+          children: [
+            pw.Expanded(flex: 62, child: pw.Container(height: 6, color: _primary)),
+            pw.Expanded(flex: 38, child: pw.Container(height: 6, color: _accent)),
+          ],
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 8, _pageMarginH, 4),
+          child: pw.Text(
+            _ascii(subtitle),
+            style: pw.TextStyle(color: _muted, fontSize: 8.5),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Continuation page header on pages 2+ matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _continuationHeader({required String title}) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
+          height: 26,
+          color: _navy,
+          padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'SHULE ALTRA',
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 8,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(
+                _ascii(title.toUpperCase()),
+                style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
+              ),
+            ],
+          ),
+        ),
+        pw.Row(
+          children: [
+            pw.Expanded(flex: 62, child: pw.Container(height: 3, color: _primary)),
+            pw.Expanded(flex: 38, child: pw.Container(height: 3, color: _accent)),
+          ],
+        ),
+        pw.SizedBox(height: 14),
+      ],
+    );
+  }
+
+  /// Full-bleed 34pt soft footer bar matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _fullBleedFooter(pw.Context ctx, String docStamp) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(top: 10),
+      height: 34,
+      decoration: pw.BoxDecoration(
+        color: _soft,
+        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.7)),
+      ),
+      padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH, vertical: 6),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                _ascii('Computer-generated report | vector PDF | official institutional copy'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii('Doc $docStamp | Page ${ctx.pageNumber} of ${ctx.pagesCount}'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text(
+                _ascii('SHULE ALTRA | Elimu Kwanza'),
+                style: pw.TextStyle(
+                  color: _navy,
+                  fontSize: 6.5,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii('Shule Altra by Altraware Technology | +255 792 867 427'),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Section title: 3×14pt cobalt bar + bold uppercase navy label + hairline.
+  static pw.Widget _sectionTitle(String text) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 12, bottom: 8),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              pw.Container(width: 3, height: 14, color: _primary),
+              pw.SizedBox(width: 6),
+              pw.Text(
+                _ascii(text.toUpperCase()),
+                style: pw.TextStyle(
+                  color: _navy,
+                  fontSize: 9,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 4),
+          pw.Container(height: 0.7, color: _line),
+        ],
+      ),
+    );
+  }
+
+  /// Clean 3-column metadata key/value grid matching `REPORT PARAMETERS`.
+  static pw.Widget _keyValueGrid(List<({String label, String value})> items) {
+    final rows = <pw.Widget>[];
+    for (var i = 0; i < items.length; i += 3) {
+      final slice = items.sublist(i, (i + 3).clamp(0, items.length));
+      rows.add(
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              for (var c = 0; c < 3; c++) ...[
+                if (c > 0)
+                  pw.Container(
+                    width: 0.6,
+                    height: 24,
+                    margin: const pw.EdgeInsets.symmetric(horizontal: 10),
+                    color: _line,
+                  ),
+                pw.Expanded(
+                  child: c < slice.length
+                      ? pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text(
+                              _ascii(slice[c].label.toUpperCase()),
+                              style: pw.TextStyle(
+                                color: _muted,
+                                fontSize: 6.6,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                            pw.SizedBox(height: 2.5),
+                            pw.Text(
+                              _ascii(slice[c].value),
+                              style: pw.TextStyle(
+                                color: _ink,
+                                fontSize: 9,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        )
+                      : pw.SizedBox(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    return pw.Column(children: rows);
+  }
+
+  /// 3pt left-accent KPI summary card matching `fee-ledger-2026-11-29.pdf`.
+  static pw.Widget _kpiCard({
+    required String label,
+    required String value,
+    required PdfColor accent,
+    String? caption,
+  }) {
+    return pw.Expanded(
+      child: pw.Container(
+        decoration: pw.BoxDecoration(
+          color: _soft,
+          border: pw.Border(
+            left: pw.BorderSide(color: accent, width: 3),
+            top: pw.BorderSide(color: _line, width: 0.6),
+            right: pw.BorderSide(color: _line, width: 0.6),
+            bottom: pw.BorderSide(color: _line, width: 0.6),
+          ),
+        ),
+        padding: const pw.EdgeInsets.fromLTRB(9, 8, 8, 8),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            pw.Text(
+              _ascii(label.toUpperCase()),
+              style: pw.TextStyle(
+                color: _muted,
+                fontSize: 6.5,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 3),
+            pw.Text(
+              _ascii(value),
+              style: pw.TextStyle(
+                color: _navy,
+                fontSize: 11.5,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            if (caption != null) ...[
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _ascii(caption),
+                style: pw.TextStyle(color: _muted, fontSize: 6.5),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Wraps a non-spanning single block with the exact 44pt website body margin
+  /// while keeping `MultiPage(margin: zero)` full-bleed for headers & footers.
+  static pw.Widget _padded(pw.Widget child) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+        child: child,
+      );
+
+  /// Crisp 15pt Navy-header Zebra table matching `fee-ledger-2026-11-29.pdf`.
+  /// Emits a direct `SpanningWidget` (`pw.Table`) with 44pt transparent outer
+  /// columns so `MultiPage` paginates seamlessly across pages and repeats the
+  /// deep navy header row on every continuation page (`repeat: true`).
+  static pw.Widget _zebraTable({
+    required List<String> headers,
+    required List<List<String>> rows,
+    Map<int, pw.TableColumnWidth>? columnWidths,
+    Set<int> rightAlignColumns = const {},
+  }) {
+    final shiftedWidths = <int, pw.TableColumnWidth>{
+      0: const pw.FixedColumnWidth(_pageMarginH),
+      for (var c = 0; c < headers.length; c++)
+        c + 1: columnWidths?[c] ?? const pw.FlexColumnWidth(1),
+      headers.length + 1: const pw.FixedColumnWidth(_pageMarginH),
+    };
+
+    return pw.Table(
+      columnWidths: shiftedWidths,
+      children: [
+        pw.TableRow(
+          repeat: true,
+          children: [
+            pw.SizedBox(),
+            for (var c = 0; c < headers.length; c++)
+              pw.Container(
+                color: _navy,
+                padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4.5),
+                child: pw.Text(
+                  _ascii(headers[c].toUpperCase()),
+                  textAlign: rightAlignColumns.contains(c)
+                      ? pw.TextAlign.right
+                      : pw.TextAlign.left,
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 7,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ),
+            pw.SizedBox(),
+          ],
+        ),
+        for (var r = 0; r < rows.length; r++)
+          pw.TableRow(
+            children: [
+              pw.SizedBox(),
+              for (var c = 0; c < rows[r].length; c++)
+                pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: r.isOdd ? _soft : PdfColors.white,
+                    border: r == rows.length - 1
+                        ? pw.Border(bottom: pw.BorderSide(color: _line, width: 0.7))
+                        : null,
+                  ),
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                  child: pw.Text(
+                    _ascii(rows[r][c]),
+                    textAlign: rightAlignColumns.contains(c)
+                        ? pw.TextAlign.right
+                        : pw.TextAlign.left,
+                    style: pw.TextStyle(
+                      color: _ink,
+                      fontSize: 7.6,
+                    ),
+                  ),
+                ),
+              pw.SizedBox(),
+            ],
+          ),
+      ],
+    );
+  }
+
+  static pw.Widget _signatureRow(List<String> roles) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 22),
+      child: pw.Row(
+        children: [
+          for (var i = 0; i < roles.length; i++) ...[
+            if (i > 0) pw.SizedBox(width: 24),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Container(height: 0.7, color: _muted),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    _ascii(roles[i]),
+                    style: pw.TextStyle(
+                      color: _navy,
+                      fontSize: 7.5,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.Text(
+                    'Date & Stamp',
+                    style: pw.TextStyle(color: _muted, fontSize: 6.5),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 1. Official Fee Collection Ledger PDF — matches attached `fee-ledger-2026-11-29.pdf`.
+  static Future<Uint8List> buildFeeLedgerPdf({
+    required List<FeeTransaction> transactions,
+    required int cohortSize,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final ref = 'RPT-FEELEDGER-${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}';
+
+    final verifiedTotal = transactions
+        .where((t) => t.status == 'Verified')
+        .fold<double>(0, (s, t) => s + t.amount);
+    final awaitingTotal = transactions
+        .where((t) => t.status != 'Verified')
+        .fold<double>(0, (s, t) => s + t.amount);
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Fee Collection Ledger',
+                reference: ref,
+                subtitle: 'Every captured payment | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Fee Collection Ledger'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          _padded(_sectionTitle('Report Parameters')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Institution', value: SchoolProfile.schoolName),
+              (label: 'Cohort', value: '$cohortSize learners'),
+              (label: 'Term', value: SchoolProfile.termLabel),
+              (label: 'Generated', value: _shortDate()),
+              (label: 'Prepared By', value: 'Institutional Registry'),
+              (label: 'Currency', value: 'TZS'),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
+              children: [
+                _kpiCard(
+                  label: 'Verified Value',
+                  value: formatTzs(verifiedTotal),
+                  accent: _success,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Awaiting Verification',
+                  value: formatTzs(awaitingTotal),
+                  accent: _warning,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Receipts In Window',
+                  value: '${transactions.length}',
+                  accent: _primary,
+                ),
+              ],
+            ),
+          ),
+          _padded(_sectionTitle('Ledger Entries')),
+          _zebraTable(
+            headers: const ['Date', 'Reference', 'Learner', 'Class', 'Method', 'Status', 'Amount'],
+            columnWidths: const {
+              0: pw.FlexColumnWidth(1.2),
+              1: pw.FlexColumnWidth(1.9),
+              2: pw.FlexColumnWidth(2.6),
+              3: pw.FlexColumnWidth(1.0),
+              4: pw.FlexColumnWidth(1.4),
+              5: pw.FlexColumnWidth(1.1),
+              6: pw.FlexColumnWidth(1.5),
+            },
+            rightAlignColumns: const {6},
+            rows: [
+              for (final tx in transactions)
+                [
+                  tx.dateLabel,
+                  tx.controlNumber,
+                  tx.studentName,
+                  tx.className,
+                  tx.paymentMethod,
+                  tx.status,
+                  formatTzs(tx.amount),
+                ],
+            ],
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 2. Official NECTA Academic Report Card PDF — full-bleed website format.
+  static Future<Uint8List> buildReportCardPdf({
+    required Learner learner,
+    required Map<String, int> scores,
+    required NectaDivisionResult result,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Academic Progress Report',
+                reference: 'RC-${learner.id}',
+                subtitle: 'NECTA CSEE Assessment | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Academic Progress Report'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          _padded(_sectionTitle('Candidate Particulars')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Learner Name', value: learner.name),
+              (label: 'Admission No', value: learner.id),
+              (label: 'Class & Stream', value: '${learner.className} ${learner.stream}'),
+              (label: 'Residence', value: learner.type),
+              (label: 'Guardian', value: learner.guardianName),
+              (label: 'Academic Term', value: SchoolProfile.termLabel),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
+              children: [
+                _kpiCard(
+                  label: 'Mean Score',
+                  value: '${result.average.toStringAsFixed(1)}%',
+                  accent: _primary,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'NECTA Division',
+                  value: result.division,
+                  accent: _success,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Best 7 Points',
+                  value: '${result.points} PTS',
+                  accent: _accent,
+                ),
+              ],
+            ),
+          ),
+          _padded(_sectionTitle('Subject Performance')),
+          _zebraTable(
+            headers: const ['Subject', 'Score (%)', 'Grade', 'Points', 'Remarks'],
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2.8),
+              1: pw.FlexColumnWidth(1.1),
+              2: pw.FlexColumnWidth(0.9),
+              3: pw.FlexColumnWidth(0.9),
+              4: pw.FlexColumnWidth(1.8),
+            },
+            rightAlignColumns: const {1, 3},
+            rows: [
+              for (final entry in scores.entries)
+                [
+                  entry.key,
+                  '${entry.value}',
+                  NectaGrading.gradeLetter(entry.value),
+                  '${NectaGrading.gradePoints(entry.value)}',
+                  entry.value >= 75
+                      ? 'Excellent'
+                      : entry.value >= 65
+                          ? 'Very Good'
+                          : entry.value >= 45
+                              ? 'Good'
+                              : entry.value >= 30
+                                  ? 'Satisfactory'
+                                  : 'Needs Support',
+                ],
+            ],
+          ),
+          pw.SizedBox(height: 12),
+          _padded(
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: _soft,
+                border: pw.Border.all(color: _line, width: 0.7),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'CLASS MASTER REMARKS',
+                    style: pw.TextStyle(
+                      color: _navy,
+                      fontSize: 7.5,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Text(
+                    _ascii(
+                      '${learner.name} achieved ${result.division} (${result.average.toStringAsFixed(1)}% average, ${result.points} points). Continue consistent revision ahead of NECTA CSEE.',
+                    ),
+                    style: pw.TextStyle(color: _ink, fontSize: 8.2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _padded(_signatureRow(const ['Class Teacher', 'Academic Master', 'Head Master'])),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 3. Official Fee Statement PDF — full-bleed website format.
+  static Future<Uint8List> buildFeeStatementPdf({
+    required Learner learner,
+    required double annualFee,
+    required double paid,
+    required List<FeeTransaction> transactions,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final studentTx = transactions.where((t) => t.studentId == learner.id).toList();
+    final balance = learner.balance ?? 0;
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: 'Student Fee Statement',
+                reference: 'FS-${learner.id}',
+                subtitle: 'Official Accounts Statement | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: 'Student Fee Statement'),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          _padded(_sectionTitle('Account Particulars')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Learner Name', value: learner.name),
+              (label: 'Admission No', value: learner.id),
+              (label: 'Class & Residence', value: '${learner.className} | ${learner.type}'),
+              (label: 'Guardian', value: learner.guardianName),
+              (label: 'Guardian Phone', value: learner.guardianPhone),
+              (label: 'Currency', value: 'TZS'),
+            ]),
+          ),
+          pw.SizedBox(height: 6),
+          _padded(
+            pw.Row(
+              children: [
+                _kpiCard(
+                  label: 'Annual Billed',
+                  value: formatTzs(annualFee),
+                  accent: _navy,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Total Paid',
+                  value: formatTzs(paid),
+                  accent: _success,
+                ),
+                pw.SizedBox(width: 10),
+                _kpiCard(
+                  label: 'Balance Due',
+                  value: balance == 0 ? 'CLEARED' : formatTzs(balance),
+                  accent: balance == 0 ? _success : _danger,
+                ),
+              ],
+            ),
+          ),
+          _padded(_sectionTitle('Payment Receipts')),
+          if (studentTx.isEmpty)
+            _padded(
+              pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                color: _soft,
+                child: pw.Text(
+                  'No payments recorded for this learner in the current window.',
+                  style: pw.TextStyle(color: _muted, fontSize: 8),
+                ),
+              ),
+            )
+          else
+            _zebraTable(
+              headers: const ['Date', 'Control / Ref', 'Category', 'Method', 'Status', 'Amount'],
+              rightAlignColumns: const {5},
+              rows: [
+                for (final tx in studentTx)
+                  [
+                    tx.dateLabel,
+                    tx.controlNumber,
+                    tx.feeType,
+                    tx.paymentMethod,
+                    tx.status,
+                    formatTzs(tx.amount),
+                  ],
+              ],
+            ),
+          _padded(_signatureRow(const ['School Bursar', 'Accounts Officer', 'Head Master'])),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 4. Official ISO ID-1 Student ID Card PDF (85.6 × 54mm card on A4 sheet).
+  static Future<Uint8List> buildStudentIdCardPdf({
+    required Learner learner,
+    Uint8List? photoBytes,
+  }) async {
+    final doc = pw.Document();
+    final photo = photoBytes != null ? pw.MemoryImage(photoBytes) : null;
+    final stamp = _docStamp();
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _fullBleedLetterhead(
+              title: 'Student Identity Card',
+              reference: 'ID-${learner.id}',
+              subtitle: 'ISO/IEC 7810 ID-1 Print Sheet | ${SchoolProfile.termLabel}',
+            ),
+            pw.Expanded(
+              child: pw.Center(
+                child: pw.Container(
+                  width: 242.65,
+                  height: 153.07,
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    border: pw.Border.all(color: _navy, width: 1.1),
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                    children: [
+                      pw.Container(
+                        color: _navy,
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: pw.Row(
+                          children: [
+                            _vectorCrest(width: 22, height: 26),
+                            pw.SizedBox(width: 7),
+                            pw.Expanded(
+                              child: pw.Column(
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  pw.Text(
+                                    'SHULE ALTRA',
+                                    style: pw.TextStyle(
+                                      color: PdfColors.white,
+                                      fontSize: 8.5,
+                                      fontWeight: pw.FontWeight.bold,
+                                    ),
+                                  ),
+                                  pw.Text(
+                                    'OFFICIAL STUDENT ID CARD',
+                                    style: const pw.TextStyle(
+                                      color: PdfColors.white,
+                                      fontSize: 5.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            pw.Text(
+                              '2026',
+                              style: pw.TextStyle(
+                                color: _gold,
+                                fontSize: 8,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      pw.Row(
+                        children: [
+                          pw.Expanded(flex: 62, child: pw.Container(height: 3, color: _primary)),
+                          pw.Expanded(flex: 38, child: pw.Container(height: 3, color: _accent)),
+                        ],
+                      ),
+                      pw.Expanded(
+                        child: pw.Padding(
+                          padding: const pw.EdgeInsets.fromLTRB(10, 8, 10, 6),
+                          child: pw.Row(
+                            crossAxisAlignment: pw.CrossAxisAlignment.center,
+                            children: [
+                              pw.Container(
+                                width: 52,
+                                height: 64,
+                                decoration: pw.BoxDecoration(
+                                  color: _soft,
+                                  border: pw.Border.all(color: _line, width: 0.8),
+                                  borderRadius: pw.BorderRadius.circular(4),
+                                ),
+                                alignment: pw.Alignment.center,
+                                child: photo != null
+                                    ? pw.Image(photo, fit: pw.BoxFit.cover)
+                                    : pw.Text(
+                                        learner.initials,
+                                        style: pw.TextStyle(
+                                          color: _navy,
+                                          fontSize: 16,
+                                          fontWeight: pw.FontWeight.bold,
+                                        ),
+                                      ),
+                              ),
+                              pw.SizedBox(width: 10),
+                              pw.Expanded(
+                                child: pw.Column(
+                                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                                  children: [
+                                    pw.Text(
+                                      _ascii(learner.name),
+                                      maxLines: 2,
+                                      style: pw.TextStyle(
+                                        color: _navy,
+                                        fontSize: 8.5,
+                                        fontWeight: pw.FontWeight.bold,
+                                      ),
+                                    ),
+                                    pw.SizedBox(height: 3),
+                                    pw.Text(
+                                      _ascii('ID: ${learner.id}'),
+                                      style: pw.TextStyle(color: _ink, fontSize: 7.2),
+                                    ),
+                                    pw.Text(
+                                      _ascii('${learner.className} ${learner.stream} | ${learner.type}'),
+                                      style: pw.TextStyle(color: _muted, fontSize: 6.8),
+                                    ),
+                                    pw.SizedBox(height: 4),
+                                    pw.Text(
+                                      _ascii('Emergency: ${learner.guardianPhone}'),
+                                      style: pw.TextStyle(color: _muted, fontSize: 6.3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      pw.Container(
+                        color: _soft,
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                        child: pw.Row(
+                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                          children: [
+                            pw.Text(
+                              'Valid Academic Year 2026',
+                              style: pw.TextStyle(color: _muted, fontSize: 5.8),
+                            ),
+                            pw.Text(
+                              'Elimu Kwanza',
+                              style: pw.TextStyle(
+                                color: _navy,
+                                fontSize: 5.8,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _fullBleedFooter(ctx, stamp),
+          ],
+        ),
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 5. Institutional Class / Boarding / Transport Register PDF — role-safe
+  /// (when `includeBalances` is false, omits fee balances cleanly!).
+  static Future<Uint8List> buildClassRegisterPdf({
+    required String title,
+    required List<Learner> learners,
+    required String Function(String learnerId) attendanceOf,
+    bool includeBalances = true,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    final present = learners.where((l) => attendanceOf(l.id) == 'Present').length;
+    final absent = learners.where((l) => attendanceOf(l.id) == 'Absent').length;
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        maxPages: 60,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => ctx.pageNumber == 1
+            ? _fullBleedLetterhead(
+                title: title,
+                reference: 'RPT-REG-${learners.length}',
+                subtitle: 'Official Institutional Register | ${SchoolProfile.termLabel}',
+              )
+            : _continuationHeader(title: title),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          _padded(_sectionTitle('Report Parameters')),
+          _padded(
+            _keyValueGrid([
+              (label: 'Institution', value: SchoolProfile.schoolName),
+              (label: 'Records', value: '${learners.length} learners'),
+              (label: 'Term', value: SchoolProfile.termLabel),
+              (label: 'Present Today', value: '$present'),
+              (label: 'Absent Today', value: '$absent'),
+              (label: 'Generated', value: _shortDate()),
+            ]),
+          ),
+          _padded(_sectionTitle('Register Entries')),
+          _zebraTable(
+            headers: includeBalances
+                ? const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Balance']
+                : const ['Admission ID', 'Full Name', 'Class', 'Type', 'Today', 'Guardian Phone'],
+            rightAlignColumns: includeBalances ? const {5} : const {},
+            rows: [
+              for (final l in learners)
+                [
+                  l.id,
+                  l.name,
+                  '${l.className} ${l.stream}',
+                  l.type,
+                  attendanceOf(l.id),
+                  includeBalances
+                      ? ((l.balance ?? 0) == 0 ? 'Cleared' : formatTzs(l.balance))
+                      : l.guardianPhone,
+                ],
+            ],
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 6. Official Landscape Weekly Class Timetable PDF — full-bleed website format.
+  static Future<Uint8List> buildTimetablePdf({
+    required String className,
+    required String stream,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    final mondaySlots = sampleTimetable['Monday'] ?? const <SampleLesson>[];
+    final slotTimes = <String>[for (final p in mondaySlots) p.time];
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4.landscape,
+        maxPages: 60,
+        margin: pw.EdgeInsets.zero,
+        header: (ctx) => _fullBleedLetterhead(
+          title: 'Weekly Class Timetable',
+          reference: 'TT-${className.replaceAll(' ', '')}-$stream',
+          subtitle: '$className Stream $stream | ${SchoolProfile.termLabel}',
+        ),
+        footer: (ctx) => _fullBleedFooter(ctx, stamp),
+        build: (ctx) => [
+          _padded(_sectionTitle('$className Stream $stream Schedule')),
+          _zebraTable(
+            headers: ['Time', ...days],
+            rows: [
+              for (var i = 0; i < slotTimes.length; i++)
+                [
+                  slotTimes[i],
+                  for (final day in days)
+                    i < (sampleTimetable[day]?.length ?? 0)
+                        ? '${sampleTimetable[day]![i].subject} (${sampleTimetable[day]![i].teacher})'
+                        : '-',
+                ],
+            ],
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  /// Opens the native Android print preview / Save-as-PDF sheet.
+  static Future<bool> printDocument({
+    required String name,
+    required Future<Uint8List> Function() build,
+  }) async {
+    try {
+      await Printing.layoutPdf(name: name, onLayout: (_) => build());
+      return true;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Local Notifications                                                       */
+/* -------------------------------------------------------------------------- */
+
+abstract final class ShuleNotificationService {
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+
+  static Future<void> initialize() async {
+    if (_ready || !_isMobilePlatform) return;
+    try {
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await _plugin.initialize(const InitializationSettings(android: android));
+      _ready = true;
+    } on MissingPluginException {
+      _ready = false;
+    } catch (_) {
+      _ready = false;
+    }
+  }
+
+  static Future<bool> sendAlert({
+    required String title,
+    required String body,
+  }) async {
+    if (!_isMobilePlatform) return false;
+    try {
+      await initialize();
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'shule_altra_alerts',
+          'Shule Altra School Alerts',
+          channelDescription: 'Attendance, fee receipts, and staff broadcasts',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      );
+      await _plugin.show(
+        DateTime.now().millisecondsSinceEpoch % 100000,
+        title,
+        body,
+        details,
+      );
+      return true;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Device Permissions & Gallery / Camera Media Picker                        */
+/* -------------------------------------------------------------------------- */
+
+@immutable
+class DevicePermissionSnapshot {
+  const DevicePermissionSnapshot({
+    required this.notifications,
+    required this.camera,
+    required this.photos,
+  });
+
+  static const initial = DevicePermissionSnapshot(
+    notifications: 'Ready on Android',
+    camera: 'Ready on Android',
+    photos: 'Ready on Android',
+  );
+
+  final String notifications;
+  final String camera;
+  final String photos;
+}
+
+abstract final class ShuleMediaService {
+  static final ImagePicker _picker = ImagePicker();
+
+  static String _label(PermissionStatus status) {
+    if (status.isGranted || status.isLimited) return 'Allowed';
+    if (status.isPermanentlyDenied) return 'Open Settings';
+    return 'Not enabled';
+  }
+
+  static Future<DevicePermissionSnapshot> readStatus() => readPermissions();
+
+  static Future<DevicePermissionSnapshot> readPermissions() async {
+    if (!_isMobilePlatform) {
+      return const DevicePermissionSnapshot(
+        notifications: 'Ready on Android',
+        camera: 'Ready on Android',
+        photos: 'Ready on Android',
+      );
+    }
+    try {
+      final n = await Permission.notification.status;
+      final c = await Permission.camera.status;
+      final p = await Permission.photos.status;
+      return DevicePermissionSnapshot(
+        notifications: _label(n),
+        camera: _label(c),
+        photos: _label(p),
+      );
+    } on MissingPluginException {
+      return const DevicePermissionSnapshot(
+        notifications: 'Ready on Android',
+        camera: 'Ready on Android',
+        photos: 'Ready on Android',
+      );
+    } catch (_) {
+      return const DevicePermissionSnapshot(
+        notifications: 'Not enabled',
+        camera: 'Not enabled',
+        photos: 'Not enabled',
+      );
+    }
+  }
+
+  static Future<String> requestNotifications() async {
+    if (!_isMobilePlatform) return 'Ready on Android';
+    try {
+      return _label(await Permission.notification.request());
+    } on MissingPluginException {
+      return 'Ready on Android';
+    } catch (_) {
+      return 'Not enabled';
+    }
+  }
+
+  static Future<String> requestCamera() async {
+    if (!_isMobilePlatform) return 'Ready on Android';
+    try {
+      return _label(await Permission.camera.request());
+    } on MissingPluginException {
+      return 'Ready on Android';
+    } catch (_) {
+      return 'Not enabled';
+    }
+  }
+
+  static Future<String> requestPhotos() async {
+    if (!_isMobilePlatform) return 'Ready on Android';
+    try {
+      var status = await Permission.photos.request();
+      if (!status.isGranted && !status.isLimited) {
+        status = await Permission.storage.request();
+      }
+      return _label(status);
+    } on MissingPluginException {
+      return 'Ready on Android';
+    } catch (_) {
+      return 'Not enabled';
+    }
+  }
+
+  static Future<void> openSystemSettings() async {
+    if (!_isMobilePlatform) return;
+    try {
+      await openAppSettings();
+    } catch (_) {}
+  }
+
+  static Future<Uint8List?> pickPhoto({required bool fromCamera}) async {
+    if (!_isMobilePlatform) return null;
+    try {
+      final file = await _picker.pickImage(
+        source: fromCamera ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 85,
+      );
+      if (file == null) return null;
+      return await file.readAsBytes();
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+}

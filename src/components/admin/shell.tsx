@@ -20,6 +20,7 @@ import { ALL_NAV_ITEMS } from '@/components/admin/nav-config';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { SchoolBrandProvider, useSchoolBrand } from '@/components/admin/brand-provider';
+import { DashboardLocaleProvider } from '@/lib/i18n/locale-context';
 
 interface AuroraShellProps {
   children: React.ReactNode;
@@ -36,9 +37,11 @@ function prettifyModule(segment?: string) {
 
 export function AuroraShell(props: AuroraShellProps) {
   return (
-    <SchoolBrandProvider>
-      <ShellContent {...props} />
-    </SchoolBrandProvider>
+    <DashboardLocaleProvider>
+      <SchoolBrandProvider>
+        <ShellContent {...props} />
+      </SchoolBrandProvider>
+    </DashboardLocaleProvider>
   );
 }
 
@@ -157,7 +160,6 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     <>
       <RangeProvider>
         <div className={cn('aurora-shell flex h-[100dvh] w-full overflow-hidden bg-background')}>
-          <div className="pointer-events-none fixed inset-0 -z-10 grid-overlay" aria-hidden />
           <AuroraSidebar
             mobileOpen={mobileOpen}
             onCloseMobile={() => setMobileOpen(false)}

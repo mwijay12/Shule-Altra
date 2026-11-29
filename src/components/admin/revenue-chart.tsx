@@ -141,22 +141,24 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
   const hasTarget = typeof target === 'number' && Number.isFinite(target) && target > 0;
 
   return (
-    <div data-reveal className="glass-panel relative overflow-hidden rounded-3xl p-4 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-[12px] font-semibold text-muted-foreground">
+    <div data-reveal className="relative overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">
             Fee collections
           </p>
-          <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-1">
-            <p className="whitespace-nowrap font-headline text-[24px] font-bold leading-none tracking-tight text-foreground tabular-nums sm:text-[28px]">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <p className="font-headline text-xl font-semibold leading-tight tracking-tight text-foreground tabular-nums sm:text-2xl">
               <AnimatedNumber value={totals.collected} prefix="TZS " />
             </p>
-            {hasTarget && <span className="mb-1 flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[12px] font-semibold text-emerald-600">
-              <ArrowUpRight className="h-2.5 w-2.5" />
-              <AnimatedNumber value={totals.rate} format={(n) => n.toFixed(1)} suffix="% of target" />
-            </span>}
+            {hasTarget && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                <AnimatedNumber value={totals.rate} format={(n) => n.toFixed(1)} suffix="% of target" />
+              </span>
+            )}
           </div>
-          <p className="mt-2 text-[13px] font-bold text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
             {totals.pending > 0
               ? `TZS ${totals.pending.toLocaleString('en-US')} pending verification`
               : 'No payments awaiting verification'}
@@ -164,21 +166,21 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border/70 bg-muted/25 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
           {RANGE_OPTIONS.map((option) => (
             <button
               key={option.key}
               type="button"
               onClick={() => setRange(option.key as RangeKey)}
               className={cn(
-                'relative rounded-xl px-2.5 py-1.5 text-[12px] font-semibold transition-colors',
-                range === option.key ? 'text-white' : 'text-muted-foreground hover:text-foreground'
+                'relative min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                range === option.key ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {range === option.key && (
                 <motion.span
                   layoutId="chart-range-pill"
-                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary to-accent shadow-md shadow-primary/30"
+                  className="absolute inset-0 rounded-md bg-primary"
                   transition={SPRING_TACTILE}
                 />
               )}

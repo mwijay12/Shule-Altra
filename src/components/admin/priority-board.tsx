@@ -1,187 +1,143 @@
 'use client';
 
 /**
- * @fileOverview Draggable follow-up queue (Framer Motion Reorder).
- * The secretary of the bursar can re-order who gets chased first; order persists.
+ * @fileOverview Draggable priority fee follow-up list.
+ * Single-level containment (flat divide-y list inside one 12px bordered panel),
+ * tabular right-aligned TZS balances visible on all viewports, zero emojis.
  */
 
 import * as React from 'react';
-import { Reorder, useDragControls } from 'motion/react';
-import { Download, GripVertical, Loader2, Wallet } from 'lucide-react';
+import { GripVertical, PhoneCall } from 'lucide-react';
+import Link from 'next/link';
+import { Reorder } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { useToast } from '@/hooks/use-toast';
+import { formatTZS } from '@/lib/finance-engine';
+import { EmptyState } from '@/components/ui/empty-state';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
 
-export interface FollowUpItem {
+export interface PriorityItem {
   id: string;
   name: string;
   className: string;
   balance: number;
-  paid: number;
-  admissionNumber: string;
+  guardianPhone?: string;
 }
+
+export type FollowUpItem = PriorityItem;
 
 interface PriorityBoardProps {
-  items: FollowUpItem[];
-  onExport: (item: FollowUpItem) => Promise<void> | void;
+  items: PriorityItem[];
+  onExport?: (item: PriorityItem) => void;
+  onCall?: (item: PriorityItem) => void;
 }
 
-const STORAGE_KEY = 'altra-followup-order';
-
-function formatTzs(value: number) {
-  return `TZS ${Math.round(value).toLocaleString('en-US')}`;
-}
-
-function DraggableRow({
-  item,
-  index,
-  onExport,
-}: {
-  item: FollowUpItem;
-  index: number;
-  onExport: (item: FollowUpItem) => Promise<void> | void;
-}) {
-  const controls = useDragControls();
-  const [busy, setBusy] = React.useState(false);
-
-  return (
-    <Reorder.Item
-      value={item}
-      dragListener={false}
-      dragControls={controls}
-      whileDrag={{ scale: 1.02, boxShadow: '0 18px 40px -18px rgba(15,23,42,0.45)' }}
-      className="group relative flex items-center gap-2 rounded-2xl border border-border/60 bg-card/80 px-2.5 py-2.5"
-    >
-      <button
-        type="button"
-        aria-label={`Reorder ${item.name}`}
-        onPointerDown={(event) => controls.start(event)}
-        className="cursor-grab touch-none rounded-lg p-1 text-muted-foreground/50 transition-colors hover:text-foreground active:cursor-grabbing"
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-[13px] font-semibold text-primary">
-        {String(index + 1).padStart(2, '0')}
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-semibold tracking-tight text-foreground">
-          {item.name}
-        </p>
-        <p className="truncate text-[12px] font-bold text-muted-foreground">
-          {item.className} · {item.admissionNumber}
-        </p>
-      </div>
-
-      <div className="hidden text-right sm:block">
-        <p className="text-[13px] font-bold tabular-nums text-destructive">{formatTzs(item.balance)}</p>
-        <p className="text-[11px] font-bold text-muted-foreground">
-          {item.paid > 0 ? `${formatTzs(item.paid)} paid` : 'nothing paid'}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await onExport(item);
-          } finally {
-            setBusy(false);
-          }
-        }}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-border/60 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
-        aria-label={`Export statement for ${item.name}`}
-      >
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-      </button>
-    </Reorder.Item>
-  );
-}
-
-export function PriorityBoard({ items, onExport }: PriorityBoardProps) {
-  const { toast } = useToast();
-  const [order, setOrder] = React.useState<FollowUpItem[]>(items);
+export function PriorityBoard({ items, onExport, onCall }: PriorityBoardProps) {
+  const reducedMotion = useReducedMotion();
+  const [order, setOrder] = React.useState<string[]>(() => items.map((item) => item.id));
 
   React.useEffect(() => {
-    if (items.length === 0) return;
-    let saved: string[] = [];
-    try {
-      saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]');
-    } catch {
-      saved = [];
-    }
-    if (saved.length === 0) {
-      setOrder(items);
-      return;
-    }
-    const ranked = [...items].sort((a, b) => {
-      const aIndex = saved.indexOf(a.id);
-      const bIndex = saved.indexOf(b.id);
-      return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
+    setOrder((prev) => {
+      const existing = new Set(items.map((item) => item.id));
+      const kept = prev.filter((id) => existing.has(id));
+      const added = items.map((item) => item.id).filter((id) => !kept.includes(id));
+      return [...kept, ...added];
     });
-    setOrder(ranked);
   }, [items]);
 
-  const handleReorder = (next: FollowUpItem[]) => {
-    setOrder(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next.map((item) => item.id)));
-    } catch {
-      /* ignore */
-    }
-  };
+  const orderedItems = React.useMemo(() => {
+    const map = new Map(items.map((item) => [item.id, item]));
+    return order.map((id) => map.get(id)).filter((item): item is PriorityItem => Boolean(item));
+  }, [items, order]);
 
   return (
-    <div data-reveal className="glass-panel flex h-full flex-col rounded-3xl p-4 sm:p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[12px] font-semibold text-muted-foreground">
-            Follow-up queue
-          </p>
-          <h3 className="mt-1 flex items-center gap-2 text-[13px] text-foreground">
-            <Wallet className="h-3.5 w-3.5 text-primary" />
-            {order.length} balances to chase
+    <div className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-foreground">
+            Fee follow-up queue
           </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Highest outstanding student balances. Drag to reprioritize.
+          </p>
         </div>
-        <span className="rounded-full bg-gradient-to-br from-primary/15 to-accent/15 px-2 py-0.5 text-[11px] font-semibold text-primary">
-          Draggable
-        </span>
+        <Link
+          href="/dashboard/finance"
+          className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          View all
+        </Link>
       </div>
 
-      <p className="mt-1 text-[12px] font-bold text-muted-foreground">
-        Drag to set priority · tap ↓ for a vector fee statement
-      </p>
-
-      <Reorder.Group
-        axis="y"
-        values={order}
-        onReorder={handleReorder}
-        className={cn('mt-3 flex flex-1 flex-col gap-2', order.length === 0 && 'justify-center')}
-      >
-        {order.map((item, index) => (
-          <DraggableRow key={item.id} item={item} index={index} onExport={onExport} />
-        ))}
-      </Reorder.Group>
-
-      {order.length === 0 && (
-        <p className="py-8 text-center text-[13px] font-bold text-muted-foreground">
-          No outstanding balances 🎉
-        </p>
+      {orderedItems.length === 0 ? (
+        <EmptyState
+          title="No outstanding balances"
+          description="Every enrolled student account is currently settled."
+        />
+      ) : (
+        <Reorder.Group
+          axis="y"
+          values={order}
+          onReorder={setOrder}
+          as="div"
+          className="divide-y divide-border"
+        >
+          {orderedItems.slice(0, 5).map((item, index) => (
+            <Reorder.Item
+              key={item.id}
+              value={item.id}
+              as="div"
+              layout={reducedMotion ? undefined : 'position'}
+              whileDrag={
+                reducedMotion
+                  ? undefined
+                  : {
+                      backgroundColor: 'hsl(var(--muted))',
+                      zIndex: 20,
+                    }
+              }
+              className={cn(
+                'flex cursor-grab items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 active:cursor-grabbing sm:px-5'
+              )}
+            >
+              <GripVertical
+                className="h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p
+                  className="truncate text-sm font-medium text-foreground"
+                  title={item.name}
+                >
+                  {item.name}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {item.className} · {item.id}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-xs font-semibold tabular-nums text-foreground sm:text-sm">
+                  {formatTZS(item.balance)}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Due</p>
+              </div>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  (onExport ?? onCall)?.(item);
+                }}
+                aria-label={onExport ? `Download fee statement for ${item.name}` : `Follow up with ${item.name}`}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:border-primary/40 hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+              </button>
+            </Reorder.Item>
+          ))}
+        </Reorder.Group>
       )}
-
-      <button
-        type="button"
-        onClick={() =>
-          toast({
-            title: 'Priority order saved',
-            description: 'The queue is stored on this device and survives reloads.',
-          })
-        }
-        className="mt-3 rounded-xl border border-border/70 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
-      >
-        Confirm order
-      </button>
     </div>
   );
 }

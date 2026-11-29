@@ -22,7 +22,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, GraduationCap, Loader2, Sparkles, TrendingUp, Users } from 'lucide-react';
+import { Download, GraduationCap, Loader2, TrendingUp, Users } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { formatTZS } from '@/lib/finance-engine';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { ChartFrame, RECHARTS_EASE } from '@/components/admin/chart-motion';
@@ -237,226 +239,268 @@ export default function AnalyticsPage() {
   }, [learners, attendanceRows, days, toast]);
 
   return (
-    <div className="space-y-6">
-      <section data-reveal className="glass-panel flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div>
-          <p className="text-[12px] font-semibold text-muted-foreground">
-            Intelligence studio
+    <div className="space-y-5">
+      <section data-reveal className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Analytics
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {label} · <AnimatedNumber value={perLearner.length} /> learners with recorded assessments
           </p>
-          <h2 className="mt-1 flex items-center gap-2 text-[15px] text-foreground">
-            <Sparkles className="h-4 w-4 text-accent" />
-            {label} · <AnimatedNumber value={perLearner.length} /> learners with assessments
-          </h2>
         </div>
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border/70 bg-muted/25 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
           {RANGE_OPTIONS.map((option) => (
             <button
               key={option.key}
               type="button"
               onClick={() => setRange(option.key as RangeKey)}
               className={cn(
-                'relative rounded-xl px-2.5 py-1.5 text-[12px] font-semibold transition-colors',
+                'relative min-h-9 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 range === option.key
-                  ? 'text-white'
+                  ? 'text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              {range === option.key && <motion.span layoutId="analytics-range-pill" className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary to-accent shadow-md shadow-primary/30" transition={SPRING_TACTILE} />}
-              <span className="relative">{option.short}</span>
+              {range === option.key && (
+                <motion.span
+                  layoutId="analytics-range-pill"
+                  className="absolute inset-0 rounded-md bg-primary"
+                  transition={SPRING_TACTILE}
+                />
+              )}
+              <span className="relative z-10">{option.short}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
           label="Cohort average"
           value={summary.average}
           format={(value) => `${value.toFixed(1)}%`}
-          caption="all subjects"
+          emptyLabel={perLearner.length === 0 ? 'No marks' : undefined}
+          caption={perLearner.length > 0 ? 'Across all subjects' : 'Add marks in Academics'}
           icon={GraduationCap}
           tone="primary"
-          progress={summary.average}
+          progress={perLearner.length > 0 ? summary.average : undefined}
+          ratioLabel={perLearner.length > 0 ? 'Mean score' : undefined}
         />
         <KpiCard
           label="Collection rate"
           value={summary.rate}
           format={(value) => `${value.toFixed(1)}%`}
-          caption="of billed fees"
+          caption="Of billed fees"
           icon={TrendingUp}
           tone="emerald"
           progress={summary.rate}
+          ratioLabel="Collected"
         />
         <KpiCard
           label="Mean presence"
           value={summary.presenceRate}
           format={(value) => `${value.toFixed(1)}%`}
-          caption="register window"
+          emptyLabel={presenceTrend.length === 0 ? 'No logs' : undefined}
+          caption={presenceTrend.length > 0 ? 'Across logged registers' : 'No daily attendance logs'}
           icon={Users}
           tone="accent"
-          progress={summary.presenceRate}
+          progress={presenceTrend.length > 0 ? summary.presenceRate : undefined}
+          ratioLabel={presenceTrend.length > 0 ? 'Presence' : undefined}
         />
         <KpiCard
           label="Fee defaulters"
           value={summary.defaulters}
-          format={(value) => `${Math.round(value)} learners`}
-          caption={`${learners.length} enrolled`}
+          format={(value) => `${Math.round(value).toLocaleString('en-US')}`}
+          caption={`Of ${learners.length} enrolled learners`}
           icon={Download}
           tone="amber"
-          progress={learners.length ? (summary.defaulters / learners.length) * 100 : 0}
         />
       </section>
 
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-[1.6fr_1fr]">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <RevenueChart transactions={ledger} />
 
-        <div data-reveal className="glass-panel rounded-3xl p-4 sm:p-5">
-          <p className="text-[12px] font-semibold text-muted-foreground">
-            Payment mix
-          </p>
-          <h3 className="mt-1 text-[13px] text-foreground">Gateway share by value</h3>
-          <ChartFrame height={240} className="chart-series-focus h-[240px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={paymentMix}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius="58%"
-                  outerRadius="82%"
-                  paddingAngle={3}
-                  isAnimationActive={!reducedMotion}
-                  animationDuration={DURATION.chart * 1000}
-                  animationEasing={RECHARTS_EASE}
-                >
-                  {paymentMix.map((entry, index) => (
-                    <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} stroke="transparent" opacity={paymentFocus.opacityFor(entry.name)} {...paymentFocus.bind(entry.name)} />
-                  ))}
-                </Pie>
-                <Tooltip position={{ x: 0, y: 0 }} wrapperStyle={{ transition: 'none', zIndex: 20 }}
-                  content={<GlidingTooltip formatter={(value) => `TZS ${value.toLocaleString('en-US')}`} />}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </ChartFrame>
-          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
-            {paymentMix.map((entry, index) => (
-              <button key={entry.name} type="button" {...paymentFocus.bind(entry.name)}
-                className="flex items-center gap-1.5 rounded text-[11px] font-semibold text-muted-foreground transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                style={{ opacity: paymentFocus.opacityFor(entry.name) }}>
-                <span className="h-2 w-2 rounded-full" style={{ background: PIE_COLORS[index % PIE_COLORS.length] }} />{entry.name}
-              </button>
-            ))}
-          </div>
+        <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <h3 className="text-sm font-semibold text-foreground">Payment mix</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">Gateway share by recorded value</p>
+          {paymentMix.length === 0 ? (
+            <EmptyState
+              title="No payment transactions yet"
+              description="Record a confirmed payment in Finance to see gateway share."
+            />
+          ) : (
+            <>
+              <ChartFrame height={230} className="chart-series-focus mt-2 h-[230px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={paymentMix}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius="58%"
+                      outerRadius="82%"
+                      paddingAngle={3}
+                      isAnimationActive={!reducedMotion}
+                      animationDuration={DURATION.chart * 1000}
+                      animationEasing={RECHARTS_EASE}
+                    >
+                      {paymentMix.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={PIE_COLORS[index % PIE_COLORS.length]}
+                          stroke="transparent"
+                          opacity={paymentFocus.opacityFor(entry.name)}
+                          {...paymentFocus.bind(entry.name)}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      position={{ x: 0, y: 0 }}
+                      wrapperStyle={{ transition: 'none', zIndex: 20 }}
+                      content={<GlidingTooltip formatter={(value) => formatTZS(value)} />}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </ChartFrame>
+              <div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5">
+                {paymentMix.map((entry, index) => (
+                  <button
+                    key={entry.name}
+                    type="button"
+                    {...paymentFocus.bind(entry.name)}
+                    className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-medium text-muted-foreground transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ opacity: paymentFocus.opacityFor(entry.name) }}
+                  >
+                    <span className="h-2 w-2 rounded-full" style={{ background: PIE_COLORS[index % PIE_COLORS.length] }} />
+                    {entry.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <div data-reveal className="glass-panel rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center justify-between">
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[12px] font-semibold text-muted-foreground">
-                Academic performance
-              </p>
-              <h3 className="mt-1 text-[13px] text-foreground">Average score by stream</h3>
+              <h3 className="text-sm font-semibold text-foreground">Average score by stream</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">Mean examination percentage per class</p>
             </div>
             <button
               type="button"
               onClick={exportRanking}
               disabled={exporting !== null || perLearner.length === 0}
-              className="flex items-center gap-1.5 rounded-xl border border-border/70 px-2.5 py-1.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              {exporting === 'ranking' ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+              {exporting === 'ranking' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
               Ranking PDF
             </button>
           </div>
-          <ChartFrame height={260} className="mt-3 h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={classPerformance} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
-                <defs>
-                  <linearGradient id="barFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(214 85% 62%)" />
-                    <stop offset="100%" stopColor="hsl(264 82% 66%)" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis
-                  dataKey="className"
-                  tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={44}
-                />
-                <Tooltip position={{ x: 0, y: 0 }} wrapperStyle={{ transition: 'none', zIndex: 20 }}
-                  content={<GlidingTooltip formatter={(value) => `${value}%`} />}
-                  cursor={{ fill: 'hsl(var(--muted) / 0.4)' }}
-                />
-                <Bar dataKey="average" fill="url(#barFill)" isAnimationActive={false}
-                  shape={(props: any) => <GrowingBar {...props} radius={8} />} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartFrame>
+          {classPerformance.length === 0 ? (
+            <EmptyState
+              title="No examination marks recorded"
+              description="Enter marks in Academics to see class score comparisons."
+            />
+          ) : (
+            <ChartFrame height={260} className="mt-3 h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={classPerformance} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis
+                    dataKey="className"
+                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(v) => `${v}%`}
+                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    position={{ x: 0, y: 0 }}
+                    wrapperStyle={{ transition: 'none', zIndex: 20 }}
+                    content={<GlidingTooltip formatter={(value) => `${value}%`} />}
+                    cursor={{ fill: 'hsl(var(--muted) / 0.4)' }}
+                  />
+                  <Bar
+                    dataKey="average"
+                    fill="hsl(var(--primary))"
+                    isAnimationActive={false}
+                    shape={(props: any) => <GrowingBar {...props} radius={6} />}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartFrame>
+          )}
         </div>
 
-        <div data-reveal className="glass-panel rounded-3xl p-4 sm:p-5">
-          <div className="flex items-center justify-between">
+        <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[12px] font-semibold text-muted-foreground">
-                Attendance
-              </p>
-              <h3 className="mt-1 text-[13px] text-foreground">Presence trend</h3>
+              <h3 className="text-sm font-semibold text-foreground">Presence trend</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">Daily attendance rate across logged dates</p>
             </div>
             <button
               type="button"
               onClick={exportRegister}
               disabled={exporting !== null || learners.length === 0}
-              className="flex items-center gap-1.5 rounded-xl border border-border/70 px-2.5 py-1.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-50"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              {exporting === 'register' ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+              {exporting === 'register' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
               Register PDF
             </button>
           </div>
-          <ChartFrame height={260} className="mt-3 h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={presenceTrend} margin={{ top: 8, right: 8, bottom: 0, left: -26 }}>
-                <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={18}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tickFormatter={formatCompactTzs}
-                  tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={44}
-                />
-                <Tooltip position={{ x: 0, y: 0 }} wrapperStyle={{ transition: 'none', zIndex: 20 }}
-                  content={<GlidingTooltip formatter={(value) => `${value}%`} />}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="rate"
-                  stroke="hsl(160 74% 44%)"
-                  strokeWidth={2.4}
-                  dot={false}
-                  isAnimationActive={!reducedMotion}
-                  animationDuration={DURATION.chart * 1000}
-                  animationEasing={RECHARTS_EASE}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </ChartFrame>
+          {presenceTrend.length === 0 ? (
+            <EmptyState
+              title="No daily attendance logs yet"
+              description="Submit daily registers in Attendance to chart presence trends."
+            />
+          ) : (
+            <ChartFrame height={260} className="mt-3 h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={presenceTrend} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                  <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={18}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(value) => `${value}%`}
+                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={44}
+                  />
+                  <Tooltip
+                    position={{ x: 0, y: 0 }}
+                    wrapperStyle={{ transition: 'none', zIndex: 20 }}
+                    content={<GlidingTooltip formatter={(value) => `${value}%`} />}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="rate"
+                    stroke="hsl(160 74% 44%)"
+                    strokeWidth={2.4}
+                    dot={false}
+                    isAnimationActive={!reducedMotion}
+                    animationDuration={DURATION.chart * 1000}
+                    animationEasing={RECHARTS_EASE}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartFrame>
+          )}
         </div>
       </section>
     </div>
