@@ -255,3 +255,38 @@ class _StickerPopState extends State<StickerPop> with SingleTickerProviderStateM
     );
   }
 }
+
+/// Calm shared-axis route transition (280ms glide + fade + subtle scale),
+/// honouring `MediaQuery.disableAnimationsOf(context)`.
+class ShulePageRoute<T> extends PageRouteBuilder<T> {
+  ShulePageRoute({
+    required WidgetBuilder builder,
+    super.settings,
+  }) : super(
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            if (MotionPrefs.of(context).reduced) {
+              return child;
+            }
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves2.enter,
+              reverseCurve: Curves2.exit,
+            );
+            final slide = Tween<Offset>(
+              begin: const Offset(0.035, 0),
+              end: Offset.zero,
+            ).animate(curved);
+            final scale = Tween<double>(begin: 0.985, end: 1.0).animate(curved);
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: slide,
+                child: ScaleTransition(scale: scale, child: child),
+              ),
+            );
+          },
+        );
+}

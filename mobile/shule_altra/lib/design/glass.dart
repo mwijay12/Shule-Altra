@@ -20,10 +20,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'grain.dart';
 import 'motion.dart';
 import 'tokens.dart';
 
-/// Clean solid ledger canvas — zero ambient radial glow blobs.
+/// Clean solid ledger canvas layered with a featherweight sandy grain overlay.
 class ShuleBackdrop extends StatelessWidget {
   const ShuleBackdrop({super.key, required this.child});
 
@@ -34,7 +35,13 @@ class ShuleBackdrop extends StatelessWidget {
     final tokens = ShuleTokens.of(context);
     return ColoredBox(
       color: tokens.canvas,
-      child: child,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ShuleSandGrainOverlay(),
+          child,
+        ],
+      ),
     );
   }
 }

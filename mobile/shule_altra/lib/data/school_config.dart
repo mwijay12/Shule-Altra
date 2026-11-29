@@ -57,6 +57,12 @@ class SchoolFirebaseConfig {
   /// Optional. `--dart-define=CLOUDINARY_UPLOAD_PRESET=...`
   final String cloudinaryUploadPreset;
 
+  /// Optional. `--dart-define=N8N_AI_WEBHOOK_URL=...`
+  static const String n8nAiWebhookUrl = String.fromEnvironment(
+    'N8N_AI_WEBHOOK_URL',
+    defaultValue: 'https://mwijay.duckdns.org/webhook/shule-altra-ai',
+  );
+
   static const String _googleServerClientIdEnv =
       String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
   static const String _firebaseWebClientIdEnv =

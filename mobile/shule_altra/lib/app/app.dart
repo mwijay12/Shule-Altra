@@ -21,6 +21,7 @@ import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../screens/ai_assistant.dart';
 import '../screens/campus.dart';
 import '../screens/home.dart';
 import '../screens/modules.dart';
@@ -327,6 +328,20 @@ class _ShuleAppState extends State<ShuleApp> {
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
+                _QuickActionTile(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'Shule Altra AI Assistant',
+                  subtitle: 'Hardened NECTA & school ops AI · n8n EC2',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.of(context).push(
+                      ShulePageRoute<void>(
+                        builder: (_) => AiAssistantScreen(workspace: _workspace),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: Space.xs),
                 if (_workspace.access.canManageStaff) ...[
                   _QuickActionTile(
                     icon: Icons.admin_panel_settings_rounded,
@@ -336,7 +351,7 @@ class _ShuleAppState extends State<ShuleApp> {
                     onTap: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        ShulePageRoute<void>(
                           builder: (_) => CampusScreen(workspace: _workspace),
                         ),
                       );
@@ -400,7 +415,7 @@ class _ShuleAppState extends State<ShuleApp> {
                     onTap: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        ShulePageRoute<void>(
                           builder: (_) => AnalyticsScreen(workspace: _workspace),
                         ),
                       );
@@ -415,7 +430,7 @@ class _ShuleAppState extends State<ShuleApp> {
                   onTap: () {
                     Navigator.pop(ctx);
                     Navigator.of(context).push(
-                      MaterialPageRoute<void>(
+                      ShulePageRoute<void>(
                         builder: (_) => ReportsScreen(workspace: _workspace),
                       ),
                     );
@@ -857,6 +872,19 @@ class _AuthenticatedShell extends StatelessWidget {
             Expanded(
               child: AnimatedSwitcher(
                 duration: prefs.fast,
+                switchInCurve: Curves2.enter,
+                switchOutCurve: Curves2.exit,
+                transitionBuilder: (child, animation) {
+                  if (prefs.reduced) return child;
+                  final slide = Tween<Offset>(
+                    begin: const Offset(0, 0.016),
+                    end: Offset.zero,
+                  ).animate(animation);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(position: slide, child: child),
+                  );
+                },
                 child: KeyedSubtree(key: ValueKey<String>('$role-$tab'), child: page),
               ),
             ),

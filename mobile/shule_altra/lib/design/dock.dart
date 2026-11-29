@@ -10,6 +10,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -45,71 +46,146 @@ class ShuleGlassDock extends StatelessWidget {
   final VoidCallback? onQuickAction;
   final String quickActionTooltip;
 
-  static const double _orbSize = 58;
-  static const double _gap = 10;
-  static const double _dockHeight = 62;
+  static const double _orbSize = 54;
+  static const double _gap = 8;
+  static const double _dockHeight = 64;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 2),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final maxWidth = math.min(540.0, constraints.maxWidth);
-            final edge = maxWidth >= 360 ? 14.0 : 8.0;
-            final width = math.max(0.0, maxWidth - edge * 2);
-            final showOrbInline =
-                onQuickAction != null && width >= 300;
+    final tokens = ShuleTokens.of(context);
+    final prefs = MotionPrefs.of(context);
+    final isDark = tokens.brightness == Brightness.dark;
+    final capsuleRadius = BorderRadius.circular(Corners.dock + 6);
+    final navShadow = BoxShadow(
+      color: isDark ? const Color(0x38020617) : const Color(0x140F172A),
+      blurRadius: 18,
+      offset: const Offset(0, 6),
+    );
 
-            final dockPill = SizedBox(
-              height: _dockHeight,
-              child: ShuleGlassBlur(
-                radius: Corners.dock,
-                padding: const EdgeInsets.all(4),
-                sigma: 0,
-                shadow: false,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      Expanded(
-                        child: _DockTile(
-                          item: items[i],
-                          active: i == selectedIndex,
-                          onTap: () => onSelected(i),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            tokens.canvas.withValues(alpha: 0.0),
+            tokens.canvas.withValues(alpha: 0.88),
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxWidth = math.min(540.0, constraints.maxWidth);
+              final edge = maxWidth >= 360 ? 14.0 : 8.0;
+              final width = math.max(0.0, maxWidth - edge * 2);
+              final showOrbInline = onQuickAction != null && width >= 300;
+              final safeIndex = items.isEmpty
+                  ? 0
+                  : selectedIndex.clamp(0, items.length - 1);
+
+              final dockPill = SizedBox(
+                height: _dockHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: capsuleRadius,
+                    boxShadow: [navShadow],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: capsuleRadius,
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tokens.surface.withValues(
+                            alpha: isDark ? 0.88 : 0.92,
+                          ),
+                          borderRadius: capsuleRadius,
+                          border: Border.all(
+                            color: tokens.border,
+                            width: 1,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: LayoutBuilder(
+                            builder: (context, pillConstraints) {
+                              final count = math.max(1, items.length);
+                              final slotWidth =
+                                  pillConstraints.maxWidth / count;
+                              return Stack(
+                                children: [
+                                  if (items.isNotEmpty)
+                                    AnimatedPositioned(
+                                      duration: prefs.fast,
+                                      curve: Curves2.standard,
+                                      left: slotWidth * safeIndex + 1,
+                                      width: math.max(0, slotWidth - 2),
+                                      top: 0,
+                                      bottom: 0,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: tokens.primary,
+                                          borderRadius: BorderRadius.circular(
+                                            Corners.button + 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Row(
+                                    children: [
+                                      for (var i = 0; i < items.length; i++)
+                                        Expanded(
+                                          child: _DockTile(
+                                            item: items[i],
+                                            active: i == safeIndex,
+                                            onTap: () => onSelected(i),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
-              ),
-            );
+              );
 
-            final orb = onQuickAction == null
-                ? null
-                : _BlueQuickOrb(
-                    size: _orbSize,
-                    tooltip: quickActionTooltip,
-                    onTap: onQuickAction!,
-                  );
+              final orb = onQuickAction == null
+                  ? null
+                  : _BlueQuickOrb(
+                      size: _orbSize,
+                      tooltip: quickActionTooltip,
+                      shadow: navShadow,
+                      onTap: onQuickAction!,
+                    );
 
-            return Center(
-              heightFactor: 1,
-              child: SizedBox(
-                width: width,
-                child: showOrbInline && orb != null
-                    ? Row(
-                        children: [
-                          Expanded(child: dockPill),
-                          const SizedBox(width: _gap),
-                          orb,
-                        ],
-                      )
-                    : dockPill,
-              ),
-            );
-          },
+              return Center(
+                heightFactor: 1,
+                child: SizedBox(
+                  width: width,
+                  child: showOrbInline && orb != null
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(child: dockPill),
+                            const SizedBox(width: _gap),
+                            orb,
+                          ],
+                        )
+                      : dockPill,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -141,39 +217,36 @@ class _DockTile extends StatelessWidget {
         onTap: onTap,
         scale: 0.94,
         haptic: true,
-        child: AnimatedContainer(
-          duration: prefs.base,
-          curve: Curves2.standard,
-          margin: const EdgeInsets.symmetric(horizontal: 1),
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          decoration: BoxDecoration(
-            color: active ? tokens.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(Corners.button),
-          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.max,
             children: [
-              Icon(
-                active ? item.activeIcon : item.icon,
-                size: 20,
-                color: fg,
+              AnimatedScale(
+                scale: active && !prefs.reduced ? 1.06 : 1.0,
+                duration: prefs.fast,
+                curve: Curves2.standard,
+                child: Icon(
+                  active ? item.activeIcon : item.icon,
+                  size: 20,
+                  color: fg,
+                ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontFamily: 'PlusJakartaSans',
-                      color: fg,
-                      fontSize: 10.5,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      height: 1.05,
-                    ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'PlusJakartaSans',
+                    color: fg,
+                    fontSize: 10.5,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    height: 1.05,
                   ),
                 ),
               ),
@@ -190,11 +263,13 @@ class _BlueQuickOrb extends StatelessWidget {
   const _BlueQuickOrb({
     required this.size,
     required this.tooltip,
+    required this.shadow,
     required this.onTap,
   });
 
   final double size;
   final String tooltip;
+  final BoxShadow shadow;
   final VoidCallback onTap;
 
   @override
@@ -208,15 +283,16 @@ class _BlueQuickOrb extends StatelessWidget {
         child: PressableScale(
           key: const Key('shule-quick-orb'),
           onTap: onTap,
-          scale: 0.96,
+          scale: 0.95,
           haptic: true,
           child: SizedBox.square(
             dimension: size,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: tokens.primary,
-                borderRadius: BorderRadius.circular(Corners.dock),
+                borderRadius: BorderRadius.circular(Corners.dock + 4),
                 border: Border.all(color: tokens.primary, width: 1),
+                boxShadow: [shadow],
               ),
               child: Center(
                 child: Icon(
