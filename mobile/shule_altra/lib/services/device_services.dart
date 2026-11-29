@@ -701,7 +701,7 @@ abstract final class ShulePdfService {
   static Future<Uint8List> buildReportCardPdf({
     required Learner learner,
     required Map<String, int> scores,
-    required NectaSummary result,
+    required NectaDivisionResult result,
   }) async {
     final doc = pw.Document();
     final stamp = _docStamp();

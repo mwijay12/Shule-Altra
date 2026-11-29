@@ -2,14 +2,16 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shule_altra/app/session.dart';
-import 'package:shule_altra/data/demo_school_store.dart';
-import 'package:shule_altra/design/theme.dart';
-import 'package:shule_altra/design/widgets.dart';
-import 'package:shule_altra/screens/campus.dart';
-import 'package:shule_altra/screens/learner_detail.dart';
-import 'package:shule_altra/screens/register.dart';
-import 'package:shule_altra/services/device_services.dart';
+import 'package:shule_altra_mobile/app/session.dart';
+import 'package:shule_altra_mobile/data/demo_school_store.dart';
+import 'package:shule_altra_mobile/design/theme.dart';
+import 'package:shule_altra_mobile/design/widgets.dart';
+import 'package:shule_altra_mobile/screens/campus.dart';
+import 'package:shule_altra_mobile/screens/learner_detail.dart';
+import 'package:shule_altra_mobile/screens/register.dart';
+import 'package:shule_altra_mobile/services/device_services.dart';
+
+import 'fake_gateway.dart';
 
 void main() {
   group('Strict Role-Based Access Control (RBAC)', () {
@@ -46,7 +48,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildShuleLightTheme(),
+          theme: buildTheme(Brightness.light),
           home: Scaffold(
             body: Builder(
               builder: (context) => ElevatedButton(
@@ -117,7 +119,7 @@ void main() {
       workspace.setRole('ADMIN');
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildShuleLightTheme(),
+          theme: buildTheme(Brightness.light),
           home: CampusScreen(workspace: workspace),
         ),
       );
@@ -131,11 +133,16 @@ void main() {
 
   group('No white-on-white FilterChips on Learners Register', () {
     testWidgets('RegisterScreen uses high-contrast ChoicePills instead of FilterChip', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
       final workspace = SchoolWorkspace();
-      final session = Session();
+      final session = AppSession(FakeGateway());
+      await session.start();
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildShuleLightTheme(),
+          theme: buildTheme(Brightness.light),
           home: Scaffold(
             body: RegisterScreen(
               session: session,
