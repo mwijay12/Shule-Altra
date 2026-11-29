@@ -39,21 +39,16 @@ export default function AiToolsPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: [
-              {
-                role: 'system',
-                content:
-                  'You are Shule Altra AI Assistant, engineered by Altraware Technology Ltd for Tanzanian schools. Answer questions regarding school administration, NECTA curriculum, attendance, grading, examinations, student welfare, or general pedagogical workflows. Support both English and Swahili fluently. Keep explanations concise, professional, and directly actionable.',
-              },
-              { role: 'user', content: text },
-            ],
+            messages: [{ role: 'user', content: text }],
           }),
         });
 
         const data = await res.json();
-        if (data.success && data.content) {
+        if (res.ok && data.success && data.content) {
           setAiAnswer(data.content);
           setAiMeta({ model: data.model });
+        } else if (typeof data?.error === 'string' && data.error.trim()) {
+          setAiAnswer(data.error);
         } else if (isGenericFallback) {
           setAiAnswer('Unable to generate answer at the moment. Please try again.');
         }
