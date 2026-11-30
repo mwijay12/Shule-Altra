@@ -60,6 +60,8 @@ export type MorphingChartProps = {
   /** A secondary series drawn faintly behind the marks, e.g. the target. */
   reference?: number;
   referenceLabel?: string;
+  /** The mark ink; defaults to the primary action colour. */
+  color?: string;
   /** Extra rows under the chart; the page's own ledger legend. */
   footer?: React.ReactNode;
 };
@@ -90,6 +92,7 @@ export function MorphingChart({
   height = 232,
   reference,
   referenceLabel,
+  color,
   footer,
 }: MorphingChartProps) {
   const reduceMotion = useReducedMotion();
@@ -286,6 +289,9 @@ export function MorphingChart({
 
   // Bars at rest are hairlines; toward the area they close into a fill.
   const barFill = 1 - frame.wash;
+  // One ink for the marks: the primary action colour, so a chart never reads
+  // as an action. The theme's own chart ramp can override it.
+  const markColor = color ?? 'hsl(var(--primary))';
 
   return (
     <section
@@ -426,7 +432,7 @@ export function MorphingChart({
                       x2={mark.x + mark.barWidth / 2}
                       y1={y}
                       y2={y}
-                      stroke="hsl(var(--chart-1))"
+                      stroke={markColor}
                       strokeOpacity={barFill}
                       strokeWidth={GAP}
                       strokeLinecap="butt"
@@ -441,8 +447,8 @@ export function MorphingChart({
               from 22% under the curve to 3% at the axis. */}
           <defs>
             <linearGradient id="chart-wash" x1="0" y1={extent.top} x2="0" y2={baseline} gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0.03} />
+              <stop offset="0%" stopColor={markColor} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={markColor} stopOpacity={0.03} />
             </linearGradient>
           </defs>
           {frame.fill > 0.01 ? (
@@ -465,7 +471,7 @@ export function MorphingChart({
               <path
                 d={lineFull}
                 fill="none"
-                stroke="hsl(var(--chart-1))"
+                stroke={markColor}
                 strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -483,7 +489,7 @@ export function MorphingChart({
                 cy={mark.y}
                 r={mark.bead}
                 fill="hsl(var(--card))"
-                stroke="hsl(var(--chart-1))"
+                stroke={markColor}
                 strokeWidth={1.5}
               />
             ) : null,
@@ -505,7 +511,7 @@ export function MorphingChart({
                 cy={hoverBead.y}
                 r={4}
                 fill="hsl(var(--card))"
-                stroke="hsl(var(--chart-1))"
+                stroke={markColor}
                 strokeWidth={2}
               />
             </g>

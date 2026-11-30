@@ -140,7 +140,7 @@ function render(position: number, name: string) {
     const y = extent.top + (extent.bottom - extent.top) * fraction;
     for (let x = extent.left; x <= extent.right; x += 1) put(x, y, [214, 222, 233]);
   }
-  // bars
+  // bars: hairline rows from the axis up to the mark's top this frame
   for (const mark of frame.marks) {
     if (!mark.showBar) continue;
     const top = mark.top;
@@ -148,12 +148,21 @@ function render(position: number, name: string) {
       for (let x = mark.x - mark.barWidth / 2; x <= mark.x + mark.barWidth / 2; x += 0.5) put(x, y, ink);
     }
   }
-  // fill
+  // fill: the same vertical wash the SVG uses, 22% at the top easing to 3% at the axis
   if (frame.fill > 0) {
+    const washBase: [number, number, number] = [26, 88, 186];
     for (let x = points[0].x; x <= points[points.length - 1].x; x += 0.5) {
       const y = curveYAt(points.map((p) => p.x), points.map((p) => p.y), x);
       if (x > points[0].x + (points[points.length - 1].x - points[0].x) * frame.fill) break;
-      for (let yy = y; yy < extent.bottom; yy += 1) put(x, yy, [226, 216, 245]);
+      for (let yy = y; yy < extent.bottom; yy += 1) {
+        const along = (yy - extent.top) / Math.max(1, extent.bottom - extent.top);
+        const alpha = (0.22 + (0.03 - 0.22) * along) * frame.fill;
+        put(x, yy, [
+          Math.round(255 + (washBase[0] - 255) * alpha),
+          Math.round(255 + (washBase[1] - 255) * alpha),
+          Math.round(255 + (washBase[2] - 255) * alpha),
+        ]);
+      }
     }
   }
   // thread

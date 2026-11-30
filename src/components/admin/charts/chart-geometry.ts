@@ -221,16 +221,18 @@ export function morphFrame(
   const marks: MarkFrame[] = points.map((point, index) => {
     const toLine = staggered(Math.min(1, clamped), index, count); // bars -> line
     const toArea = staggered(Math.min(1, clamped - 1), index, count); // line -> area
-    // The column retracts up into the bead rather than shrinking in place.
+    // The column starts at its value and retracts down to the axis as it
+    // becomes a bead, so the top runs from the point to the baseline.
     const height = 1 - toLine;
-    const top = baseline + (point.y - baseline) * toLine;
+    const top = point.y + (baseline - point.y) * toLine;
     const hop = toLine > 0.82 && toLine < 1 ? Math.sin(((toLine - 0.82) / 0.18) * Math.PI) * 2 : 0;
     const beads = 7 * toLine;
     return {
       index,
       x: point.x,
-      y: Math.min(top, point.y) - hop,
-      // Where the bar's top sits this frame, so it can be drawn from the axis.
+      y: point.y - hop,
+      // Where the bar's top sits this frame: the point at rest, the axis once
+      // the mark is a bead. The column is always drawn from here to the axis.
       top,
       barWidth: baseWidth * (1 + toArea * (band / baseWidth - 1)) * (1 - toLine * 0.55),
       barHeight: height,
