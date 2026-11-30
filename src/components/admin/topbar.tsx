@@ -10,10 +10,11 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bell, Globe, Menu, Moon, Search, Sun } from 'lucide-react';
+import { Bell, Globe, Moon, Search, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/components/admin/theme-provider';
 import { useDashboardLocale } from '@/lib/i18n/locale-context';
+import { DrawerTrigger } from '@/components/admin/nav/app-frame';
 
 export interface NotificationItem {
   id: string;
@@ -83,14 +84,7 @@ export function Topbar({
   return (
     <header className="sticky top-0 z-30 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 py-1.5 sm:px-6 lg:px-8">
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-        <button
-          type="button"
-          onClick={onOpenMobile}
-          aria-label="Open menu"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-        >
-          <Menu className="h-4 w-4" />
-        </button>
+        <DrawerTrigger className="md:hidden" />
 
         <div className="min-w-0">
           <p className="font-headline text-base font-semibold leading-tight tracking-tight text-foreground sm:text-lg">

@@ -34,6 +34,7 @@ import { KpiCard } from '@/components/admin/kpi-card';
 import { RevenueChart, formatCompactTzs } from '@/components/admin/revenue-chart';
 import { RANGE_OPTIONS, useRange, type RangeKey } from '@/components/admin/range-context';
 import { downloadClassRanking, downloadAttendanceRegister } from '@/lib/pdf/class-report';
+import { MorphingChart } from '@/components/admin/charts/morphing-chart';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { AnimatedNumber } from '@/components/ui/animated-number';
@@ -463,43 +464,18 @@ export default function AnalyticsPage() {
               description="Submit daily registers in Attendance to chart presence trends."
             />
           ) : (
-            <ChartFrame height={260} className="mt-3 h-[260px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={presenceTrend} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-                  <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={18}
-                  />
-                  <YAxis
-                    domain={[0, 100]}
-                    tickFormatter={(value) => `${value}%`}
-                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={44}
-                  />
-                  <Tooltip
-                    position={{ x: 0, y: 0 }}
-                    wrapperStyle={{ transition: 'none', zIndex: 20 }}
-                    content={<GlidingTooltip formatter={(value) => `${value}%`} />}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="rate"
-                    stroke="hsl(160 74% 44%)"
-                    strokeWidth={2.4}
-                    dot={false}
-                    isAnimationActive={!reducedMotion}
-                    animationDuration={DURATION.chart * 1000}
-                    animationEasing={RECHARTS_EASE}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </ChartFrame>
+            <MorphingChart
+              className="mt-3"
+              title="Presence trend"
+              caption="Daily attendance rate across logged dates"
+              defaultShape="line"
+              height={230}
+              labels={presenceTrend.map((row) => row.label)}
+              titles={presenceTrend.map((row) => row.label)}
+              values={presenceTrend.map((row) => row.rate)}
+              format={(value) => `${value.toFixed(1)}%`}
+              formatAxis={(value) => `${Math.round(value)}%`}
+            />
           )}
         </div>
       </section>

@@ -74,3 +74,4 @@ mobile/shule_altra/google-services.json
 
 # Review artefacts (voice bar PNG renders)
 scripts/demo-smoke/out/
+out/

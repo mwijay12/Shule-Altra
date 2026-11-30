@@ -22,6 +22,7 @@ import { RANGE_OPTIONS, useRange, type RangeKey } from '@/components/admin/range
 import { cn } from '@/lib/utils';
 import { ChartFrame, RECHARTS_EASE } from '@/components/admin/chart-motion';
 import { AnimatedNumber } from '@/components/ui/animated-number';
+import { MorphingChart } from '@/components/admin/charts/morphing-chart';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { GlidingTooltip, useSeriesFocus, useStableSeries } from '@/components/motion/chart-interaction';
 import { SPRING_TACTILE, DURATION, STAGGER } from '@/lib/motion/tokens';
@@ -190,90 +191,37 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
         </div>
       </div>
 
-      <ChartFrame className="chart-series-focus mt-5 h-[260px] w-full sm:h-[300px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: -18 }}>
-            <defs>
-              <linearGradient id="collectedFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={SERIES.collected} stopOpacity={0.45} />
-                <stop offset="100%" stopColor={SERIES.collected} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 6" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-              axisLine={false}
-              tickLine={false}
-              minTickGap={16}
-            />
-            <YAxis
-              tickFormatter={formatCompactTzs}
-              tick={{ fontSize: 9, fontWeight: 700, fill: 'hsl(var(--muted-foreground))' }}
-              axisLine={false}
-              tickLine={false}
-              width={54}
-            />
-            <Tooltip
-              position={{ x: 0, y: 0 }}
-              content={
-                <GlidingTooltip
-                  formatter={(value) => `TZS ${value.toLocaleString('en-US')}`}
-                />
-              }
-              cursor={{ stroke: 'hsl(var(--primary))', strokeDasharray: '4 4' }}
-              wrapperStyle={{ transition: 'none', zIndex: 20 }}
-            />
-            <Area
-              type="monotone"
-              dataKey="collected"
-              stroke={SERIES.collected}
-              strokeWidth={2.4}
-              fill="url(#collectedFill)"
-              isAnimationActive={!reducedMotion}
-              animationDuration={DURATION.chart * 1000}
-              animationEasing={RECHARTS_EASE}
-              animationBegin={0}
-              strokeOpacity={opacityFor('collected')}
-              fillOpacity={opacityFor('collected')}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: 'hsl(var(--card))' }}
-              onMouseEnter={() => bind('collected').onMouseEnter()}
-              onMouseLeave={() => bind('collected').onMouseLeave()}
-            />
-            <Line
-              type="monotone"
-              dataKey="pending"
-              stroke={SERIES.pending}
-              strokeWidth={2}
-              strokeDasharray="5 4"
-              dot={false}
-              isAnimationActive={!reducedMotion}
-              animationDuration={DURATION.chart * 1000}
-              animationEasing={RECHARTS_EASE}
-              animationBegin={STAGGER.series * 1000}
-              strokeOpacity={opacityFor('pending')}
-              onMouseEnter={() => bind('pending').onMouseEnter()}
-              onMouseLeave={() => bind('pending').onMouseLeave()}
-            />
-            {hasTarget && <Line
-              type="monotone"
-              dataKey="target"
-              stroke={SERIES.target}
-              strokeWidth={1.4}
-              strokeDasharray="2 5"
-              dot={false}
-              isAnimationActive={!reducedMotion}
-              animationDuration={DURATION.chart * 1000}
-              animationEasing={RECHARTS_EASE}
-              animationBegin={STAGGER.series * 2000}
-              strokeOpacity={opacityFor('target')}
-              onMouseEnter={() => bind('target').onMouseEnter()}
-              onMouseLeave={() => bind('target').onMouseLeave()}
-            />}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </ChartFrame>
+      <MorphingChart
+        className="mt-5 border-0"
+        title="Fee collections"
+        caption={`Verified against the ledger · ${data.length} ${data.length === 1 ? 'period' : 'periods'}`}
+        defaultShape="area"
+        height={248}
+        labels={data.map((bucket) => bucket.label)}
+        titles={data.map((bucket) => `${bucket.label} · verified TZS ${bucket.collected.toLocaleString('en-US')}`)}
+        values={data.map((bucket) => bucket.collected)}
+        format={(value) => `TZS ${Math.round(value).toLocaleString('en-US')}`}
+        formatAxis={formatCompactTzs}
+        footer={
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            {[
+              { label: 'Verified', value: totals.collected, dot: 'bg-primary' },
+              { label: 'Pending', value: totals.pending, dot: 'bg-accent' },
+              { label: 'Average', value: average, dot: 'bg-muted-foreground/50' },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0">
+                <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <span className={cn('h-1.5 w-1.5 rounded-full', item.dot)} aria-hidden="true" />
+                  {item.label}
+                </p>
+                <p className="mt-0.5 truncate text-[12px] font-semibold tabular-nums text-foreground">
+                  {formatCompactTzs(item.value)}
+                </p>
+              </div>
+            ))}
+          </div>
+        }
+      />
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-4 sm:grid-cols-4">
         {[

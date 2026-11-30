@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 import { MotionConfig } from 'motion/react';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useSidebarPreferences } from '@/components/admin/sidebar-preferences';
-import { AuroraSidebar } from '@/components/admin/sidebar';
+import { AppFrame } from '@/components/admin/nav/app-frame';
 import { Topbar, type NotificationItem } from '@/components/admin/topbar';
 import { CommandPalette, type PaletteStudent } from '@/components/admin/command-palette';
 import { PageTransition } from '@/components/admin/page-transition';
@@ -149,6 +149,20 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
   // Publishes the school's identity to the PDF kit for every route below.
   const { brand } = useSchoolBrand();
 
+  // The counts the navigation carries: what needs attention, never decorated.
+  const navCounts = React.useMemo(() => {
+    const rows = (transactions ?? []) as any[];
+    const learners = (students ?? []) as any[];
+    return {
+      students: learners.length || undefined,
+      finance: rows.filter((row) => row.status === 'Pending' || row.status === 'Disputed' || row.disputed).length || undefined,
+      attendance: 0,
+      communications: 0,
+      reports: 0,
+      audit: 0,
+    };
+  }, [transactions, students]);
+
   const segment = pathname.split('/')[2];
   const title = segment ? prettifyModule(segment) : 'Command deck';
   const eyebrow = segment
@@ -160,14 +174,16 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     <>
       <RangeProvider>
         <div className={cn('aurora-shell flex h-[100dvh] w-full overflow-hidden bg-background')}>
-          <AuroraSidebar
-            mobileOpen={mobileOpen}
-            onCloseMobile={() => setMobileOpen(false)}
-            role={role}
+          <AppFrame
             canAccess={sidebarAccess}
+            role={role}
             signOut={signOut}
-          />
-          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+            counts={navCounts}
+            onOpenSearch={() => setPaletteOpen(true)}
+            onOpenMobile={() => setMobileOpen(true)}
+            mobileOpen={mobileOpen}
+            onMobileOpenChange={setMobileOpen}
+          >
             <Topbar
               title={title}
               eyebrow={eyebrow}
@@ -185,7 +201,7 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
                 <PageTransition>{children}</PageTransition>
               </SmoothScroll>
             </main>
-          </div>
+          </AppFrame>
         </div>
         <CommandPalette
           open={paletteOpen}

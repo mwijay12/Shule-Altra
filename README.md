@@ -81,8 +81,16 @@ npm run typecheck
 npm run demo:smoke
 npm run demo:smoke:guide
 npm run demo:smoke:student-details
+npm run demo:smoke:nav
+npm run demo:smoke:chart
 npm run demo:build
 ```
+
+`demo:smoke:nav` mounts the navigation panel in jsdom and checks the fold, the drag edge, the ⌘B shortcut, the drawer contract and the rail labels. `demo:smoke:chart` writes the morphing chart's resting frames to `scripts/demo-smoke/out/morphing-chart/` for a visual check (the folder is ignored by Git).
+
+## Credits
+
+Three components are adapted, with thanks, from [Hairline UI](https://hairlineui.com) under the MIT licence, then rebuilt on this product's tokens: the [Voice bar](https://hairlineui.com/ui/voice-bar), the [Sidebar](https://hairlineui.com/ui/sidebar) and the [Morphing chart](https://hairlineui.com/ui/morphing-chart). Their file headers name the origin. The Flutter pilot carries the same voice bar in `mobile/legacy_pilot/lib/voice_bar.dart`.
 
 The app uses Next.js, React, Firebase or the local demo datastore, and pdf-lib. Tests using the demo datastore do not prove live Firebase connectivity or production deployment behaviour.
 

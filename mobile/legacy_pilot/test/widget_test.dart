@@ -141,7 +141,9 @@ void main() {
     await tester.scrollUntilVisible(find.text('Practice overview'), 200, scrollable: find.byType(Scrollable).first);
     expect(tester.takeException(), isNull);
     await tester.tap(find.widgetWithText(NavigationDestination, 'Day')); await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Practice summary'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Practice summary'), 300, scrollable: find.byType(Scrollable).first);
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('Ask the guide'), -300, scrollable: find.byType(Scrollable).first);
     expect(tester.takeException(), isNull);
   });
 

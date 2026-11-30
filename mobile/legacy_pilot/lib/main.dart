@@ -6,6 +6,7 @@ import 'sample_day.dart';
 import 'live_school.dart';
 import 'sample_school_gateway.dart';
 import 'onboarding_store.dart';
+import 'voice_bar.dart';
 
 void main() => runApp(const ShuleMobileApp());
 
@@ -47,6 +48,10 @@ class _PrototypeState extends State<Prototype> {
   final OnboardingStore introductionStore = const DeviceOnboardingStore();
   String query = '';
   final attendance = SampleAttendanceDraft();
+  // The voice bar on the Day tab: a practice question, never sent anywhere.
+  final ask = TextEditingController();
+  VoiceBarState askState = VoiceBarState.idle;
+  bool askMuted = false;
   String sampleDay = 'Monday';
   String sampleClass = 'All classes';
 
@@ -75,7 +80,7 @@ class _PrototypeState extends State<Prototype> {
   }
 
   @override
-  void dispose() { search.dispose(); super.dispose(); }
+  void dispose() { search.dispose(); ask.dispose(); super.dispose(); }
 
   Future<bool> _confirmDiscard(String action) async => await showDialog<bool>(
     context: context,
@@ -238,6 +243,21 @@ class _PrototypeState extends State<Prototype> {
     const Notice(title: 'Practice only · not saved', body: 'These fictional marks stay in memory during this session. They are not attendance records and are never sent to a school.'),
     const SizedBox(height: 24),
     _sampleSchedule(),
+    const SizedBox(height: 24),
+    SectionTitle('Ask the guide', 'Practice only'),
+    const SizedBox(height: 8),
+    const Text('Type a question, or press the microphone to see the wave. Nothing is sent anywhere in this preview.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+    const SizedBox(height: 10),
+    VoiceBar(
+      value: ask.text,
+      onChanged: (value) => setState(() => ask.text = value),
+      state: askState,
+      onStateChange: (next) => setState(() => askState = next),
+      muted: askMuted,
+      onMutedChange: (next) => setState(() => askMuted = next),
+      placeholder: 'How do I mark attendance?',
+      maxLength: 300,
+    ),
     const SizedBox(height: 24),
     SectionTitle('Sample attendance', '${attendance.markedCount} of ${attendance.totalCount} marked'),
     const SizedBox(height: 8),
