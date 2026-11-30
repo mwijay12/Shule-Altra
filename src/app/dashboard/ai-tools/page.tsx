@@ -40,18 +40,24 @@ export default function AiToolsPage() {
     if (dictation.supported) dictation.start('en-TZ');
   };
 
-  const endVoice = () => {
+  /** Releases the microphone and dictation; optionally keeps what was heard. */
+  const stopCapture = (keepDictation: boolean) => {
     const dictated = [dictation.finalText, dictation.interimText].filter(Boolean).join(' ').trim();
     dictation.stop();
     mic.stop();
-    if (!dictated) return;
+    if (!keepDictation || !dictated) return;
     // What was dictated becomes the prompt, to edit and send.
     setQuestion((current) => `${current}${current ? ' ' : ''}${dictated}`.trim().slice(0, MAX_QUESTION));
   };
 
+  const endVoice = () => stopCapture(true);
+
   const ask = async (value: string) => {
     const text = value.trim().slice(0, MAX_QUESTION);
     if (!text) return;
+    // Sending always releases the microphone; nothing keeps listening behind a
+    // prompt that has already gone.
+    if (voiceState !== 'idle') stopCapture(false);
     setAsked(text);
     setQuestion('');
     setAiAnswer(null);
