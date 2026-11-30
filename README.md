@@ -83,6 +83,7 @@ npm run demo:smoke:guide
 npm run demo:smoke:student-details
 npm run demo:smoke:nav
 npm run demo:smoke:chart
+npm run demo:smoke:chart:dom
 npm run demo:build
 ```
 

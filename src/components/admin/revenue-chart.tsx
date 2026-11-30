@@ -191,37 +191,44 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
         </div>
       </div>
 
-      <MorphingChart
-        className="mt-5 border-0"
-        title="Fee collections"
-        caption={`Verified against the ledger · ${data.length} ${data.length === 1 ? 'period' : 'periods'}`}
-        defaultShape="area"
-        height={248}
-        labels={data.map((bucket) => bucket.label)}
-        titles={data.map((bucket) => `${bucket.label} · verified TZS ${bucket.collected.toLocaleString('en-US')}`)}
-        values={data.map((bucket) => bucket.collected)}
-        format={(value) => `TZS ${Math.round(value).toLocaleString('en-US')}`}
-        formatAxis={formatCompactTzs}
-        footer={
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            {[
-              { label: 'Verified', value: totals.collected, dot: 'bg-primary' },
-              { label: 'Pending', value: totals.pending, dot: 'bg-accent' },
-              { label: 'Average', value: average, dot: 'bg-muted-foreground/50' },
-            ].map((item) => (
-              <div key={item.label} className="min-w-0">
-                <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                  <span className={cn('h-1.5 w-1.5 rounded-full', item.dot)} aria-hidden="true" />
-                  {item.label}
-                </p>
-                <p className="mt-0.5 truncate text-[12px] font-semibold tabular-nums text-foreground">
-                  {formatCompactTzs(item.value)}
-                </p>
-              </div>
-            ))}
-          </div>
-        }
-      />
+      <div className="mt-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+            {data.length} {data.length === 1 ? 'period' : 'periods'} · verified
+          </p>
+        </div>
+        <MorphingChart
+          className="mt-1 border-0 bg-transparent px-0"
+          ariaLabel="Fee collections"
+          heading={false}
+          defaultShape="area"
+          height={236}
+          labels={data.map((bucket) => bucket.label)}
+          titles={data.map((bucket) => `${bucket.label} · verified TZS ${bucket.collected.toLocaleString('en-US')}`)}
+          values={data.map((bucket) => bucket.collected)}
+          format={(value) => `TZS ${Math.round(value).toLocaleString('en-US')}`}
+          formatAxis={formatCompactTzs}
+          footer={
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {[
+                { label: 'Verified', value: totals.collected, dot: 'bg-primary' },
+                { label: 'Pending', value: totals.pending, dot: 'bg-accent' },
+                { label: 'Average', value: average, dot: 'bg-muted-foreground/50' },
+              ].map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <span className={cn('h-1.5 w-1.5 rounded-full', item.dot)} aria-hidden="true" />
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] font-semibold tabular-nums text-foreground">
+                    {formatCompactTzs(item.value)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          }
+        />
+      </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-4 sm:grid-cols-4">
         {[

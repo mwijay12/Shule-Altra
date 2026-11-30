@@ -34,6 +34,7 @@
     "demo:smoke:voice-bar:page": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/voice-bar-page.tsx",
     "demo:smoke:nav": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/nav-shell.tsx",
     "demo:smoke:chart": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/chart-morph.ts",
+    "demo:smoke:chart:dom": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/morphing-chart-dom.ts",
     "voice-bar:render": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/voice-bar-render.ts",
     "demo:smoke:brand": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/brand.tsx",
     "firebase:seed": "tsx --tsconfig tsconfig.smoke.json scripts/firebase/seed-firestore.ts",

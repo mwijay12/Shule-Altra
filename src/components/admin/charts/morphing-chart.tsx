@@ -46,6 +46,10 @@ export type MorphingChartProps = {
   onShapeChange?: (shape: ChartShape) => void;
   title?: string;
   caption?: string;
+  /** The accessible name, when the surface already prints the heading itself. */
+  ariaLabel?: string;
+  /** Set false when the surrounding card already prints the title and total. */
+  heading?: boolean;
   /** How the figure and the readout read. The axis uses the same in compact form. */
   format?: (value: number) => string;
   /** Axis text for a value; the total uses `format`. */
@@ -78,6 +82,8 @@ export function MorphingChart({
   onShapeChange,
   title = 'Revenue',
   caption,
+  ariaLabel,
+  heading = true,
   format = (value) => value.toLocaleString('en-US'),
   formatAxis = compact,
   className,
@@ -284,9 +290,10 @@ export function MorphingChart({
   return (
     <section
       className={cn('relative overflow-hidden rounded-xl border border-border bg-card', className)}
-      aria-label={title}
+      aria-label={ariaLabel ?? title}
     >
       <header className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-start sm:justify-between">
+        {heading ? (
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{title}</p>
           <p className="mt-1 font-headline text-xl font-semibold leading-tight tracking-tight text-foreground tabular-nums sm:text-2xl">
@@ -300,6 +307,9 @@ export function MorphingChart({
             )}
           </p>
         </div>
+        ) : (
+          <span className="min-w-0" />
+        )}
         <ShapeSwitch
           value={activeShape}
           position={position}
@@ -317,7 +327,7 @@ export function MorphingChart({
           ref={svgRef}
           role="img"
           tabIndex={0}
-          aria-label={`${title}: ${activeShape}. ${labels.length} points, ${format(total)} in total. Use the arrow keys to read each point.`}
+          aria-label={`${ariaLabel ?? title}: ${activeShape}. ${labels.length} points, ${format(total)} in total. Use the arrow keys to read each point.`}
           viewBox={`0 0 ${width} ${height}`}
           width="100%"
           height={height}
@@ -528,7 +538,7 @@ export function MorphingChart({
 
         {/* Every value is also in a hidden table. */}
         <table className="sr-only">
-          <caption>{title}</caption>
+          <caption>{ariaLabel ?? title}</caption>
           <thead>
             <tr>
               <th scope="col">Period</th>
