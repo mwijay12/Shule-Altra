@@ -841,7 +841,7 @@ class _FieldPainter extends CustomPainter {
             final life = condenseAlpha(age, delay);
             if (life <= 0) continue;
             if (life < 1 && threshold > life) continue;
-            paint.color = _sampleStops(stops, x / (cols - 1)).withValues(alpha: math.min(1, life * 1.6));
+            paint.color = _sampleStops(stops, x / (cols - 1)).withOpacity(math.min(1, life * 1.6));
             canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell), paint);
           }
         }
