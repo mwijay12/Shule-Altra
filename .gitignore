@@ -71,3 +71,6 @@ __pycache__/
 # Local Android Firebase client configuration (never commit downloaded files).
 mobile/shule_altra/.local/
 mobile/shule_altra/google-services.json
+
+# Review artefacts (voice bar PNG renders)
+scripts/demo-smoke/out/

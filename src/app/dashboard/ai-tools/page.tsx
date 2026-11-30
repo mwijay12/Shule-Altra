@@ -2,12 +2,15 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bot, ArrowRight, Send, Sparkles, Loader2, Zap } from 'lucide-react';
+import { ArrowRight, Bot, Sparkles, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { VoiceBar, type VoiceBarState } from '@/components/ai/voice-bar/voice-bar';
 import { useAuth } from '@/hooks/use-auth';
+import { useDictation, useMicrophone, useVoiceAudio } from '@/hooks/use-voice-audio';
 import { answerGuide, GUIDE_PROMPTS, type GuideAnswer } from '@/lib/assistant/guide';
+
+const MAX_QUESTION = 500;
 
 export default function AiToolsPage() {
   const { canAccess } = useAuth();
@@ -19,8 +22,35 @@ export default function AiToolsPage() {
   const [useOnlineAi, setUseOnlineAi] = React.useState(false);
   const [aiMeta, setAiMeta] = React.useState<{ model?: string; key?: string } | null>(null);
 
+  const [voiceState, setVoiceState] = React.useState<VoiceBarState>('idle');
+  const mic = useMicrophone();
+  const dictation = useDictation();
+  const audio = useVoiceAudio(mic.stream);
+
+  const startVoice = async () => {
+    const stream = await mic.start();
+    if (!stream) {
+      // Nothing to listen to: return the bar to idle so the error is the only
+      // thing asking for attention.
+      setVoiceState('idle');
+      return;
+    }
+    // The wave runs on the real microphone even where the browser cannot
+    // transcribe; the hint below the bar says which of the two you have.
+    if (dictation.supported) dictation.start('en-TZ');
+  };
+
+  const endVoice = () => {
+    const dictated = [dictation.finalText, dictation.interimText].filter(Boolean).join(' ').trim();
+    dictation.stop();
+    mic.stop();
+    if (!dictated) return;
+    // What was dictated becomes the prompt, to edit and send.
+    setQuestion((current) => `${current}${current ? ' ' : ''}${dictated}`.trim().slice(0, MAX_QUESTION));
+  };
+
   const ask = async (value: string) => {
-    const text = value.trim().slice(0, 500);
+    const text = value.trim().slice(0, MAX_QUESTION);
     if (!text) return;
     setAsked(text);
     setQuestion('');
@@ -30,35 +60,39 @@ export default function AiToolsPage() {
     const localResult = answerGuide(text, canAccess);
     setAnswer(localResult);
 
-    // If local match was not found or user opted for High-Speed Groq AI:
-    const isGenericFallback = localResult.text.startsWith('Sijaelewa hilo');
-    if (useOnlineAi) {
-      setIsLoadingAi(true);
-      try {
-        const res = await fetch('/api/ai/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: [{ role: 'user', content: text }],
-          }),
-        });
+    if (!useOnlineAi) return;
 
-        const data = await res.json();
-        if (res.ok && data.success && data.content) {
-          setAiAnswer(data.content);
-          setAiMeta({ model: data.model });
-        } else if (typeof data?.error === 'string' && data.error.trim()) {
-          setAiAnswer(data.error);
-        } else if (isGenericFallback) {
-          setAiAnswer('Unable to generate answer at the moment. Please try again.');
-        }
-      } catch (err) {
-        console.error('AI error:', err);
-      } finally {
-        setIsLoadingAi(false);
+    setIsLoadingAi(true);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: text }] }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success && data.content) {
+        setAiAnswer(data.content);
+        setAiMeta({ model: data.model });
+        return;
       }
+      throw new Error(
+        typeof data?.error === 'string' && data.error.trim()
+          ? data.error
+          : 'Unable to generate an answer at the moment. Please try again.',
+      );
+    } catch (error) {
+      // The bar keeps the prompt and shows the reason inline; put it back so the
+      // question is never lost.
+      setQuestion((current) => current || text);
+      throw error;
+    } finally {
+      setIsLoadingAi(false);
     }
   };
+
+  const voiceError = mic.error ?? (dictation.supported ? dictation.error : undefined);
+  const dictationUnavailable = voiceState === 'listening' && !dictation.supported;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
@@ -88,30 +122,43 @@ export default function AiToolsPage() {
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-5">
-          <form
-            className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(event) => {
-              event.preventDefault();
-              ask(question);
+        <CardContent className="space-y-4">
+          <VoiceBar
+            state={voiceState}
+            onStateChange={setVoiceState}
+            value={question}
+            onValueChange={(next) => setQuestion(next.slice(0, MAX_QUESTION))}
+            onSubmit={ask}
+            onVoiceStart={startVoice}
+            onCancel={endVoice}
+            muted={mic.muted}
+            onMutedChange={mic.setMuted}
+            transcript={
+              dictation.finalText
+                ? [dictation.finalText, dictation.interimText].filter(Boolean).join(' ')
+                : dictation.interimText
+            }
+            getLevel={audio.getLevel}
+            getSpectrum={audio.getSpectrum}
+            error={voiceError}
+            placeholder="How do I calculate NECTA division scores, or mark attendance?"
+            labels={{
+              listeningHint: dictation.supported
+                ? 'Speak, then close voice mode. Your words land in the prompt to edit before sending.'
+                : 'The wave follows your microphone. This browser cannot transcribe speech, so type the question instead.',
             }}
-          >
-            <label className="sr-only" htmlFor="guide-question">
-              Your question
-            </label>
-            <Input
-              id="guide-question"
-              value={question}
-              maxLength={500}
-              onChange={(event) => setQuestion(event.target.value)}
-              placeholder="How do I calculate NECTA division scores, or mark attendance?"
-              className="h-12"
-            />
-            <Button type="submit" disabled={!question.trim() || isLoadingAi} className="h-12 gap-2">
-              {isLoadingAi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Ask
-            </Button>
-          </form>
+            className="bg-background"
+          />
+
+          <p className="text-xs text-muted-foreground">
+            Press the microphone to speak, or type. Enter sends, Shift+Enter adds a line
+            {dictation.supported ? ' · dictation stays in this browser until you send.' : '.'}
+          </p>
+          {dictationUnavailable ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              Live dictation needs a browser with speech recognition. The wave still follows your voice.
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
             {GUIDE_PROMPTS.map((prompt) => (
@@ -121,20 +168,31 @@ export default function AiToolsPage() {
                 variant="outline"
                 size="sm"
                 className="h-auto whitespace-normal text-left"
-                onClick={() => ask(prompt)}
+                onClick={() => {
+                  setQuestion(prompt);
+                  void ask(prompt);
+                }}
               >
                 {prompt}
               </Button>
             ))}
           </div>
 
-          <label className="flex items-start gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={useOnlineAi} onChange={event => setUseOnlineAi(event.target.checked)} className="mt-1" /> Use online Groq AI for this question. Do not include student records or sensitive information.</label>
+          <label className="flex items-start gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={useOnlineAi}
+              onChange={(event) => setUseOnlineAi(event.target.checked)}
+              className="mt-1"
+            />
+            Use online Groq AI for this question. Do not include student records or sensitive information.
+          </label>
+
           <div aria-live="polite" aria-atomic="true">
             {(answer || aiAnswer || isLoadingAi) && (
               <div className="space-y-4 rounded-2xl border bg-muted/30 p-5">
                 <p className="text-xs font-semibold text-muted-foreground">You asked: {asked}</p>
 
-                {/* Local guide answer if available and not generic */}
                 {answer && (
                   <div className="space-y-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-primary">System Guide</p>
@@ -168,10 +226,9 @@ export default function AiToolsPage() {
                   </div>
                 )}
 
-                {/* AI generated answer */}
                 {isLoadingAi && (
                   <div className="flex items-center gap-2 pt-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span className="institutional-loader-dot h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
                     <span>Consulting Shule Altra AI via Groq high-speed engine...</span>
                   </div>
                 )}
@@ -183,12 +240,10 @@ export default function AiToolsPage() {
                         <Sparkles className="h-3.5 w-3.5" /> High-Speed AI Insight
                       </span>
                       {aiMeta?.model && (
-                        <span className="text-[11px] text-muted-foreground">
-                          Model: {aiMeta.model}
-                        </span>
+                        <span className="text-[11px] text-muted-foreground">Model: {aiMeta.model}</span>
                       )}
                     </div>
-                    <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed whitespace-pre-wrap">
+                    <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap text-sm leading-relaxed">
                       {aiAnswer}
                     </div>
                   </div>
