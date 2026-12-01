@@ -36,10 +36,13 @@ const webpackAliases = Object.fromEntries(
  *
  * `next dev` and `next build` share `.next` by default, so a build run beside a
  * live dev server deletes the server's manifests and every page starts 500ing.
- * `npm run build` sets this to `.next-build`; dev leaves it unset and keeps
- * `.next`. It is deliberately not called `distDir` in an env var that the dev
- * server would also read, because then both processes would fight over the
- * same directory again.
+ * `npm run build:check` sets this to `.next-check` for exactly that reason; dev
+ * leaves it unset and keeps `.next`.
+ *
+ * `npm run build` deliberately does **not** set it: Vercel's Next.js builder
+ * reads the output from `.next` and fails the deployment when the build wrote
+ * somewhere else. The sandbox problem is a local one, so the workaround is a
+ * local script.
  */
 const buildDir = process.env.NEXT_BUILD_DIR;
 

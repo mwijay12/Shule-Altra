@@ -11,7 +11,14 @@ import { BrandMark } from "@/components/brand/logo"
 import GradientASCII from "@/components/GradientASCII"
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo/account"
 
-export default function LoginPage() {
+/**
+ * `/login` reads `?demo=1`, which opts the route into client-side rendering.
+ * Next requires that read to sit under a Suspense boundary, otherwise the
+ * production build fails prerendering the page (the dev server never says so).
+ * The fallback is the same dark card, so a slow hydration shows the form's
+ * shape rather than a white flash.
+ */
+function LoginForm() {
   const auth = useFirebaseId()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -21,6 +28,7 @@ export default function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const demoRequested = searchParams.get("demo") === "1"
+  const autoDemo = demoRequested && searchParams.get("auto") === "1"
 
   // Every "Open the demo" link on the landing page lands here with `?demo=1`.
   // Filling both fields from the one config file is the difference between a
@@ -41,6 +49,21 @@ export default function LoginPage() {
     })
     return () => unsubscribe()
   }, [auth, router])
+
+  // `?demo=1&auto=1` is the kiosk path: the same public account, signed in
+  // without a tap. It is a flag on a link, never a stored session.
+  const autoRan = React.useRef(false)
+  useEffect(() => {
+    if (!autoDemo || autoRan.current) return
+    autoRan.current = true
+    setLoading(true)
+    signInWithEmailAndPassword(auth, DEMO_EMAIL, DEMO_PASSWORD)
+      .then(() => router.replace("/dashboard"))
+      .catch(() => {
+        setError("The demo account did not open. Fill the credential in by hand.")
+        setLoading(false)
+      })
+  }, [autoDemo, auth, router])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -199,5 +222,19 @@ export default function LoginPage() {
         </form>
       </main>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="grid min-h-screen place-items-center bg-[#090C15] text-sm text-white/50">
+          Loading the sign-in form
+        </div>
+      }
+    >
+      <LoginForm />
+    </React.Suspense>
   )
 }

@@ -3055,6 +3055,9 @@ html[data-scroll-locked] .app-scroll {
 }
 @media (prefers-reduced-motion: reduce) {
   .sd-orb-spin, .sd-orb-breathe { animation: none !important; }
+  /* The period sheet's stacked pages settle by lifting; under reduced motion
+     they already sit where they belong, so there is nothing to animate. */
+  .sd-row[data-active="true"] .sd-row-stack .sd-sheet-mini:nth-child(2) { transition: none; }
   .chart-series-focus .recharts-line-curve,
   .chart-series-focus .recharts-area-area,
   .chart-series-focus .recharts-area-curve,
@@ -4194,11 +4197,4 @@ html[data-scroll-locked] .app-scroll {
   font-size: 9px;
   right: 10px;
   bottom: 7px;
-}
-
-/* Reduced motion: the mini pages are drawings, so they need no animation. */
-@media (prefers-reduced-motion: reduce) {
-  .sd-row[data-active="true"] .sd-row-stack .sd-sheet-mini:nth-child(2) {
-    transition: none;
-  }
 }
