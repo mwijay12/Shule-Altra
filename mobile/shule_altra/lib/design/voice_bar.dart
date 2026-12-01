@@ -1,10 +1,3 @@
-import 'dart:math' as math;
-
-import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
-
-import 'tokens.dart';
-
 /// Voice bar: one hairline composer for typing, listening and thinking, drawn
 /// on an 8x8 Bayer dither lattice.
 ///
@@ -25,6 +18,13 @@ import 'tokens.dart';
 ///    brand hue, and `test/palette_parity_test.dart` holds every colour in the
 ///    app to it.
 library;
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
+
+import 'tokens.dart';
 
 /// Canonical 8x8 ordered dither matrix, values 0..63.
 const List<int> bayer8 = <int>[
