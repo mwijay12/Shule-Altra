@@ -1650,6 +1650,17 @@ html[data-scroll-locked] .app-scroll {
   margin-inline: auto;
   padding: clamp(3.6rem, 8vw, 7rem) var(--gutter);
 }
+/* The scope table and the quote already open on a hairline and carry their own
+   head, so the section above them closes rather than doubles the gap. */
+.sd-section:has(+ .sd-coverage) {
+  padding-bottom: clamp(2rem, 3.6vw, 3.2rem);
+}
+.sd-coverage + .sd-quote {
+  padding-top: clamp(2.4rem, 4.4vw, 3.6rem);
+}
+.sd-quote + .sd-section {
+  padding-top: clamp(2.4rem, 4.4vw, 3.6rem);
+}
 
 .sd-stats {
   display: grid;
@@ -1718,9 +1729,65 @@ html[data-scroll-locked] .app-scroll {
   position: relative;
   border-top: 1.5px solid var(--ink);
 }
+.sd-sheet-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 14px 11px;
+  border-bottom: 1px solid var(--rule);
+}
+.sd-sheet-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.sd-sheet-count b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sd-sheet-count i {
+  font-style: normal;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: hsl(var(--foreground) / 0.42);
+}
+.sd-sheet-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 11.5px;
+  color: hsl(var(--foreground) / 0.78);
+}
+.sd-sheet-title i {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.42);
+}
+.sd-sheet-rule {
+  position: relative;
+  flex: 1;
+  height: 1px;
+  min-width: 40px;
+  background: hsl(var(--border) / 0.9);
+  overflow: hidden;
+}
+.sd-sheet-rule i {
+  position: absolute;
+  inset: 0;
+  background: var(--mark);
+  transform-origin: left center;
+  will-change: transform;
+}
+
 .sd-table-head {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1.05fr) minmax(0, 1.45fr) 168px 26px;
+  grid-template-columns: 112px minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 0.85fr) 128px 54px;
   gap: 16px;
   padding: 10px 10px 10px 14px;
   border-bottom: 1px solid var(--rule);
@@ -1736,7 +1803,7 @@ html[data-scroll-locked] .app-scroll {
 .sd-row {
   position: relative;
   display: grid;
-  grid-template-columns: 128px minmax(0, 1.05fr) minmax(0, 1.45fr) 168px 26px;
+  grid-template-columns: 112px minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 0.85fr) 128px 54px;
   gap: 16px;
   align-items: center;
   padding: clamp(14px, 1.9vw, 24px) 10px clamp(14px, 1.9vw, 24px) 14px;
@@ -1745,6 +1812,97 @@ html[data-scroll-locked] .app-scroll {
   text-decoration: none;
   overflow: hidden;
   transition: background 0.4s var(--ease);
+}
+.sd-row-link {
+  /* The row's first three cells belong to one link, so it spans them and
+     borrows their tracks with subgrid, falling back to the same widths. */
+  grid-column: 1 / span 3;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 0.9fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+@supports (grid-template-columns: subgrid) {
+  .sd-row-link {
+    grid-template-columns: subgrid;
+  }
+}
+.sd-row-link .sd-row-time,
+.sd-row-link .sd-row-title,
+.sd-row-link .sd-row-meta {
+  min-width: 0;
+}
+.sd-row-link:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 6px;
+  border-radius: 2px;
+}
+.sd-row-doc {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sd-row-doc-name {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.72);
+}
+.sd-row-doc-open {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 2px;
+  font-size: 11.5px;
+  color: hsl(var(--foreground) / 0.62);
+  text-decoration: none;
+  border-bottom: 1px solid hsl(var(--border) / 0.9);
+  transition: color 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+.sd-row-doc-open:hover,
+.sd-row-doc-open:focus-visible {
+  color: var(--mark);
+  border-color: var(--mark);
+}
+.sd-row-doc-open:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+/* Two pages slightly off-square, the way a stack of paper sits on a desk. */
+.sd-row-stack {
+  position: relative;
+  display: block;
+  justify-self: end;
+  width: 46px;
+  height: 58px;
+}
+.sd-row-stack .sd-sheet-mini {
+  position: absolute;
+  inset: 0;
+}
+.sd-row-stack .sd-sheet-mini:nth-child(1) {
+  transform: rotate(-5deg) translate(-3px, 2px);
+  opacity: 0.55;
+}
+.sd-row-stack .sd-sheet-mini:nth-child(2) {
+  transform: rotate(2.5deg);
+  background: hsl(var(--card));
+  box-shadow: 0 8px 18px -14px hsl(var(--foreground) / 0.9);
+}
+.sd-row[data-active="true"] .sd-row-stack .sd-sheet-mini:nth-child(2) {
+  transform: rotate(0deg) translateY(-2px);
+  transition: transform 0.45s var(--ease);
+}
+.sd-row[data-active="true"] .sd-row-doc-open {
+  color: var(--mark);
+  border-color: var(--mark);
 }
 .sd-row-time {
   display: flex;
@@ -1843,6 +2001,15 @@ html[data-scroll-locked] .app-scroll {
 }
 .sd-row[data-active="true"] .sd-row-index {
   color: var(--system);
+}
+/* The period the page is at: same rule, drawn at half weight, so scrolling
+   leaves a mark without competing with the pointer. */
+.sd-row[data-reading="true"]:not([data-active="true"]) .sd-row-pen {
+  transform: scaleX(0.34);
+  transition: transform 0.7s var(--ease);
+}
+.sd-row[data-reading="true"] .sd-row-index {
+  color: var(--mark);
 }
 
 .sd-table-preview {
@@ -2554,8 +2721,16 @@ html[data-scroll-locked] .app-scroll {
   }
   .sd-table-head,
   .sd-row {
-    grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.2fr) 148px 22px;
+    grid-template-columns: 92px minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.8fr) 112px 44px;
     gap: 12px;
+  }
+  .sd-row-link {
+    grid-template-columns: 92px minmax(0, 0.9fr) minmax(0, 1.2fr);
+    gap: 12px;
+  }
+  .sd-row-stack {
+    width: 38px;
+    height: 48px;
   }
   .sd-footer-grid {
     grid-template-columns: 1fr 1fr;
@@ -2623,16 +2798,34 @@ html[data-scroll-locked] .app-scroll {
   }
   .sd-table-head,
   .sd-row {
-    grid-template-columns: 92px minmax(0, 1fr) 132px;
+    grid-template-columns: 76px minmax(0, 1fr) 96px;
     gap: 10px;
+    align-items: start;
+  }
+  .sd-row-link {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
   }
   .sd-table-head span:nth-child(3),
+  .sd-table-head span:nth-child(5),
   .sd-row-meta,
-  .sd-row-arrow {
+  .sd-row-stack {
     display: none;
   }
+  /* No column for "today" under 760px, so the figure joins the document cell. */
   .sd-row-stat {
-    font-size: 13px;
+    display: none;
+  }
+  .sd-row-doc-name {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+  .sd-row-doc-open {
+    min-height: 44px;
+  }
+  .sd-sheet-title i {
+    display: none;
   }
   .sd-docs {
     grid-template-columns: minmax(0, 1fr);
@@ -3824,4 +4017,188 @@ html[data-scroll-locked] .app-scroll {
   font-size: 11px;
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.5);
+}
+
+/* ── the paper, in miniature ────────────────────────────────────────────────
+   Each period prints one document, and the row shows it as a drawn page: head,
+   nine ruled lines, a foot. The variant (`data-kind`) is what makes it a
+   register instead of a fee statement: ticks, a total, a grid, a grade column.
+   Drawn in hairlines so it reads at 46px and prints. */
+
+.sd-sheet-mini {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 5px 5px 4px;
+  border: 1px solid hsl(var(--foreground) / 0.22);
+  border-radius: 2px;
+  background: hsl(var(--paper) / 0.96);
+  overflow: hidden;
+}
+.sd-sheet-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.3);
+}
+.sd-sheet-mini-head i {
+  display: block;
+  height: 2px;
+  background: hsl(var(--foreground) / 0.55);
+}
+.sd-sheet-mini-head i:first-child {
+  width: 45%;
+}
+.sd-sheet-mini-head i:last-child {
+  width: 18%;
+  background: var(--mark);
+}
+.sd-sheet-mini-body {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  overflow: hidden;
+}
+.sd-sheet-mini-line {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.sd-sheet-mini-line i {
+  display: block;
+  height: 1px;
+  background: hsl(var(--foreground) / 0.26);
+}
+.sd-sheet-mini-line i:first-child {
+  flex: 1;
+}
+.sd-sheet-mini-line i:last-child {
+  width: 22%;
+  background: hsl(var(--foreground) / 0.38);
+}
+.sd-sheet-mini-foot {
+  display: block;
+  height: 1px;
+  background: hsl(var(--foreground) / 0.35);
+}
+.sd-sheet-mini-no {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-family: var(--mono);
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  color: hsl(var(--foreground) / 0.4);
+}
+
+/* 0 · attendance register: an empty box on the right of each line. */
+.sd-sheet-mini[data-kind="0"] .sd-sheet-mini-line i:last-child {
+  width: 5px;
+  height: 5px;
+  border: 1px solid hsl(var(--foreground) / 0.45);
+  background: transparent;
+  border-radius: 1px;
+}
+.sd-sheet-mini[data-kind="0"] .sd-sheet-mini-line:nth-child(3) i:last-child {
+  border-color: var(--mark);
+  background: var(--mark);
+}
+
+/* 1 · class ranking: the last line is a total, drawn darker and full width. */
+.sd-sheet-mini[data-kind="1"] .sd-sheet-mini-line:last-child i {
+  background: hsl(var(--foreground) / 0.6);
+  height: 2px;
+}
+.sd-sheet-mini[data-kind="1"] .sd-sheet-mini-line:last-child i:first-child {
+  flex: 0 0 60%;
+}
+
+/* 2 · fee statement: an amount column, right-aligned and shorter. */
+.sd-sheet-mini[data-kind="2"] .sd-sheet-mini-line i:first-child {
+  flex: 0 0 52%;
+}
+.sd-sheet-mini[data-kind="2"] .sd-sheet-mini-line i:last-child {
+  margin-left: auto;
+  width: 30%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 · timetable: a five by four grid of periods. */
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-body {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line {
+  display: block;
+  height: 100%;
+  min-height: 5px;
+  border: 1px solid hsl(var(--foreground) / 0.18);
+  border-radius: 1px;
+}
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line i {
+  display: none;
+}
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line:nth-child(2),
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line:nth-child(7),
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line:nth-child(9) {
+  background: hsl(var(--foreground) / 0.16);
+}
+.sd-sheet-mini[data-kind="3"] .sd-sheet-mini-line:nth-child(4) {
+  background: var(--mark);
+  opacity: 0.55;
+}
+
+/* 4 · report card: a grade column, one mark per subject. */
+.sd-sheet-mini[data-kind="4"] .sd-sheet-mini-line i:last-child {
+  width: 8px;
+  height: 4px;
+  background: hsl(var(--foreground) / 0.3);
+}
+.sd-sheet-mini[data-kind="4"] .sd-sheet-mini-line:nth-child(1) i:last-child,
+.sd-sheet-mini[data-kind="4"] .sd-sheet-mini-line:nth-child(2) i:last-child,
+.sd-sheet-mini[data-kind="4"] .sd-sheet-mini-line:nth-child(5) i:last-child {
+  background: var(--mark);
+}
+
+/* 5 · security statement: prose, so fewer and longer lines. */
+.sd-sheet-mini[data-kind="5"] .sd-sheet-mini-body {
+  gap: 4px;
+}
+.sd-sheet-mini[data-kind="5"] .sd-sheet-mini-line i:last-child {
+  display: none;
+}
+.sd-sheet-mini[data-kind="5"] .sd-sheet-mini-line:nth-child(4) i:first-child,
+.sd-sheet-mini[data-kind="5"] .sd-sheet-mini-line:nth-child(8) i:first-child {
+  flex: 0 0 62%;
+}
+
+/* The floating preview: the same page, readable size. */
+.sd-table-preview .sd-sheet-mini {
+  border-radius: 3px;
+  padding: 12px 12px 10px;
+  gap: 7px;
+  box-shadow: 0 30px 60px -40px hsl(var(--foreground) / 0.85);
+}
+.sd-table-preview .sd-sheet-mini-head i {
+  height: 3px;
+}
+.sd-table-preview .sd-sheet-mini-line i {
+  height: 1.5px;
+}
+.sd-table-preview .sd-sheet-mini-no {
+  font-size: 9px;
+  right: 10px;
+  bottom: 7px;
+}
+
+/* Reduced motion: the mini pages are drawings, so they need no animation. */
+@media (prefers-reduced-motion: reduce) {
+  .sd-row[data-active="true"] .sd-row-stack .sd-sheet-mini:nth-child(2) {
+    transition: none;
+  }
 }

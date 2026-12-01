@@ -31,7 +31,20 @@ const webpackAliases = Object.fromEntries(
   ])
 );
 
+/**
+ * Where `next build` writes, when the caller asks for somewhere else.
+ *
+ * `next dev` and `next build` share `.next` by default, so a build run beside a
+ * live dev server deletes the server's manifests and every page starts 500ing.
+ * `npm run build` sets this to `.next-build`; dev leaves it unset and keeps
+ * `.next`. It is deliberately not called `distDir` in an env var that the dev
+ * server would also read, because then both processes would fight over the
+ * same directory again.
+ */
+const buildDir = process.env.NEXT_BUILD_DIR;
+
 const nextConfig: NextConfig = {
+  ...(buildDir ? { distDir: buildDir } : {}),
   // Allows the hosted preview proxy (and localhost) to load the dev server
   allowedDevOrigins: ['*.e2b.app', '*.arena.ai', 'localhost', '127.0.0.1'],
   // Documents live outside `public/` on purpose (see src/lib/documents/registry.ts),

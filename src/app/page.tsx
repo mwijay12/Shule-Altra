@@ -37,6 +37,7 @@ import {
   Users,
 } from "lucide-react"
 import { COMPANY, PRODUCT } from "@/lib/company"
+import { structuredData } from "@/lib/structured-data"
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo/account"
 
 /**
@@ -282,6 +283,16 @@ function Landing() {
 
   return (
     <div className="landing" data-motion={on ? "on" : "off"} data-font={content.font}>
+      {/*
+        What the page says, in the format a search engine reads. Mounted in the
+        client tree rather than as a server-only script so it renders with the
+        same facts the visible page does; it carries no offers and no rating.
+      */}
+      <script
+        type="application/ld+json"
+        // A static object built from local constants, never user input.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData()) }}
+      />
       {/* The landing scrolls the window, so no wrapper is passed. */}
       <SmoothScroll enabled={on} />
       {!ready && <LandingLoader onDone={() => setReady(true)} />}

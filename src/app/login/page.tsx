@@ -2,13 +2,14 @@
 
 import * as React from "react"
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Lock, Mail, ChevronRight, Loader2, AlertCircle } from "lucide-react"
 import { useAuth as useFirebaseId } from "@/firebase"
 import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth"
 import { signInWithGoogle, googleSignInError } from "@/hooks/use-auth"
 import { BrandMark } from "@/components/brand/logo"
 import GradientASCII from "@/components/GradientASCII"
+import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo/account"
 
 export default function LoginPage() {
   const auth = useFirebaseId()
@@ -18,6 +19,19 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const demoRequested = searchParams.get("demo") === "1"
+
+  // Every "Open the demo" link on the landing page lands here with `?demo=1`.
+  // Filling both fields from the one config file is the difference between a
+  // button that works and a visitor retyping a credential they cannot select
+  // on a phone. `?demo=1&auto=1` signs in without a tap, for a kiosk or a
+  // projector; it is the same public account either way.
+  useEffect(() => {
+    if (!demoRequested) return
+    setEmail((current) => current || DEMO_EMAIL)
+    setPassword((current) => current || DEMO_PASSWORD)
+  }, [demoRequested])
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -104,7 +118,7 @@ export default function LoginPage() {
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="Official school email"
+              placeholder={demoRequested ? DEMO_EMAIL : "Official school email"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -118,7 +132,7 @@ export default function LoginPage() {
               id="password"
               type="password"
               autoComplete="current-password"
-              placeholder="Password"
+              placeholder={demoRequested ? "Demo password" : "Password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -134,6 +148,13 @@ export default function LoginPage() {
               <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
               <span>{error}</span>
             </div>
+          )}
+
+          {demoRequested && (
+            <p className="text-[11px] leading-relaxed text-white/45">
+              Demo school filled in from the landing page: {DEMO_EMAIL}. It opens invented data
+              only, and nothing you type is stored.
+            </p>
           )}
 
           <div className="space-y-3 pt-2">

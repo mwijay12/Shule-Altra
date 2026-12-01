@@ -6,6 +6,11 @@
  * Four documents, each a real file generated from the demo school. Cards tilt
  * under the pointer (max 6°, never more, the register is a serious object) and
  * carry a wax-seal style "generated" stamp that presses in on hover.
+ *
+ * Every card opens its own PDF. The three role-gated ones are the same files
+ * the dashboard prints, served through `/printables`, which checks the session
+ * and the role before it streams a byte — the signed-out visitor is sent to the
+ * demo sign-in instead of getting a 404 they would read as a broken product.
  */
 
 import * as React from "react"
@@ -18,7 +23,10 @@ type Doc = {
   stat: string
   file: string
   note: string
-  /** `signed-in` documents are not public files, the role gate decides */
+  /**
+   * `signed-in` files go through the role gate in `/api/documents`, which asks
+   * for the demo credential rather than returning a document to a stranger.
+   */
   access: "public" | "signed-in"
 }
 
@@ -26,8 +34,8 @@ const DOCUMENTS: Doc[] = [
   {
     name: "Fee statement",
     meta: "Financial · per learner",
-    stat: "4 pages",
-    file: "/login?demo=1",
+    stat: "Live PDF",
+    file: "/printables/fee-statement.pdf",
     note: "140 movements, running balance, verification status.",
     access: "signed-in",
   },
@@ -35,7 +43,7 @@ const DOCUMENTS: Doc[] = [
     name: "Report card",
     meta: "Academic · NECTA",
     stat: "Division I–IV",
-    file: "/login?demo=1",
+    file: "/printables/report-card.pdf",
     note: "Grade points, class position, teacher and head remarks.",
     access: "signed-in",
   },
@@ -51,7 +59,7 @@ const DOCUMENTS: Doc[] = [
     name: "Master sheet",
     meta: "Academic · whole cohort",
     stat: "7 pages",
-    file: "/login?demo=1",
+    file: "/printables/class-ranking.pdf",
     note: "150 learners by subject code, totals and averages.",
     access: "signed-in",
   },
@@ -94,8 +102,8 @@ function DocCard({ doc, index, motionOn }: { doc: Doc; index: number; motionOn: 
       ref={ref}
       className="sd-doc"
       href={doc.file}
-      target={doc.access === "public" ? "_blank" : undefined}
-      rel={doc.access === "public" ? "noreferrer" : undefined}
+      target="_blank"
+      rel="noreferrer"
       style={{ transitionDelay: `${index * 30}ms` }}
     >
       <span className="sd-doc-glow" aria-hidden />
@@ -112,7 +120,7 @@ function DocCard({ doc, index, motionOn }: { doc: Doc; index: number; motionOn: 
             <>Open ↗</>
           ) : (
             <>
-              <Lock className="h-3 w-3" strokeWidth={2} aria-hidden /> Role-scoped
+              <Lock className="h-3 w-3" strokeWidth={2} aria-hidden /> Demo credential
             </>
           )}
         </span>

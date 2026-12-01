@@ -134,7 +134,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
       label: '09:10 — period two',
       title: 'Six periods,',
       accent: 'one timetable',
-      note: 'The product, read the way a school reads it. Point at a period — it opens onto the photograph that belongs to it.',
+      note: 'The product, read the way a school reads it. Six periods, each naming the paper it produces: point at one and the sheet it prints comes up beside it, ready to open.',
     },
     day: { label: '11:20 — period four', title: 'One day becomes', accent: 'one record', note: '' },
     documents: {
