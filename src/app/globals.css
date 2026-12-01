@@ -1996,31 +1996,190 @@ html[data-scroll-locked] .app-scroll {
   line-height: 1.68;
   color: hsl(var(--foreground) / 0.66);
 }
-.sd-step-detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+.sd-step-evidence {
+  margin: 18px 0 0;
+  max-width: 40ch;
 }
-.sd-step-detail li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 11px 6px 9px;
+
+/* ── the artefact under each beat ───────────────────────────────────────────
+   A document, not a badge: one hairline box, a mono header, rows on 1px rules.
+   No shadow, no rounding beyond the page's own 2px, nothing to decorate. */
+
+.sd-artefact {
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 2px;
+  background: hsl(var(--card) / 0.72);
+}
+.sd-artefact-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.sd-artefact-title {
+  color: hsl(var(--foreground) / 0.85);
+  font-weight: 600;
+}
+.sd-artefact-meta {
+  color: hsl(var(--foreground) / 0.5);
+  white-space: nowrap;
+}
+.sd-artefact-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.sd-artefact-table th,
+.sd-artefact-table td {
+  padding: 7px 12px;
+  text-align: left;
+  font-weight: 400;
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+}
+.sd-artefact-table thead th {
   font-family: var(--mono);
   font-size: 8.5px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.5);
+}
+.sd-artefact-table tbody th {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--foreground) / 0.8);
+}
+.sd-artefact-table tfoot th,
+.sd-artefact-table tfoot td {
+  border-bottom: none;
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.9);
+}
+.sd-artefact-table tbody tr:last-child th,
+.sd-artefact-table tbody tr:last-child td {
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+}
+.sd-artefact-marks th,
+.sd-artefact-marks td {
+  padding: 6px 12px;
+}
+.sd-artefact-marks tbody th {
+  display: table-cell;
+}
+.sd-artefact-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right !important;
+}
+.sd-artefact-marks thead th:nth-child(n + 2),
+.sd-artefact-marks tbody td,
+.sd-artefact-marks tfoot td {
+  text-align: right;
+}
+.sd-artefact-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.02em;
+  color: hsl(var(--foreground) / 0.6);
+}
+.sd-artefact-mark {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: hsl(var(--foreground) / 0.62);
 }
-.sd-step-detail li::before {
-  content: "✓";
-  color: var(--forest);
-  font-size: 9px;
+.sd-artefact-mark[data-mark="absent"] {
+  color: hsl(var(--destructive));
+}
+.sd-artefact-mark[data-mark="late"] {
+  color: hsl(var(--foreground) / 0.9);
+}
+.sd-artefact-mark[data-mark="late"]::after {
+  content: " ·";
+}
+.sd-artefact-rows {
+  margin: 0;
+  padding: 4px 12px 2px;
+}
+.sd-artefact-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+  font-size: 11.5px;
+}
+.sd-artefact-rows > div:last-child {
+  border-bottom: none;
+}
+.sd-artefact-rows dt {
+  color: hsl(var(--foreground) / 0.55);
+}
+.sd-artefact-rows dd {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.85);
+}
+.sd-artefact-total dt,
+.sd-artefact-total dd {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+.sd-artefact-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding: 9px 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+  color: hsl(var(--foreground) / 0.72);
+}
+.sd-artefact-key {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.45);
+}
+.sd-artefact-value {
+  text-align: right;
+}
+.sd-artefact-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.38);
+}
+.sd-artefact-note {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-artefact {
+    transition: none;
+  }
 }
 
 /* ── 14:00 · the paper ─────────────────────────────────────────────────── */

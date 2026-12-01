@@ -7,18 +7,25 @@
  * the right. As each moment crosses the middle of the viewport the photograph
  * changes and the red pen line advances, so scrolling feels like turning a page
  * of the register rather than moving through a stack of sections.
+ *
+ * Under each moment sits the document that moment actually produces: the
+ * register sheet, the marks matrix, the receipt. The numbers used to be pills
+ * ("900 entries this term") that a reader had to take on trust; a document can
+ * be read.
  */
 
 import * as React from "react"
 import { LandingImage as Image } from "./image"
 import { useLandingContent } from "./content-provider"
+import { MarksArtefact, ReceiptArtefact, RegisterArtefact } from "./day-artefacts"
 
 type Beat = {
   time: string
   label: string
   title: string
   body: string
-  detail: string[]
+  /** The document this beat produces. It is the proof, not a claim. */
+  artefact: React.ReactNode
   image: string
   alt: string
 }
@@ -30,7 +37,7 @@ const BEATS: Beat[] = [
     title: "The register is taken once, and it holds.",
     body:
       "Form masters mark the morning register on a phone or at the office machine. Absence streaks, boarding status and the parent contact all attach to the same learner record — no second list, no afternoon reconciliation.",
-    detail: ["900 entries this term", "90.1% presence", "Absence streak flagged for follow-up"],
+    artefact: <RegisterArtefact />,
     image: "/landing/hero-classroom.jpg",
     alt: "Students writing at their desks in the morning",
   },
@@ -40,7 +47,7 @@ const BEATS: Beat[] = [
     title: "Marks land in the matrix, not in a drawer.",
     body:
       "A teacher enters a score once. It becomes a grade point, a subject average, a class position and a division on the NECTA matrix — the same number, read four ways, all of it printable the moment the head asks.",
-    detail: ["2,932 scores this term", "CSEE matrices · Form 1–4", "Division I–IV with class rank"],
+    artefact: <MarksArtefact />,
     image: "/landing/paper-stack.jpg",
     alt: "Marked papers stacked on a green wooden desk",
   },
@@ -50,7 +57,7 @@ const BEATS: Beat[] = [
     title: "The day closes with the books already balanced.",
     body:
       "Every payment that came in — ClickPesa, Beem, bank, cash desk — is matched to a learner and written to the ledger before the gate closes. The fee statement the bursar prints at 16:05 is the one the parent receives.",
-    detail: ["140 movements reconciled", "TZS 61.0M collected", "Control number per learner"],
+    artefact: <ReceiptArtefact />,
     image: "/landing/hands-ledger.jpg",
     alt: "A bursar writing entries in the fee ledger",
   },
@@ -137,11 +144,7 @@ export function DayStory() {
             </span>
             <h3 className="sd-step-title">{beat.title}</h3>
             <p className="sd-step-body">{beat.body}</p>
-            <ul className="sd-step-detail">
-              {beat.detail.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+            <div className="sd-step-evidence">{beat.artefact}</div>
           </li>
         ))}
       </ol>
