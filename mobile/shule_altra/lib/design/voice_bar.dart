@@ -128,8 +128,16 @@ double crest(
   }
 }
 
+/// One onset ring travelling out from where a sound started.
+class CrestRipple {
+  const CrestRipple(this.x, this.born);
+
+  final double x;
+  final double born;
+}
+
 /// A crest plus any travelling onset ripples, still in 0..1.
-double crestWithRipples(double base, double u, List<_Ripple> ripples, double now) {
+double crestWithRipples(double base, double u, List<CrestRipple> ripples, double now) {
   if (ripples.isEmpty) return base;
   var total = base;
   for (final ripple in ripples) {
@@ -141,12 +149,6 @@ double crestWithRipples(double base, double u, List<_Ripple> ripples, double now
     total += ring * 0.32 * (1 - age / 0.9);
   }
   return _clamp01(total);
-}
-
-class _Ripple {
-  _Ripple(this.x, this.born);
-  final double x;
-  final double born;
 }
 
 class _WordFlight {
@@ -315,7 +317,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
   late final FocusNode _focusNode;
   late final Ticker _ticker;
   final _RepaintClock _clock = _RepaintClock();
-  final List<_Ripple> _ripples = <_Ripple>[];
+  final List<CrestRipple> _ripples = <CrestRipple>[];
   final List<_WordFlight> _flights = <_WordFlight>[];
 
   VoiceBarState _innerState = VoiceBarState.idle;
@@ -416,8 +418,8 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
 
   void _pulse() {
     _ripples
-      ..add(_Ripple(0.12, _clock.value))
-      ..add(_Ripple(0.5, _clock.value + 0.05));
+      ..add(CrestRipple(0.12, _clock.value))
+      ..add(CrestRipple(0.5, _clock.value + 0.05));
     _clock.notify();
   }
 
@@ -547,10 +549,12 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                 child: Text.rich(
                   TextSpan(
                     style: TextStyle(fontSize: 13, height: 1.35, color: _mutedText),
-                    children: widget.transcript
-                        .split(RegExp(r'\s+'))
-                        .where((word) => word.isNotEmpty)
-                        .map((word) => TextSpan(text: '$word ')),
+                    children: <InlineSpan>[
+                      for (final word in widget.transcript
+                          .split(RegExp(r'\s+'))
+                          .where((word) => word.isNotEmpty))
+                        TextSpan(text: '$word '),
+                    ],
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -749,7 +753,7 @@ class _VoiceField extends StatelessWidget {
   final bool muted;
   final _RepaintClock clock;
   final double devicePixelRatio;
-  final List<_Ripple> ripples;
+  final List<CrestRipple> ripples;
   final List<_WordFlight> flights;
   final Color ink;
   final double cellSize;
@@ -799,7 +803,7 @@ class _FieldPainter extends CustomPainter {
   final bool muted;
   final _RepaintClock clock;
   final double devicePixelRatio;
-  final List<_Ripple> ripples;
+  final List<CrestRipple> ripples;
   final List<_WordFlight> flights;
   final Color ink;
   final double cellSize;
@@ -873,7 +877,8 @@ class _FieldPainter extends CustomPainter {
             final life = condenseAlpha(age, delay);
             if (life <= 0) continue;
             if (life < 1 && threshold > life) continue;
-            paint.color = _sampleStops(stops, x / (cols - 1)).withOpacity(math.min(1, life * 1.6));
+            final base = _sampleStops(stops, x / (cols - 1));
+            paint.color = base.withValues(alpha: math.min(1, life * 1.6));
             canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell), paint);
           }
         }
