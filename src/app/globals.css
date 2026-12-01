@@ -2843,3 +2843,46 @@ html[data-scroll-locked] .app-scroll {
     color: inherit;
   }
 }
+
+/* ----------------------------------------------------------------------------
+   Reduced motion, collected.
+   Kept as the last block in this file so one place answers "what still moves
+   when motion is not wanted", and so a check can read the whole answer instead
+   of only the final fragment of it.
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  /* The spinning orb becomes a still mark. */
+  .sd-orb-spin,
+  .sd-orb-breathe {
+    animation: none !important;
+  }
+
+  /* Series emphasis changes without a transition. */
+  .chart-series-focus .recharts-line-curve,
+  .chart-series-focus .recharts-area-area,
+  .chart-series-focus .recharts-area-curve,
+  .chart-series-focus .recharts-pie-sector .recharts-sector {
+    transition: none;
+  }
+
+  /* The morphing chart lands on the chosen shape instead of travelling to it. */
+  .mc-thumb {
+    transition: none !important;
+  }
+
+  /* The still voice bar: no loop, no comets, no condensing. */
+  .vb-comet,
+  .vb-waist,
+  .vb-thinking-label,
+  .vb-word,
+  .vb-caret-tick {
+    animation: none !important;
+  }
+  .vb-comet {
+    display: none;
+  }
+  .vb-thinking-label {
+    background: none;
+    color: inherit;
+  }
+}

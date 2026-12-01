@@ -16,7 +16,10 @@
  */
 
 import * as React from 'react';
+import { motion, useInView } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { EASE_OUT_QUART } from '@/lib/motion/tokens';
+import { GlidingTooltip } from '@/components/motion/chart-interaction';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import {
   DEFAULT_PLOT,
@@ -60,9 +63,21 @@ export type MorphingChartProps = {
   /** A secondary series drawn faintly behind the marks, e.g. the target. */
   reference?: number;
   referenceLabel?: string;
+  /** A second measured series (pending), drawn as a dashed thread from its values. */
+  secondary?: readonly number[];
+  secondaryLabel?: string;
+  /** Dim this chart while another surface owns the pointer; 1 keeps it lit. */
+  dimmed?: number;
+  /** Mount only once on screen, so the entrance is actually seen. */
+  defer?: boolean;
   /** The mark ink; defaults to the primary action colour. */
   color?: string;
-  /** Extra rows under the chart; the page's own ledger legend. */
+  /**
+   * Show the newest value in a tooltip that glides from mark to mark. Off by
+   * default, because the chart already prints the reading above the plot.
+   */
+  tooltip?: boolean;
+  /** Extra rows under the chart; the page's own legend. */
   footer?: React.ReactNode;
 };
 
@@ -92,6 +107,11 @@ export function MorphingChart({
   height = 232,
   reference,
   referenceLabel,
+  secondary,
+  secondaryLabel,
+  dimmed = 1,
+  defer = false,
+  tooltip = false,
   color,
   footer,
 }: MorphingChartProps) {
@@ -101,6 +121,7 @@ export function MorphingChart({
   const [width, setWidth] = React.useState(640);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
   const svgRef = React.useRef<SVGSVGElement | null>(null);
+  const [box, setBox] = React.useState<{ width: number; height: number }>({ width: 0, height: 0 });
   const [hover, setHover] = React.useState<number | null>(null);
   const [reading, setReading] = React.useState<number | null>(null);
 
@@ -186,6 +207,45 @@ export function MorphingChart({
   const lineFull = monotonePath(points);
   const curveXs = points.map((point) => point.x);
   const curveYs = points.map((point) => point.y);
+
+  // The second measured series shares the same x positions and the same axis.
+  const secondaryPoints = React.useMemo(() => {
+    if (!secondary || secondary.length === 0) return null;
+    const safe = values.map((value, index) => {
+      const next = secondary[index];
+      return Number.isFinite(next) ? Math.max(0, next as number) : Math.max(0, value);
+    });
+    const top = niceMax([...values, ...safe]);
+    return points.map((point, index) => ({
+      index,
+      x: point.x,
+      value: safe[index],
+      y: extent.bottom - (safe[index] / Math.max(1, top)) * (extent.bottom - extent.top),
+    }));
+  }, [secondary, values, points, extent]);
+
+  // Deferred mount: the marks appear when the card is on screen, so the
+  // entrance is seen rather than played to an empty viewport.
+  const seen = useInView(wrapRef, { once: true, amount: 0.2 });
+  const ready = !defer || reduceMotion || seen;
+
+  // Where the gliding tooltip sits, measured from the svg's own box.
+  const measure = React.useCallback(() => {
+    const node = svgRef.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) setBox({ width: rect.width, height: rect.height });
+  }, []);
+
+  React.useLayoutEffect(() => {
+    measure();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure, width]);
+
+  const shownIndex = shown !== null && points[shown] ? shown : null;
+  const tooltipAnchor = shownIndex !== null && box.width > 0 ? points[shownIndex] : null;
 
   const choose = (next: ChartShape) => {
     if (next === activeShape) return;
@@ -294,9 +354,11 @@ export function MorphingChart({
   const markColor = color ?? 'hsl(var(--primary))';
 
   return (
-    <section
+    <motion.section
       className={cn('relative overflow-hidden rounded-xl border border-border bg-card', className)}
       aria-label={ariaLabel ?? title}
+      animate={{ opacity: dimmed }}
+      transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE_OUT_QUART }}
     >
       <header className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-start sm:justify-between">
         {heading ? (
@@ -329,6 +391,7 @@ export function MorphingChart({
       </header>
 
       <div ref={wrapRef} className="relative mt-2 px-1 pb-2">
+        {ready ? (
         <svg
           ref={svgRef}
           role="img"
@@ -342,6 +405,7 @@ export function MorphingChart({
           onPointerLeave={() => setHover(null)}
           onKeyDown={onKeyDown}
           onBlur={() => setReading(null)}
+          onPointerEnter={measure}
         >
           {/* Grid: three hairlines and the axis. */}
           {[0, 0.5, 1].map((fraction) => {
@@ -455,6 +519,19 @@ export function MorphingChart({
             <path d={areaPath(points, baseline)} fill="url(#chart-wash)" fillOpacity={frame.fill} stroke="none" />
           ) : null}
 
+          {/* The second measured series: a dashed thread, always under the marks. */}
+          {secondaryPoints ? (
+            <path
+              d={monotonePath(secondaryPoints)}
+              fill="none"
+              stroke="hsl(var(--accent))"
+              strokeWidth={1.6}
+              strokeDasharray="5 4"
+              strokeLinecap="round"
+              opacity={0.85}
+            />
+          ) : null}
+
           {/* The thread, drawn as an exact cut of the curve. */}
           {frame.thread > 0.01 ? (
             <>
@@ -534,6 +611,29 @@ export function MorphingChart({
             </text>
           ))}
         </svg>
+        ) : (
+          <div aria-hidden="true" style={{ height }} />
+        )}
+
+        {/* The newest value, on a spring, only where the surface asks for it. */}
+        {tooltip && tooltipAnchor ? (
+          <GlidingTooltip
+            active
+            payload={[
+              {
+                name: secondary ? `verified · ${secondaryLabel ?? 'second series'}` : 'value',
+                value: points[shownIndex!].value,
+              },
+            ]}
+            label={shownTitle}
+            formatter={(value) => format(value)}
+            coordinate={{
+              x: (tooltipAnchor.x / Math.max(1, width)) * box.width,
+              y: (tooltipAnchor.y / Math.max(1, height)) * box.height,
+            }}
+            viewBox={{ x: 0, y: 0, width: box.width, height: box.height }}
+          />
+        ) : null}
 
         {/* The reading is announced; the marks are a picture. */}
         <p aria-live="polite" className="sr-only">
@@ -561,7 +661,7 @@ export function MorphingChart({
           </tbody>
         </table>
       </div>
-    </section>
+    </motion.section>
   );
 }
 
@@ -593,9 +693,12 @@ function ShapeSwitch({
   // One tab stop for the group; the arrow keys move the shape, Home/End go to
   // the ends, exactly as a radio group is meant to behave.
   React.useEffect(() => {
-    const node = groupRef.current;
-    if (!node) return;
-    const buttons = () => Array.from(node.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    const group = groupRef.current;
+    if (!group) return;
+    const buttons = () => {
+      const found = group.querySelectorAll('[role="radio"]');
+      return Array.from(found) as HTMLButtonElement[];
+    };
     const focus = () => {
       const current = buttons().find((button) => button.getAttribute('aria-checked') === 'true');
       current?.focus();
@@ -614,8 +717,8 @@ function ShapeSwitch({
         window.requestAnimationFrame(focus);
       }
     };
-    node.addEventListener('keydown', onKeyDown);
-    return () => node.removeEventListener('keydown', onKeyDown);
+    group.addEventListener('keydown', onKeyDown);
+    return () => group.removeEventListener('keydown', onKeyDown);
   }, [value, onChange]);
 
   return (
@@ -634,7 +737,8 @@ function ShapeSwitch({
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0.5 left-0.5 rounded-[6px] bg-card shadow-sm"
+        data-thumb="true"
+        className="mc-thumb absolute inset-y-0.5 left-0.5 rounded-[6px] bg-card shadow-sm"
         style={{
           width: `calc((100% - 4px) / 3)`,
           transform: `translateX(${(position / 2) * 200}%)`,

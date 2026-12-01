@@ -26,6 +26,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { EASE_OUT_QUART } from '@/lib/motion/tokens';
 import {
   DRAWER_BELOW,
   RAIL_WIDTH,
@@ -84,7 +85,6 @@ type ResizableSidebarProps = {
 };
 
 const SPRING_FOLD = { type: 'spring', stiffness: 420, damping: 42, mass: 0.8 } as const;
-const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 /** Depth of the row currently under the pointer, for the rail's grown label. */
 function useRailPeek(enabled: boolean) {
@@ -620,7 +620,7 @@ export function ResizableSidebar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.18 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT_QUART }}
           >
             <button
               type="button"

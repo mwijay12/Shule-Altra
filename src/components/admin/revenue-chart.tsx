@@ -191,10 +191,11 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
         </div>
       </div>
 
-      <div className="mt-4">
+      <ChartFrame className="chart-series-focus mt-4" height={260}>
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
             {data.length} {data.length === 1 ? 'period' : 'periods'} · verified
+            {focused ? ` · ${SERIES_LABEL[focused] ?? focused}` : ''}
           </p>
         </div>
         <MorphingChart
@@ -202,6 +203,11 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
           ariaLabel="Fee collections"
           heading={false}
           defaultShape="area"
+          tooltip
+          defer
+          dimmed={opacityFor('collected')}
+          secondary={data.map((bucket) => bucket.pending)}
+          secondaryLabel="Pending"
           height={236}
           labels={data.map((bucket) => bucket.label)}
           titles={data.map((bucket) => `${bucket.label} · verified TZS ${bucket.collected.toLocaleString('en-US')}`)}
@@ -228,7 +234,7 @@ export function RevenueChart({ transactions, target, isLoading }: RevenueChartPr
             </div>
           }
         />
-      </div>
+      </ChartFrame>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-4 sm:grid-cols-4">
         {[

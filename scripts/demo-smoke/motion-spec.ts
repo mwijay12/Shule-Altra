@@ -140,8 +140,14 @@ check('switching timeframe keeps the chart mounted', () => {
 check('the tooltip glides on a spring', () => {
   const chart = stripComments(read('src/components/motion/chart-interaction.tsx'));
   assert.match(chart, /SPRING_GLIDE/);
-  const revenue = stripComments(read('src/components/admin/revenue-chart.tsx'));
-  assert.match(revenue, /<GlidingTooltip/);
+  // The dashboard's plot is the shared morphing chart now, so the tooltip can
+  // live in either surface; what matters is that it is the gliding one.
+  const surfaces = ['src/components/admin/revenue-chart.tsx', 'src/components/admin/charts/morphing-chart.tsx'];
+  assert.ok(
+    surfaces.some((file) => /<GlidingTooltip/.test(stripComments(read(file)))),
+    'the fee chart must draw its tooltip with GlidingTooltip',
+  );
+  assert.match(stripComments(read('src/components/admin/revenue-chart.tsx')), /tooltip\b/, 'and ask for it');
 });
 
 console.log('\nSCROLL AND SECTIONS\n');
