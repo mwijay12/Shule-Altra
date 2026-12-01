@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import './GradientASCII.css';
 
 const MAX_COLORS = 8;
 const MAX_CLICKS = 4;

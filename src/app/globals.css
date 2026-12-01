@@ -2886,3 +2886,25 @@ html[data-scroll-locked] .app-scroll {
     color: inherit;
   }
 }
+
+/* ----------------------------------------------------------------------------
+   GradientASCII's own surfaces.
+   These two rules used to live in a stylesheet the component imported. A
+   component-level CSS import is invisible to anything that is not a bundler
+   (the page-render smoke runs the same trees under tsx), so they live here with
+   every other global class instead.
+   ---------------------------------------------------------------------------- */
+.gradient-ascii-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.gradient-ascii-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
