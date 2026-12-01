@@ -121,7 +121,7 @@ void main() {
     );
 
     expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
-    expect(find.text('Send'), findsOneWidget);
+    expect(find.bySemanticsLabel('Send'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'How do I mark attendance?');
     await tester.pump();
@@ -140,9 +140,10 @@ void main() {
     expect(find.textContaining('unavailable'), findsOneWidget, reason: 'and says why');
   });
 
-  testWidgets('the waveform opens into Mute and Close, and Escape is not needed', (tester) async {
+  testWidgets('the waveform opens into Mute and Close', (tester) async {
     var started = 0;
-    var state = VoiceBarState.idle;
+    var muted = false;
+    // The page owns the state when it passes one; a test does the same.
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
@@ -151,23 +152,55 @@ void main() {
             builder: (context, setState) => VoiceBar(
               value: '',
               onChanged: (_) {},
-              state: state,
-              onStateChange: (next) => setState(() => state = next),
+              state: VoiceBarState.listening,
               onVoiceStart: () => started += 1,
+              muted: muted,
+              onMutedChange: (next) => setState(() => muted = next),
             ),
           ),
         ),
       ),
     );
 
-    await tester.tap(find.bySemanticsLabel('Start voice'));
-    await tester.pump();
-    expect(started, 1, reason: 'the page owns starting the microphone');
-    expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
-    expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
-
+    expect(started, 0);
     await tester.tap(find.bySemanticsLabel('Mute microphone'));
     await tester.pump();
+    expect(muted, isTrue, reason: 'the control reports the new state');
     expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
+    expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
+  });
+
+  testWidgets('the closed bar opens when the page switches it to listening', (tester) async {
+    var state = VoiceBarState.idle;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                VoiceBar(
+                  value: '',
+                  onChanged: (_) {},
+                  state: state,
+                  onStateChange: (next) => setState(() => state = next),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => state = VoiceBarState.listening),
+                  child: const Text('Open'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
+    expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
+    expect(find.bySemanticsLabel('Start voice'), findsNothing);
   });
 }

@@ -635,6 +635,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                     Semantics(
                       button: true,
                       label: 'Send',
+                      container: true,
                       child: SizedBox(
                         height: kMinTapTarget,
                         width: kMinTapTarget,
@@ -715,6 +716,7 @@ class _CircleButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      container: true,
       child: SizedBox(
         height: kMinTapTarget,
         width: kMinTapTarget,
