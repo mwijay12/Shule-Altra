@@ -3097,11 +3097,23 @@ html[data-scroll-locked] .app-scroll {
    graded reads in the ink, scale-only in the mark, not-yet in the alarm. */
 
 .sd-coverage {
-  padding-block: clamp(3.4rem, 7vw, 6rem);
+  /* Same box as every other section on the page: 1520px, centred, on the
+     page gutter. Without this the table runs to the edge of the screen. */
+  width: 100%;
+  max-width: 1520px;
+  margin-inline: auto;
+  padding: clamp(3.4rem, 7vw, 6rem) var(--gutter);
   border-top: 1px solid var(--rule);
 }
 .sd-coverage-head {
   max-width: 62ch;
+}
+@media (min-width: 1521px) {
+  .sd-coverage,
+  .sd-quote {
+    border-left: 1px solid var(--rule);
+    border-right: 1px solid var(--rule);
+  }
 }
 .sd-coverage-lede {
   margin: 14px 0 0;
@@ -3259,8 +3271,11 @@ html[data-scroll-locked] .app-scroll {
    prints the way it reads on screen. */
 
 .sd-quote {
+  width: 100%;
+  max-width: 1520px;
+  margin-inline: auto;
+  padding: clamp(3.4rem, 7vw, 6rem) var(--gutter);
   border-top: 1px solid var(--rule);
-  padding-block: clamp(3.4rem, 7vw, 6rem);
 }
 .sd-quote-head {
   max-width: 66ch;

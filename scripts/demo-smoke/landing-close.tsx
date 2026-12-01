@@ -80,6 +80,29 @@ async function main() {
     assert.ok(DEMO_PASSWORD.length >= 6);
   });
 
+  check('the new sections sit in the same box as the rest of the page', () => {
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    // Line-anchored: the print sheet also mentions these selectors, nested.
+    for (const selector of ['\n.sd-coverage {', '\n.sd-quote {']) {
+      const start = css.indexOf(selector);
+      assert.ok(start > -1, `${selector} is declared`);
+      const block = css.slice(start, css.indexOf('}', start));
+      assert.match(block, /max-width: 1520px/, `${selector} joins the page grid`);
+      assert.match(block, /padding:[^;]*var\(--gutter\)/, `${selector} keeps the page gutter`);
+      assert.match(block, /margin-inline: auto/, `${selector} is centred`);
+    }
+  });
+
+  check('anchors for the new sections exist once', () => {
+    const page = readFileSync('src/app/page.tsx', 'utf8');
+    assert.match(page, /<CoverageMatrix \/>/, 'the scope table is mounted');
+    assert.match(page, /<QuoteSurface \/>/, 'the quote is mounted');
+    const links = readFileSync('src/components/landing/links.ts', 'utf8');
+    for (const href of ['#coverage', '#quote']) {
+      assert.ok(links.includes(`"${href}"`), `${href} is in the nav`);
+    }
+  });
+
   console.log(failures === 0 ? '\nLANDING CLOSE CHECKS PASSED\n' : `\n${failures} LANDING CLOSE CHECK(S) FAILED\n`);
   if (failures > 0) process.exit(1);
 }
