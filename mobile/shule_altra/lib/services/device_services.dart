@@ -1200,46 +1200,604 @@ abstract final class ShulePdfService {
     return doc.save();
   }
 
-  /// 6. Official Landscape Weekly Class Timetable PDF — full-bleed website format.
-  static Future<Uint8List> buildTimetablePdf({
-    required String className,
-    required String stream,
-  }) async {
-    final doc = pw.Document();
-    final stamp = _docStamp();
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-    final mondaySlots = sampleTimetable['Monday'] ?? const <SampleLesson>[];
-    final slotTimes = <String>[for (final p in mondaySlots) p.time];
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        maxPages: 60,
-        margin: pw.EdgeInsets.zero,
-        header: (ctx) => _fullBleedLetterhead(
-          title: 'Weekly Class Timetable',
-          reference: 'TT-${className.replaceAll(' ', '')}-$stream',
-          subtitle: '$className Stream $stream | ${SchoolProfile.termLabel}',
-        ),
-        footer: (ctx) => _fullBleedFooter(ctx, stamp),
-        build: (ctx) => [
-          _padded(_sectionTitle('$className Stream $stream Schedule')),
-          _zebraTable(
-            headers: ['Time', ...days],
-            rows: [
-              for (var i = 0; i < slotTimes.length; i++)
-                [
-                  slotTimes[i],
-                  for (final day in days)
-                    i < (sampleTimetable[day]?.length ?? 0)
-                        ? '${sampleTimetable[day]![i].subject} (${sampleTimetable[day]![i].teacher})'
-                        : '-',
-                ],
+  /// Compact 66pt full-bleed Deep Navy letterhead optimized for A4 Landscape
+  /// schedules so full Mon–Fri timetables fit spaciously on a single page.
+  static pw.Widget _landscapeLetterhead({
+    required String title,
+    required String reference,
+    required String subtitle,
+  }) {
+    const padH = 28.0;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
+          height: 66,
+          color: _navy,
+          padding: const pw.EdgeInsets.fromLTRB(padH, 10, padH, 8),
+          child: pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              if (activeLogoBytes != null && activeLogoBytes!.isNotEmpty)
+                pw.Container(
+                  width: 38,
+                  height: 38,
+                  padding: const pw.EdgeInsets.all(2),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    borderRadius: pw.BorderRadius.circular(6),
+                  ),
+                  child: pw.ClipRRect(
+                    horizontalRadius: 4,
+                    verticalRadius: 4,
+                    child: pw.Image(
+                      pw.MemoryImage(activeLogoBytes!),
+                      fit: pw.BoxFit.cover,
+                    ),
+                  ),
+                )
+              else
+                _vectorCrest(width: 34, height: 40),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 6,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      _ascii(activeIdentity.name.toUpperCase()),
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 12.5,
+                        fontWeight: pw.FontWeight.bold,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('${activeIdentity.locationLabel}  |  NECTA Centre ${activeIdentity.centerId}  |  ${activeIdentity.contactPhone}'),
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.2),
+                    ),
+                  ],
+                ),
+              ),
+              pw.Expanded(
+                flex: 4,
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      _ascii(title.toUpperCase()),
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 10.5,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      _ascii('$subtitle  |  Ref $reference  |  ${_shortDate()}'),
+                      textAlign: pw.TextAlign.right,
+                      style: const pw.TextStyle(color: PdfColors.white, fontSize: 7),
+                    ),
+                  ],
+                ),
+              ),
             ],
+          ),
+        ),
+        pw.Row(
+          children: [
+            pw.Expanded(flex: 62, child: pw.Container(height: 4, color: _primary)),
+            pw.Expanded(flex: 38, child: pw.Container(height: 4, color: _accent)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _landscapeFooter(pw.Context ctx, String docStamp) {
+    const padH = 28.0;
+    return pw.Container(
+      height: 24,
+      decoration: pw.BoxDecoration(
+        color: _soft,
+        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.6)),
+      ),
+      padding: const pw.EdgeInsets.symmetric(horizontal: padH),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Text(
+            _ascii('${activeIdentity.shortName} | Official Academic Timetable | Doc $docStamp | Page ${ctx.pageNumber} of ${ctx.pagesCount}'),
+            style: pw.TextStyle(color: _muted, fontSize: 6.5),
+          ),
+          pw.Text(
+            _ascii('Shule Altra by Altraware Technology | ${activeIdentity.motto}'),
+            style: pw.TextStyle(color: _navy, fontSize: 6.5, fontWeight: pw.FontWeight.bold),
           ),
         ],
       ),
     );
+  }
+
+  /// Builds a crisp, edge-to-edge A4 Landscape single-page weekly timetable
+  /// page for one [className] + [stream] with full-width Break & Lunch bands
+  /// and bold Subject + Teacher 2-line cells.
+  static pw.Page _buildSingleClassTimetablePage({
+    required String className,
+    required String stream,
+    required Map<String, List<SampleLesson>> lessonsByDay,
+    required String stamp,
+  }) {
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    const padH = 28.0;
+    final softBlue = PdfColor.fromHex('#EAF2FF');
+    final gridLine = PdfColor.fromHex('#CBD7EA');
+
+    // Collect ordered unique time slots across Mon–Fri
+    final slotTimes = <String>[];
+    for (final day in days) {
+      for (final p in (lessonsByDay[day] ?? const <SampleLesson>[])) {
+        if (!slotTimes.contains(p.time)) {
+          slotTimes.add(p.time);
+        }
+      }
+    }
+    slotTimes.sort();
+
+    SampleLesson? findLesson(String day, String time) {
+      for (final p in (lessonsByDay[day] ?? const <SampleLesson>[])) {
+        if (p.time == time) return p;
+      }
+      return null;
+    }
+
+    pw.TableRow buildBreakRow(String timeRange, String label) {
+      return pw.TableRow(
+        decoration: pw.BoxDecoration(color: softBlue),
+        children: [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            alignment: pw.Alignment.center,
+            child: pw.Text(
+              _ascii(timeRange),
+              style: pw.TextStyle(
+                color: _navy,
+                fontSize: 7.4,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+          ),
+          for (var d = 0; d < days.length; d++)
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+              alignment: pw.Alignment.center,
+              child: pw.Text(
+                d == 2 ? _ascii(label) : '-',
+                style: pw.TextStyle(
+                  color: _primary,
+                  fontSize: 7.2,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    final tableRows = <pw.TableRow>[
+      pw.TableRow(
+        decoration: pw.BoxDecoration(color: _navy),
+        children: [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            alignment: pw.Alignment.center,
+            child: pw.Text(
+              'TIME',
+              style: pw.TextStyle(
+                color: PdfColors.white,
+                fontSize: 8,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+          ),
+          for (final day in days)
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              alignment: pw.Alignment.center,
+              child: pw.Text(
+                day.toUpperCase(),
+                style: pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 8.2,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
+
+    var insertedTeaBreak = false;
+    var insertedLunchBreak = false;
+    for (var i = 0; i < slotTimes.length; i++) {
+      final time = slotTimes[i];
+      if (!insertedTeaBreak && time.compareTo('10:15') >= 0 && i > 0) {
+        tableRows.add(buildBreakRow('10:00 - 10:20', 'MORNING TEA BREAK'));
+        insertedTeaBreak = true;
+      }
+      if (!insertedLunchBreak && time.compareTo('13:30') >= 0 && i > 0) {
+        tableRows.add(buildBreakRow('13:00 - 14:00', 'LUNCH & DINING HALL BREAK'));
+        insertedLunchBreak = true;
+      }
+
+      tableRows.add(
+        pw.TableRow(
+          decoration: pw.BoxDecoration(
+            color: i.isOdd ? _soft : PdfColors.white,
+          ),
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6.5),
+              alignment: pw.Alignment.center,
+              child: pw.Text(
+                _ascii(time),
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(
+                  color: _navy,
+                  fontSize: 7.5,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ),
+            for (final day in days)
+              () {
+                final slot = findLesson(day, time);
+                return pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 5.5),
+                  child: slot == null
+                      ? pw.Center(
+                          child: pw.Text(
+                            '-',
+                            style: pw.TextStyle(color: _muted, fontSize: 7.5),
+                          ),
+                        )
+                      : pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          mainAxisAlignment: pw.MainAxisAlignment.center,
+                          children: [
+                            pw.Text(
+                              _ascii(slot.subject),
+                              style: pw.TextStyle(
+                                color: _navy,
+                                fontSize: 8.4,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                            pw.SizedBox(height: 1.5),
+                            pw.Text(
+                              _ascii(slot.teacher),
+                              style: pw.TextStyle(
+                                color: _muted,
+                                fontSize: 7.0,
+                              ),
+                            ),
+                          ],
+                        ),
+                );
+              }(),
+          ],
+        ),
+      );
+    }
+
+    return pw.Page(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: pw.EdgeInsets.zero,
+      build: (ctx) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          _landscapeLetterhead(
+            title: '$className Stream $stream — Weekly Timetable',
+            reference: 'TT-${className.replaceAll(' ', '')}-$stream',
+            subtitle: SchoolProfile.termLabel,
+          ),
+          pw.Expanded(
+            child: pw.Padding(
+              padding: const pw.EdgeInsets.fromLTRB(padH, 12, padH, 8),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Row(
+                        children: [
+                          pw.Container(width: 3, height: 12, color: _primary),
+                          pw.SizedBox(width: 6),
+                          pw.Text(
+                            _ascii('$className STREAM $stream  |  MONDAY TO FRIDAY MASTER SCHEDULE'),
+                            style: pw.TextStyle(
+                              color: _navy,
+                              fontSize: 9,
+                              fontWeight: pw.FontWeight.bold,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.Text(
+                        _ascii('${slotTimes.length} periods/day  |  40 min per period'),
+                        style: pw.TextStyle(color: _muted, fontSize: 7.5),
+                      ),
+                    ],
+                  ),
+                  pw.SizedBox(height: 8),
+                  pw.Table(
+                    border: pw.TableBorder.all(color: gridLine, width: 0.6),
+                    columnWidths: const <int, pw.TableColumnWidth>{
+                      0: pw.FixedColumnWidth(84),
+                      1: pw.FlexColumnWidth(1),
+                      2: pw.FlexColumnWidth(1),
+                      3: pw.FlexColumnWidth(1),
+                      4: pw.FlexColumnWidth(1),
+                      5: pw.FlexColumnWidth(1),
+                    },
+                    children: tableRows,
+                  ),
+                  pw.Spacer(),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'Academic Master: ____________________________    Date: ____________',
+                        style: pw.TextStyle(color: _muted, fontSize: 7.5),
+                      ),
+                      pw.Text(
+                        'Head Master Approval & Stamp: ____________________________',
+                        style: pw.TextStyle(color: _muted, fontSize: 7.5),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _landscapeFooter(ctx, stamp),
+        ],
+      ),
+    );
+  }
+
+  /// 6. Official Landscape Weekly Class Timetable PDF — full-width single-page
+  /// Mon–Fri grid utilizing the entire A4 Landscape canvas cleanly.
+  static Future<Uint8List> buildTimetablePdf({
+    required String className,
+    required String stream,
+    SchoolWorkspace? workspace,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    final lessonsByDay = <String, List<SampleLesson>>{
+      for (final day in days)
+        day: workspace != null
+            ? workspace.lessonsForDay(day, className: className, stream: stream)
+            : (sampleTimetable[day] ?? const <SampleLesson>[]),
+    };
+
+    doc.addPage(
+      _buildSingleClassTimetablePage(
+        className: className,
+        stream: stream,
+        lessonsByDay: lessonsByDay,
+        stamp: stamp,
+      ),
+    );
+    return doc.save();
+  }
+
+  /// 7. Whole-School Master Timetable Booklet (A4 Landscape):
+  /// Page 1 = Subject Teacher Allocation Matrix across Form 1–4 Streams A–C;
+  /// Pages 2..N = One full-width Landscape Timetable page per Class & Stream!
+  static Future<Uint8List> buildWholeSchoolTimetablePdf({
+    required SchoolWorkspace workspace,
+    List<String> classes = SchoolWorkspace.formLevels,
+    List<String> streams = SchoolWorkspace.streamNames,
+  }) async {
+    final doc = pw.Document();
+    final stamp = _docStamp();
+    const days = SchoolWorkspace.weekDays;
+    const padH = 28.0;
+    final gridLine = PdfColor.fromHex('#CBD7EA');
+
+    // Compute weekly periods per teacher across the entire school
+    final teacherLoads = <String, ({String subject, int periods, Set<String> classes})>{};
+    for (final form in classes) {
+      for (final st in streams) {
+        for (final day in days) {
+          for (final lesson in workspace.lessonsForDay(day, className: form, stream: st)) {
+            final key = '${lesson.teacher}|${lesson.subject}';
+            final existing = teacherLoads[key];
+            if (existing == null) {
+              teacherLoads[key] = (
+                subject: lesson.subject,
+                periods: 1,
+                classes: <String>{'$form $st'},
+              );
+            } else {
+              existing.classes.add('$form $st');
+              teacherLoads[key] = (
+                subject: existing.subject,
+                periods: existing.periods + 1,
+                classes: existing.classes,
+              );
+            }
+          }
+        }
+      }
+    }
+    final sortedLoads = teacherLoads.entries.toList()
+      ..sort((a, b) => b.value.periods.compareTo(a.value.periods));
+
+    // Page 1: Whole-School Master Overview & Subject Teacher Allocation Matrix
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: pw.EdgeInsets.zero,
+        build: (ctx) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _landscapeLetterhead(
+              title: 'WHOLE-SCHOOL MASTER TIMETABLE',
+              reference: 'TT-MASTER-${classes.length}x${streams.length}',
+              subtitle: '${classes.first} - ${classes.last} (Streams ${streams.join(', ')}) | ${SchoolProfile.termLabel}',
+            ),
+            pw.Expanded(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(padH, 12, padH, 8),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    pw.Row(
+                      children: [
+                        _kpiCard(
+                          label: 'Classes & Streams',
+                          value: '${classes.length * streams.length} Streams',
+                          accent: _primary,
+                          caption: '${classes.join(', ')} (${streams.join('/')})',
+                        ),
+                        pw.SizedBox(width: 10),
+                        _kpiCard(
+                          label: 'Active Subject Teachers',
+                          value: '${workspace.subjectTeachers.length}',
+                          accent: _success,
+                          caption: 'Assigned across 10 NECTA subjects',
+                        ),
+                        pw.SizedBox(width: 10),
+                        _kpiCard(
+                          label: 'School Week',
+                          value: 'Mon - Fri',
+                          accent: _accent,
+                          caption: '08:00 - 14:40 (40 min periods)',
+                        ),
+                      ],
+                    ),
+                    pw.SizedBox(height: 12),
+                    pw.Text(
+                      'SUBJECT TEACHER ALLOCATION MATRIX (ALL STREAMS)',
+                      style: pw.TextStyle(
+                        color: _navy,
+                        fontSize: 9,
+                        fontWeight: pw.FontWeight.bold,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    pw.SizedBox(height: 6),
+                    pw.Table(
+                      border: pw.TableBorder.all(color: gridLine, width: 0.5),
+                      columnWidths: const <int, pw.TableColumnWidth>{
+                        0: pw.FlexColumnWidth(2.2),
+                        1: pw.FlexColumnWidth(1.5),
+                        2: pw.FlexColumnWidth(1.0),
+                        3: pw.FlexColumnWidth(3.5),
+                      },
+                      children: [
+                        pw.TableRow(
+                          decoration: pw.BoxDecoration(color: _navy),
+                          children: [
+                            for (final h in const ['Subject Teacher', 'Subject', 'Periods / Wk', 'Assigned Classes & Streams'])
+                              pw.Padding(
+                                padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 5.5),
+                                child: pw.Text(
+                                  h.toUpperCase(),
+                                  style: pw.TextStyle(
+                                    color: PdfColors.white,
+                                    fontSize: 7.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        for (var r = 0; r < sortedLoads.take(12).length; r++)
+                          () {
+                            final e = sortedLoads[r];
+                            final teacherName = e.key.split('|').first;
+                            final classList = (e.value.classes.toList()..sort()).join(', ');
+                            return pw.TableRow(
+                              decoration: pw.BoxDecoration(
+                                color: r.isOdd ? _soft : PdfColors.white,
+                              ),
+                              children: [
+                                pw.Padding(
+                                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
+                                  child: pw.Text(
+                                    _ascii(teacherName),
+                                    style: pw.TextStyle(color: _navy, fontSize: 7.8, fontWeight: pw.FontWeight.bold),
+                                  ),
+                                ),
+                                pw.Padding(
+                                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
+                                  child: pw.Text(
+                                    _ascii(e.value.subject),
+                                    style: pw.TextStyle(color: _ink, fontSize: 7.8),
+                                  ),
+                                ),
+                                pw.Padding(
+                                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
+                                  child: pw.Text(
+                                    '${e.value.periods} periods',
+                                    style: pw.TextStyle(color: _primary, fontSize: 7.8, fontWeight: pw.FontWeight.bold),
+                                  ),
+                                ),
+                                pw.Padding(
+                                  padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
+                                  child: pw.Text(
+                                    _ascii(classList),
+                                    style: pw.TextStyle(color: _muted, fontSize: 7.2),
+                                  ),
+                                ),
+                              ],
+                            );
+                          }(),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _landscapeFooter(ctx, stamp),
+          ],
+        ),
+      ),
+    );
+
+    // Pages 2..N: One full-bleed A4 Landscape timetable page per Form + Stream
+    for (final form in classes) {
+      for (final st in streams) {
+        final lessonsByDay = <String, List<SampleLesson>>{
+          for (final day in days)
+            day: workspace.lessonsForDay(day, className: form, stream: st),
+        };
+        doc.addPage(
+          _buildSingleClassTimetablePage(
+            className: form,
+            stream: st,
+            lessonsByDay: lessonsByDay,
+            stamp: stamp,
+          ),
+        );
+      }
+    }
+
     return doc.save();
   }
 
@@ -1454,6 +2012,23 @@ abstract final class ShulePdfService {
   }) async {
     try {
       await Printing.layoutPdf(name: name, onLayout: (_) => build());
+      return true;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the native Android Share / Download sheet directly (WhatsApp,
+  /// Telegram, Gmail, Drive, or Save to Phone Files) with the generated PDF!
+  static Future<bool> shareDocument({
+    required String name,
+    required Future<Uint8List> Function() build,
+  }) async {
+    try {
+      final bytes = await build();
+      await Printing.sharePdf(bytes: bytes, filename: name);
       return true;
     } on MissingPluginException {
       return false;

@@ -11,6 +11,7 @@ import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../app/theme_controller.dart';
 import '../data/demo_school_store.dart';
+import '../data/firebase_gateway.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
@@ -95,6 +96,127 @@ class _MoreScreenState extends State<MoreScreen> {
 
   void _push(Widget screen) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  void _openChangePasswordSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final passCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final gw = widget.session.gateway;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          MediaQuery.viewInsetsOf(ctx).bottom + Space.xl,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Account Password & Security', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(
+                'Change your initial staff password or send a password setup/reset link to ${widget.workspace.activeStaff.email}.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              TextField(
+                controller: passCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New Password (min 6 characters)',
+                ),
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm New Password',
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () async {
+                  final p1 = passCtrl.text.trim();
+                  final p2 = confirmCtrl.text.trim();
+                  if (p1.length < 6 || p1 != p2) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Passwords must match and be at least 6 characters.')),
+                    );
+                    return;
+                  }
+                  if (gw is FirebaseSchoolGateway) {
+                    try {
+                      await gw.changePassword(p1);
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Password updated cleanly!')),
+                      );
+                    } catch (e) {
+                      if (!ctx.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString())),
+                      );
+                    }
+                  } else {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Demo mode active — password updates apply on live Firebase accounts.'),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                label: const Text('Update Password'),
+              ),
+              const SizedBox(height: Space.xs),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final email = widget.workspace.activeStaff.email;
+                  if (gw is FirebaseSchoolGateway && email.contains('@')) {
+                    try {
+                      await gw.sendPasswordResetEmail(email);
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Password setup/reset email sent to $email.')),
+                      );
+                    } catch (e) {
+                      if (!ctx.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString())),
+                      );
+                    }
+                  } else {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Reset link ready for live account ($email).')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+                label: const Text('Send Password Setup / Reset Email'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _openPitchStudioSheet(BuildContext context) {
@@ -357,10 +479,21 @@ class _MoreScreenState extends State<MoreScreen> {
                     ),
                   ],
                   const SizedBox(height: Space.md),
-                  OutlinedButton.icon(
-                    onPressed: widget.onSignOut,
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Sign out'),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _openChangePasswordSheet(context),
+                        icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                        label: const Text('Password & Security'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: widget.onSignOut,
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: const Text('Sign out'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -392,7 +525,7 @@ class _MoreScreenState extends State<MoreScreen> {
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             Text(
-                              'Swap school name & NECTA center on phone + printed PDFs locally without touching live data.',
+                              'Swap school name, logo & NECTA center on phone + printed PDFs locally without touching live data.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -405,6 +538,56 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: Space.sm),
+              ShuleGlassCard(
+                padding: const EdgeInsets.all(Space.md),
+                child: Row(
+                  children: [
+                    const ShuleGlyph(icon: Icons.science_outlined, size: 40),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.workspace.demoModulesEnabled
+                                ? 'Showcase Demo Data: Active'
+                                : 'Showcase Demo Data: Wiped (Clean Client)',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          Text(
+                            widget.workspace.demoModulesEnabled
+                                ? 'Food, Fuel, Menu, Suppliers, TIE Books, Facilities & Sick Bay are pre-populated for demos.'
+                                : 'Operational demo data wiped cleanly for real school onboarding.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    OutlinedButton(
+                      onPressed: () {
+                        if (widget.workspace.demoModulesEnabled) {
+                          widget.workspace.wipeOperationalDemoData();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Wiped operational demo data (clean client slate).'),
+                            ),
+                          );
+                        } else {
+                          widget.workspace.restoreOperationalDemoData();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Restored realistic Tanzanian demo data across all modules.'),
+                            ),
+                          );
+                        }
+                      },
+                      child: Text(widget.workspace.demoModulesEnabled ? 'Wipe' : 'Enable'),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -79,6 +79,32 @@ class FirebaseSchoolGateway implements SchoolGateway, TimetableReader {
     }
   }
 
+  /// Sends a Firebase password setup / reset email so an Admin-authorized
+  /// teacher or staff member can set or change their initial password.
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
+    } on FirebaseAuthException catch (error) {
+      throw GatewayFailure(_emailAuthMessage(error), kind: GatewayFailureKind.denied);
+    }
+  }
+
+  /// Lets a signed-in staff member update their password directly from More.
+  Future<void> changePassword(String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const GatewayFailure('Sign in again to change your password.', kind: GatewayFailureKind.signedOut);
+    }
+    try {
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (error) {
+      final msg = error.code == 'requires-recent-login'
+          ? 'For security, sign out and sign back in (or use Send Reset Email) before changing your password.'
+          : _emailAuthMessage(error);
+      throw GatewayFailure(msg, kind: GatewayFailureKind.denied);
+    }
+  }
+
   @override
   Future<void> signIn() async {
     if (!_googleReady) {

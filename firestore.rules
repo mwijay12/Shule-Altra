@@ -24,6 +24,23 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function hasVerifiedEmail() {
+      return signedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 254;
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && !email.matches('.*\\.\\..*')
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
     // The install owner. This is the real gate for branding and identity: the
     // email list in src/lib/auth/super-admin.ts only decides what the UI shows.
     // Keep the two in sync. Requires a verified address so an unverified
@@ -53,6 +70,12 @@ service cloud.firestore {
       }
       function learning() {
         return inRole(['ADMIN', 'TEACHER']);
+      }
+      function isAssignableStaffRole(r) {
+        return r in ['VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'HOSTEL', 'TRANSPORT', 'CANTEEN', 'ADMIN'];
+      }
+      function invitePath(emailId) {
+        return /databases/$(database)/documents/schools/$(schoolId)/staff_invites/$(emailId);
       }
 
       // ── audit log ────────────────────────────────────────────────────────
@@ -86,12 +109,127 @@ service cloud.firestore {
       }
 
       // ── identity ─────────────────────────────────────────────────────────
+      // Admin pre-authorized staff email invites.
+      // Assumed model (schools/{schoolId}/staff_invites/{emailId}):
+      //   - emailId: lowercase normalized email (3..254, valid email)
+      //   - email: string (== emailId, immutable on update)
+      //   - fullName: string (1..120, required)
+      //   - role: VIEWER | TEACHER | ACCOUNTANT | BURSAR | HOSTEL | TRANSPORT | CANTEEN | ADMIN (required, never SUPER_ADMIN)
+      //   - department: string (0..120, required)
+      //   - title: string (0..120, required)
+      //   - active: bool (required)
+      //   - invitedByUid: string (1..128, == auth.uid on create, immutable on update)
+      //   - createdAt: timestamp (== request.time on create, immutable on update)
+      //   - updatedAt: timestamp (== request.time on create and update)
+      //   - optional: phone (string <=40), staffNo (string <=40), notes (string <=500),
+      //     invitedBy (string <=120), updatedByUid (string 1..128, == auth.uid when set/changed)
+      function validStaffInvite(emailId, data) {
+        return emailId is string
+          && emailId == emailId.lower()
+          && isValidEmail(emailId)
+          && data.keys().hasAll([
+               'email', 'fullName', 'role', 'department', 'title',
+               'active', 'invitedByUid', 'createdAt', 'updatedAt'
+             ])
+          && data.keys().hasOnly([
+               'email', 'fullName', 'role', 'department', 'title', 'active',
+               'phone', 'staffNo', 'notes', 'invitedBy', 'invitedByUid',
+               'updatedByUid', 'createdAt', 'updatedAt'
+             ])
+          && data.email is string && data.email == emailId
+          && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+          && data.role is string && isAssignableStaffRole(data.role) && data.role != 'SUPER_ADMIN'
+          && data.department is string && data.department.size() <= 120
+          && data.title is string && data.title.size() <= 120
+          && data.active is bool
+          && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+          && (!('staffNo' in data) || (data.staffNo is string && data.staffNo.size() <= 40))
+          && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+          && (!('invitedBy' in data) || (data.invitedBy is string && data.invitedBy.size() <= 120))
+          && data.invitedByUid is string && data.invitedByUid.size() >= 1 && data.invitedByUid.size() <= 128
+          && (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      // Separate function so `get(invitePath(email))` only executes after `exists(...)` succeeds.
+      // Assumed self-claim model (schools/{schoolId}/staff/{uid} create):
+      //   - required: role (== invite.role, != SUPER_ADMIN), email (== auth email lower),
+      //     active (== true), department (== invite.department), title (== invite.title),
+      //     fullName (== invite.fullName), claimedFromInvite (== true), createdAt (== request.time)
+      //   - optional: id (== uid), staffNo (<=40, matches invite if set),
+      //     phone (<=40, matches invite if set), joinedDate (YYYY-MM-DD),
+      //     claimedAt (== request.time), updatedAt (== request.time)
+      function matchesStaffInvite(uid, data, email) {
+        let invite = get(invitePath(email)).data;
+        return invite.get('active', false) == true
+          && 'role' in invite && invite.role is string && isAssignableStaffRole(invite.role) && invite.role != 'SUPER_ADMIN'
+          && 'fullName' in invite && invite.fullName is string
+          && 'department' in invite && invite.department is string
+          && 'title' in invite && invite.title is string
+          && (!('email' in invite) || (invite.email is string && invite.email.lower() == email))
+          && data.keys().hasAll([
+               'role', 'email', 'active', 'department', 'title',
+               'fullName', 'claimedFromInvite', 'createdAt'
+             ])
+          && data.keys().hasOnly([
+               'id', 'staffNo', 'fullName', 'email', 'phone', 'role',
+               'department', 'title', 'active', 'joinedDate',
+               'claimedFromInvite', 'claimedAt', 'createdAt', 'updatedAt'
+             ])
+          && (!('id' in data) || data.id == uid)
+          && data.role is string && isAssignableStaffRole(data.role) && data.role != 'SUPER_ADMIN' && data.role == invite.role
+          && data.email is string && data.email == email
+          && data.active == true
+          && data.department is string && data.department.size() <= 120 && data.department == invite.department
+          && data.title is string && data.title.size() <= 120 && data.title == invite.title
+          && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 && data.fullName == invite.fullName
+          && data.claimedFromInvite == true
+          && (!('staffNo' in data) || (data.staffNo is string && data.staffNo.size() <= 40 && (!('staffNo' in invite) || data.staffNo == invite.staffNo)))
+          && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40 && (!('phone' in invite) || data.phone == invite.phone)))
+          && (!('joinedDate' in data) || (data.joinedDate is string && data.joinedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+          && (!('claimedAt' in data) || data.claimedAt == request.time)
+          && data.createdAt == request.time
+          && (!('updatedAt' in data) || data.updatedAt == request.time);
+      }
+
+      function validStaffInviteClaim(uid, data) {
+        return hasVerifiedEmail()
+          && request.auth.uid == uid
+          && !exists(/databases/$(database)/documents/schools/$(schoolId)/staff/$(uid))
+          && exists(invitePath(request.auth.token.email.lower()))
+          && matchesStaffInvite(uid, data, request.auth.token.email.lower());
+      }
+
+      match /staff_invites/{emailId} {
+        allow get: if inRole(['ADMIN'])
+          || (hasVerifiedEmail() && request.auth.token.email.lower() == emailId);
+        allow list: if inRole(['ADMIN']);
+        allow create: if inRole(['ADMIN'])
+          && validStaffInvite(emailId, request.resource.data)
+          && request.resource.data.invitedByUid == request.auth.uid
+          && (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if inRole(['ADMIN'])
+          && validStaffInvite(emailId, request.resource.data)
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.invitedByUid == resource.data.invitedByUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedByUid'])
+              || ('updatedByUid' in request.resource.data && request.resource.data.updatedByUid == request.auth.uid))
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if inRole(['ADMIN']);
+      }
+
       // A staff member may always read their own record (that is how the hub
-      // resolves a role); only an administrator may touch anybody's.
+      // resolves a role); only an administrator may touch anybody's, except a
+      // verified user may claim their own pre-authorized invite once on create.
       match /staff/{uid} {
         allow get: if signedIn() && (request.auth.uid == uid || inRole(['ADMIN']));
         allow list: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT']);
-        allow create, update, delete: if inRole(['ADMIN']);
+        allow create: if inRole(['ADMIN']) || validStaffInviteClaim(uid, request.resource.data);
+        allow update, delete: if inRole(['ADMIN']);
         match /teachingAssignments/{assignmentId} {
           allow read: if inRole(['ADMIN']) || (signedIn() && request.auth.uid == uid && inRole(['TEACHER']));
           allow create, update: if inRole(['ADMIN'])
@@ -131,13 +269,31 @@ service cloud.firestore {
       }
 
       // ── learner records ──────────────────────────────────────────────────
+      // Assumed hostel wing-transfer patch (HOSTEL role on schools/{schoolId}/students/{studentId}):
+      //   - affected keys strictly subset of ['hostel', 'hostelRoom', 'updatedAt'] (at least 1 changed)
+      //   - hostel: string (<=80, required on resulting document)
+      //   - hostelRoom: optional string (<=40, validated whenever modified)
+      //   - updatedAt: optional timestamp (== request.time whenever modified)
+      function validHostelTransfer(newData, oldData) {
+        let changed = newData.diff(oldData).affectedKeys();
+        return changed.size() > 0
+          && changed.hasOnly(['hostel', 'hostelRoom', 'updatedAt'])
+          && 'hostel' in newData
+          && newData.hostel is string
+          && newData.hostel.size() <= 80
+          && (!changed.hasAny(['hostelRoom']) || ('hostelRoom' in newData && newData.hostelRoom is string && newData.hostelRoom.size() <= 40))
+          && (!changed.hasAny(['updatedAt']) || ('updatedAt' in newData && newData.updatedAt == request.time));
+      }
+
       match /students/{studentId} {
         allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'VIEWER', 'HOSTEL', 'TRANSPORT', 'CANTEEN']);
         allow create: if learning();
         // Finance roles may update only the fields changed by a payment entry.
+        // Active hostel wardens may transfer learners between wings/rooms only.
         allow update: if inRole(['ADMIN'])
           || (learning() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'statusUpdatedAt', 'class']))
-          || (money() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPaid', 'balance', 'lastPaymentDate', 'paymentStatus']));
+          || (money() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPaid', 'balance', 'lastPaymentDate', 'paymentStatus']))
+          || (inRole(['HOSTEL']) && exists(staffPath()) && get(staffPath()).data.get('active', true) == true && validHostelTransfer(request.resource.data, resource.data));
         allow delete: if inRole(['ADMIN']);
         match /statusHistory/{entryId} {
           allow read: if inRole(['ADMIN']);
@@ -431,7 +587,7 @@ service cloud.firestore {
 
       // ── anything else in a school is administrator-only ──────────────────
       match /{collection}/{docId} {
-        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && inRole(['ADMIN']);
+        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && inRole(['ADMIN']);
       }
     }
 

@@ -72,53 +72,101 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
   Future<void> _printReportCard(Learner learner) async {
     final scores = widget.workspace.scoresFor(learner.id);
     final result = widget.workspace.resultFor(learner.id);
-    final ok = await ShulePdfService.printDocument(
-      name: 'ReportCard_${learner.id}.pdf',
-      build: () => ShulePdfService.buildReportCardPdf(
-        learner: learner,
-        scores: scores,
-        result: result,
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s report card.'
-          : 'PDF generated. Connect a printer or open on an Android device to print.',
+    Future<Uint8List> builder() => ShulePdfService.buildReportCardPdf(
+          learner: learner,
+          scores: scores,
+          result: result,
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'NECTA Report Card',
+      subtitle: '${learner.name} · ${learner.className} ${learner.stream}',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'ReportCard_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s report card PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'ReportCard_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s report card.'
+              : 'PDF generated. Connect a printer or open on an Android device to print.',
+        );
+      },
     );
   }
 
   Future<void> _printFeeStatement(Learner learner) async {
-    final ok = await ShulePdfService.printDocument(
-      name: 'FeeStatement_${learner.id}.pdf',
-      build: () => ShulePdfService.buildFeeStatementPdf(
-        learner: learner,
-        annualFee: widget.workspace.annualFeeFor(learner),
-        paid: widget.workspace.paidFor(learner),
-        transactions: widget.workspace.transactions,
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s fee statement.'
-          : 'Fee statement ready on Android print devices.',
+    Future<Uint8List> builder() => ShulePdfService.buildFeeStatementPdf(
+          learner: learner,
+          annualFee: widget.workspace.annualFeeFor(learner),
+          paid: widget.workspace.paidFor(learner),
+          transactions: widget.workspace.transactions,
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'Student Fee Statement',
+      subtitle: '${learner.name} · ${learner.id}',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'FeeStatement_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s fee statement PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'FeeStatement_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s fee statement.'
+              : 'Fee statement ready on Android print devices.',
+        );
+      },
     );
   }
 
   Future<void> _printIdCard(Learner learner) async {
-    final ok = await ShulePdfService.printDocument(
-      name: 'StudentID_${learner.id}.pdf',
-      build: () => ShulePdfService.buildStudentIdCardPdf(
-        learner: learner,
-        photoBytes: widget.workspace.photoFor(learner.id),
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s Student ID.'
-          : 'Student ID PDF ready on Android print devices.',
+    Future<Uint8List> builder() => ShulePdfService.buildStudentIdCardPdf(
+          learner: learner,
+          photoBytes: widget.workspace.photoFor(learner.id),
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'Student ID Card',
+      subtitle: '${learner.name} · ISO ID-1 Vector PDF',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'StudentID_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s Student ID PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'StudentID_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s Student ID.'
+              : 'Student ID PDF ready on Android print devices.',
+        );
+      },
     );
   }
 
@@ -572,15 +620,27 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                               if (access.canPrintReportCards || access.canPrintFeeDocs) ...[
                                 const SizedBox(height: Space.sm),
                                 OutlinedButton.icon(
-                                  onPressed: () => ShulePdfService.printDocument(
-                                    name: 'Clearance_${learner.id}.pdf',
-                                    build: () => ShulePdfService.buildClearanceCertificatePdf(
-                                      learner: learner,
-                                      clearance: clearance,
+                                  onPressed: () => showShulePdfActionSheet(
+                                    context: context,
+                                    title: 'Student Clearance Certificate',
+                                    subtitle: '${learner.name} · 4-Department Clearance Form',
+                                    onShare: () => ShulePdfService.shareDocument(
+                                      name: 'Clearance_${learner.id}.pdf',
+                                      build: () => ShulePdfService.buildClearanceCertificatePdf(
+                                        learner: learner,
+                                        clearance: clearance,
+                                      ),
+                                    ),
+                                    onPrint: () => ShulePdfService.printDocument(
+                                      name: 'Clearance_${learner.id}.pdf',
+                                      build: () => ShulePdfService.buildClearanceCertificatePdf(
+                                        learner: learner,
+                                        clearance: clearance,
+                                      ),
                                     ),
                                   ),
                                   icon: const Icon(Icons.verified_outlined, size: 18),
-                                  label: const Text('Print Clearance Form PDF'),
+                                  label: const Text('Share / Print Clearance PDF'),
                                 ),
                               ],
                             ],

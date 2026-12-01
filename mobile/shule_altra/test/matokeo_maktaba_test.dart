@@ -459,4 +459,83 @@ void main() {
       expect(find.textContaining('Campus Care Live Desk'), findsOneWidget);
     });
   });
+
+  group('v0.8.0 Multi-Session Truancy, Streams Timetable PDF, Hostels, Demo Toggle & Specialty AI', () {
+    test('detects multi-session truants (Mkwepa Vipindi), transfers hostels, and wipes/restores demo data', () async {
+      final ws = SchoolWorkspace();
+      expect(ws.truantCount, greaterThanOrEqualTo(3));
+
+      final learner = ws.learners.firstWhere((l) => !ws.isTruant(l.id));
+      ws.setAttendance(learner.id, 'Present', session: 'Morning 07:30');
+      ws.setAttendance(learner.id, 'Absent', session: 'Afternoon 14:00');
+      expect(ws.isTruant(learner.id), isTrue);
+      expect(ws.attendanceFor(learner.id, session: 'Morning 07:30'), 'Present');
+      expect(ws.attendanceFor(learner.id, session: 'Afternoon 14:00'), 'Absent');
+
+      // Hostel wing transfer & dorm inspection
+      final boarder = ws.learners.firstWhere((l) => l.type == 'Boarder');
+      ws.transferBoarderHostel(
+        learnerId: boarder.id,
+        targetHostel: 'Ruaha Wing',
+        roomNumber: 'Room 11 · Bed 3',
+      );
+      expect(ws.extraFor(boarder.id).hostel, 'Ruaha Wing');
+      expect(ws.boarderRoomFor(boarder.id), 'Room 11 · Bed 3');
+      ws.recordDormInspection(
+        wingName: 'Ruaha Wing',
+        cleanliness: 'Excellent',
+        note: 'Beds made & floor spotless.',
+      );
+      expect(ws.dormInspections.first.wingName, 'Ruaha Wing');
+
+      // Multi-class/stream timetable editing + Whole-School Master Landscape PDF
+      ws.updateTimetableLesson(
+        className: 'Form 2',
+        stream: 'B',
+        day: 'Tuesday',
+        index: 0,
+        updated: (time: '08:00 - 08:40', subject: 'Kiswahili', teacher: 'MWL. BARAKA MSUYA'),
+      );
+      expect(
+        ws.lessonsForDay('Tuesday', className: 'Form 2', stream: 'B').first.subject,
+        'Kiswahili',
+      );
+      final singlePdf = await ShulePdfService.buildTimetablePdf(
+        className: 'Form 2',
+        stream: 'B',
+        workspace: ws,
+      );
+      final masterPdf = await ShulePdfService.buildWholeSchoolTimetablePdf(workspace: ws);
+      expect(singlePdf.length, greaterThan(1200));
+      expect(masterPdf.length, greaterThan(5000));
+
+      // Operational Demo Data wipe & restore toggle
+      expect(ws.demoModulesEnabled, isTrue);
+      expect(ws.foodStock, isNotEmpty);
+      ws.wipeOperationalDemoData();
+      expect(ws.demoModulesEnabled, isFalse);
+      expect(ws.foodStock, isEmpty);
+      ws.restoreOperationalDemoData();
+      expect(ws.demoModulesEnabled, isTrue);
+      expect(ws.foodStock, isNotEmpty);
+    });
+
+    testWidgets('AI adapts headline & prompts to Kiswahili Teacher specialty and answers Truancy', (tester) async {
+      final ws = SchoolWorkspace();
+      ws.setAiSubjectSpecialty('Kiswahili');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: AiAssistantScreen(workspace: ws, embedded: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Msaidizi wa Mwalimu wa Kiswahili'), findsOneWidget);
+      await tester.tap(find.text('Mkwepa (Truants)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Smart Truancy Watch'), findsOneWidget);
+    });
+  });
 }

@@ -1,7 +1,7 @@
 name: shule_altra_mobile
 description: Shule Altra mobile — role-based blue glassmorphism school companion.
 publish_to: none
-version: 0.7.0+9
+version: 0.8.0+10
 
 environment:
   # google_sign_in 7.x and firebase_* 3.x/5.x both need Dart 3.7 or newer.

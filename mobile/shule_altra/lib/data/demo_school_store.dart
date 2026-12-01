@@ -135,6 +135,7 @@ class DemoRoleAccount {
     required this.title,
     required this.department,
     required this.scope,
+    this.subjectSpecialty = '',
   });
 
   final String uid;
@@ -145,6 +146,7 @@ class DemoRoleAccount {
   final String title;
   final String department;
   final String scope;
+  final String subjectSpecialty;
 }
 
 @immutable
@@ -158,6 +160,7 @@ class LearnerExtra {
     required this.route,
     required this.lastAttendanceUpdate,
     required this.gender,
+    this.hostelRoom = '',
   });
 
   final double expectedFee;
@@ -168,10 +171,13 @@ class LearnerExtra {
   final String route;
   final String lastAttendanceUpdate;
   final String gender;
+  final String hostelRoom;
 
   LearnerExtra copyWith({
     double? totalPaid,
     int? conductPoints,
+    String? hostel,
+    String? hostelRoom,
     String? lastAttendanceUpdate,
   }) =>
       LearnerExtra(
@@ -179,10 +185,11 @@ class LearnerExtra {
         arrears: arrears,
         totalPaid: totalPaid ?? this.totalPaid,
         conductPoints: conductPoints ?? this.conductPoints,
-        hostel: hostel,
+        hostel: hostel ?? this.hostel,
         route: route,
         lastAttendanceUpdate: lastAttendanceUpdate ?? this.lastAttendanceUpdate,
         gender: gender,
+        hostelRoom: hostelRoom ?? this.hostelRoom,
       );
 }
 
@@ -198,6 +205,7 @@ class StaffMember {
     required this.email,
     required this.phone,
     required this.active,
+    this.subjectSpecialty = '',
   });
 
   final String id;
@@ -209,6 +217,7 @@ class StaffMember {
   final String email;
   final String phone;
   final bool active;
+  final String subjectSpecialty;
 
   StaffMember copyWith({
     String? fullName,
@@ -218,6 +227,7 @@ class StaffMember {
     String? email,
     String? phone,
     bool? active,
+    String? subjectSpecialty,
   }) =>
       StaffMember(
         id: id,
@@ -229,6 +239,7 @@ class StaffMember {
         email: email ?? this.email,
         phone: phone ?? this.phone,
         active: active ?? this.active,
+        subjectSpecialty: subjectSpecialty ?? this.subjectSpecialty,
       );
 }
 
@@ -1220,6 +1231,25 @@ class StudentClearanceStatus {
       (conductCleared ? 1 : 0);
 }
 
+@immutable
+class DormInspectionEntry {
+  const DormInspectionEntry({
+    required this.id,
+    required this.wingName,
+    required this.cleanliness,
+    required this.note,
+    required this.inspector,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String wingName;
+  final String cleanliness; // 'Excellent' | 'Satisfactory' | 'Needs Attention'
+  final String note;
+  final String inspector;
+  final String timeLabel;
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -1393,22 +1423,22 @@ abstract final class SchoolProfile {
   ];
 
   static const List<StaffMember> staffRoster = <StaffMember>[
-    StaffMember(id: 'demo-admin', staffNo: 'ALT-STF-2026-001', fullName: 'DR. JOSEPHAT MWAKALINGA', role: 'ADMIN', department: 'Administration', title: 'Head Master', email: 'admin@shule.pro', phone: '+255 712 410 100', active: true),
-    StaffMember(id: 'demo-teacher', staffNo: 'ALT-STF-2026-002', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master', email: 'teacher@shule.pro', phone: '+255 754 220 315', active: true),
-    StaffMember(id: 'demo-bursar', staffNo: 'ALT-STF-2026-003', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro', phone: '+255 765 890 421', active: true),
-    StaffMember(id: 'demo-accountant', staffNo: 'ALT-STF-2026-004', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro', phone: '+255 714 550 201', active: true),
-    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. ELIZABETH MUSHI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Boarding Master', email: 'warden@shule.pro', phone: '+255 784 311 089', active: true),
-    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'BAKARI SAID', role: 'TRANSPORT', department: 'Campus Transport', title: 'Fleet Coordinator', email: 'transport@shule.pro', phone: '+255 712 333 444', active: true),
-    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MARIAM HASSAN', role: 'CANTEEN', department: 'Catering & POS', title: 'Canteen Manager', email: 'canteen@shule.pro', phone: '+255 756 914 203', active: true),
-    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.ac.tz', phone: '+255 742 781 664', active: true),
-    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@shulealtra.ac.tz', phone: '+255 788 129 440', active: true),
-    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@shulealtra.ac.tz', phone: '+255 755 301 921', active: true),
-    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.ac.tz', phone: '+255 717 624 880', active: true),
-    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.ac.tz', phone: '+255 768 109 412', active: true),
-    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.ac.tz', phone: '+255 782 440 715', active: true),
-    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@shulealtra.ac.tz', phone: '+255 719 882 301', active: false),
-    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.ac.tz', phone: '+255 744 217 990', active: true),
-    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Girls Wing Warden', email: 'a.mwangosi@shulealtra.ac.tz', phone: '+255 758 903 114', active: true),
+    StaffMember(id: 'demo-admin', staffNo: 'ALT-STF-2026-001', fullName: 'DR. JOSEPHAT MWAKALINGA', role: 'ADMIN', department: 'Administration', title: 'Head Master', email: 'admin@shule.pro', phone: '+255 712 410 100', active: true, subjectSpecialty: 'Administration'),
+    StaffMember(id: 'demo-teacher', staffNo: 'ALT-STF-2026-002', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master · Physics', email: 'teacher@shule.pro', phone: '+255 754 220 315', active: true, subjectSpecialty: 'Physics'),
+    StaffMember(id: 'demo-bursar', staffNo: 'ALT-STF-2026-003', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro', phone: '+255 765 890 421', active: true, subjectSpecialty: 'Finance & Accounts'),
+    StaffMember(id: 'demo-accountant', staffNo: 'ALT-STF-2026-004', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro', phone: '+255 714 550 201', active: true, subjectSpecialty: 'Fee Reconciliation'),
+    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. ELIZABETH MUSHI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Boarding Master', email: 'warden@shule.pro', phone: '+255 784 311 089', active: true, subjectSpecialty: 'Boarding & Welfare'),
+    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'BAKARI SAID', role: 'TRANSPORT', department: 'Campus Transport', title: 'Fleet Coordinator', email: 'transport@shule.pro', phone: '+255 712 333 444', active: true, subjectSpecialty: 'School Transport'),
+    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MARIAM HASSAN', role: 'CANTEEN', department: 'Food & Catering', title: 'Food & Kitchen Manager', email: 'canteen@shule.pro', phone: '+255 756 914 203', active: true, subjectSpecialty: 'Food, Rations & Suppliers'),
+    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.ac.tz', phone: '+255 742 781 664', active: true, subjectSpecialty: 'Chemistry'),
+    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. BARAKA MSUYA', role: 'TEACHER', department: 'Languages', title: 'Kiswahili Master', email: 'b.msuya@shulealtra.ac.tz', phone: '+255 788 129 440', active: true, subjectSpecialty: 'Kiswahili'),
+    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History & Civics Mistress', email: 'u.materu@shulealtra.ac.tz', phone: '+255 755 301 921', active: true, subjectSpecialty: 'History'),
+    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.ac.tz', phone: '+255 717 624 880', active: true, subjectSpecialty: 'Commerce'),
+    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.ac.tz', phone: '+255 768 109 412', active: true, subjectSpecialty: 'English'),
+    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.ac.tz', phone: '+255 782 440 715', active: true, subjectSpecialty: 'Mathematics'),
+    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'MWL. KELVIN LEMA', role: 'TEACHER', department: 'Humanities', title: 'Geography & Civics Master', email: 'k.lema@shulealtra.ac.tz', phone: '+255 719 882 301', active: true, subjectSpecialty: 'Geography'),
+    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.ac.tz', phone: '+255 744 217 990', active: true, subjectSpecialty: 'Biology'),
+    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Girls Wing Matron', email: 'a.mwangosi@shulealtra.ac.tz', phone: '+255 758 903 114', active: true, subjectSpecialty: 'Boarding & Sick Bay'),
   ];
 }
 
@@ -1440,6 +1470,21 @@ class SchoolWorkspace extends ChangeNotifier {
     'Urio', 'Minja', 'Swai', 'Mosha', 'Kivuyo', 'Laizer', 'Sanare',
   ];
 
+  static const List<String> attendanceSessions = <String>[
+    'Morning 07:30',
+    'Afternoon 14:00',
+    'Evening Prep',
+  ];
+  static const List<String> formLevels = <String>['Form 1', 'Form 2', 'Form 3', 'Form 4'];
+  static const List<String> streamNames = <String>['A', 'B', 'C'];
+  static const List<String> weekDays = <String>[
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+  ];
+
   DemoRoleAccount _authenticatedStaff = SchoolProfile.demoRoles.first;
   DemoRoleAccount _activeStaff = SchoolProfile.demoRoles.first;
   final List<Learner> _learners = <Learner>[];
@@ -1447,6 +1492,12 @@ class SchoolWorkspace extends ChangeNotifier {
   final Map<String, Uint8List> _photos = <String, Uint8List>{};
   final Map<String, Map<String, int>> _scores = <String, Map<String, int>>{};
   final Map<String, String> _attendance = <String, String>{};
+  final Map<String, Map<String, String>> _attendanceBySession =
+      <String, Map<String, String>>{
+    'Morning 07:30': <String, String>{},
+    'Afternoon 14:00': <String, String>{},
+    'Evening Prep': <String, String>{},
+  };
   final List<FeeTransaction> _transactions = <FeeTransaction>[];
   final List<SchoolAsset> _assets = <SchoolAsset>[];
   final List<CanteenSale> _canteenSales = <CanteenSale>[];
@@ -1471,9 +1522,11 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<MaintenanceTicket> _maintenanceTickets = <MaintenanceTicket>[];
   final List<SickBayVisit> _sickBayVisits = <SickBayVisit>[];
   final List<GatePassRecord> _gatePasses = <GatePassRecord>[];
+  final List<DormInspectionEntry> _dormInspections = <DormInspectionEntry>[];
+  final Map<String, String> _boarderRooms = <String, String>{};
   final Map<String, String> _busBoarding = <String, String>{};
   final Map<String, String> _routeTripStatus = <String, String>{};
-  final Map<String, List<SampleLesson>> _timetableByDay = <String, List<SampleLesson>>{};
+  final Map<String, List<SampleLesson>> _timetableByKey = <String, List<SampleLesson>>{};
   LibraryItem? _aiPaperContext;
   String _activeTerm = 'Term 2';
   String _activeExamType = 'Annual';
@@ -1484,6 +1537,8 @@ class SchoolWorkspace extends ChangeNotifier {
   bool _isPitchCustomized = false;
   Uint8List? _customLogoBytes;
   bool _teacherIsAcademicMaster = false;
+  bool _demoModulesEnabled = true;
+  String _aiSubjectSpecialty = '';
 
   SchoolRepository? _liveRepo;
   SyncStatus _syncStatus = SyncStatus.demo;
@@ -1546,6 +1601,83 @@ class SchoolWorkspace extends ChangeNotifier {
   List<MaintenanceTicket> get maintenanceTickets => List.unmodifiable(_maintenanceTickets);
   List<SickBayVisit> get sickBayVisits => List.unmodifiable(_sickBayVisits);
   List<GatePassRecord> get gatePasses => List.unmodifiable(_gatePasses);
+  List<DormInspectionEntry> get dormInspections => List.unmodifiable(_dormInspections);
+  bool get demoModulesEnabled => _demoModulesEnabled;
+  String get activeSubjectSpecialty {
+    if (_aiSubjectSpecialty.isNotEmpty) return _aiSubjectSpecialty;
+    if (_activeStaff.subjectSpecialty.isNotEmpty) return _activeStaff.subjectSpecialty;
+    return switch (_activeStaff.role) {
+      'ADMIN' => 'School Administration',
+      'BURSAR' || 'ACCOUNTANT' => 'Finance & Accounts',
+      'HOSTEL' => 'Boarding & Welfare',
+      'TRANSPORT' => 'School Transport',
+      'CANTEEN' => 'Food, Rations & Suppliers',
+      'TEACHER' => 'Physics & Mathematics',
+      _ => 'General',
+    };
+  }
+
+  void setAiSubjectSpecialty(String specialty) {
+    final clean = specialty.trim();
+    if (_aiSubjectSpecialty == clean) return;
+    _aiSubjectSpecialty = clean;
+    notifyListeners();
+  }
+
+  List<StaffMember> get subjectTeachers => _staff
+      .where((s) => s.active && (s.role == 'TEACHER' || s.subjectSpecialty.isNotEmpty))
+      .toList();
+
+  StaffMember? defaultTeacherForSubject(String subject) {
+    final lower = subject.toLowerCase();
+    for (final s in _staff) {
+      if (!s.active || s.role != 'TEACHER') continue;
+      if (s.subjectSpecialty.toLowerCase() == lower ||
+          s.title.toLowerCase().contains(lower)) {
+        return s;
+      }
+    }
+    for (final s in SchoolProfile.staffRoster) {
+      if (s.role == 'TEACHER' &&
+          (s.subjectSpecialty.toLowerCase() == lower ||
+              s.title.toLowerCase().contains(lower))) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// Wipes local pitch/demo operational records so a newly onboarded school
+  /// client starts with a clean production slate (Admin only).
+  void wipeOperationalDemoData() {
+    _demoModulesEnabled = false;
+    _foodStock.clear();
+    _foodDeliveries.clear();
+    _mealLogs.clear();
+    _foodIssues.clear();
+    _weeklyMenu.clear();
+    _physicalBooks.clear();
+    _bookLoans.clear();
+    _facilities.clear();
+    _maintenanceTickets.clear();
+    _sickBayVisits.clear();
+    _gatePasses.clear();
+    _dormInspections.clear();
+    _clubs.clear();
+    _todLogs.clear();
+    _conductNotes.clear();
+    _logAudit('Wiped operational demo data', 'Clean production client slate enabled');
+    notifyListeners();
+  }
+
+  /// Restores realistic Tanzanian operational demo data across Food/Fuel/Menu,
+  /// Physical TIE Library, Facilities, Sick Bay, Gate Pass, Hostels & Timetables.
+  void restoreOperationalDemoData() {
+    _demoModulesEnabled = true;
+    _seedOperationalDemoModules();
+    _logAudit('Restored operational demo data', 'Pitch & showcase data active');
+    notifyListeners();
+  }
   int get openMaintenanceCount =>
       _maintenanceTickets.where((t) => t.status != 'Fixed').length;
   int get activeBookLoansCount =>
@@ -1653,6 +1785,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _clearAllData();
     _hostels = <HostelWing>[];
     _routes = <TransportRoute>[];
+    if (_demoModulesEnabled) {
+      _seedOperationalDemoModules();
+    }
     notifyListeners();
 
     _coreSubs.add(
@@ -1743,7 +1878,19 @@ class SchoolWorkspace extends ChangeNotifier {
           _extras[r.learner.id] = r.extra;
           if (r.learner.attendanceStatus.isNotEmpty) {
             _attendance[r.learner.id] = r.learner.attendanceStatus;
+            _attendanceBySession['Morning 07:30']![r.learner.id] = r.learner.attendanceStatus;
+            _attendanceBySession['Afternoon 14:00']!.putIfAbsent(
+              r.learner.id,
+              () => r.learner.attendanceStatus,
+            );
+            _attendanceBySession['Evening Prep']!.putIfAbsent(
+              r.learner.id,
+              () => r.learner.attendanceStatus,
+            );
           }
+        }
+        if (_demoModulesEnabled) {
+          _seedStudentLinkedDemoModules();
         }
         notifyListeners();
       }, onError: onStreamError),
@@ -2001,6 +2148,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _photos.clear();
     _scores.clear();
     _attendance.clear();
+    for (final m in _attendanceBySession.values) {
+      m.clear();
+    }
     _transactions.clear();
     _assets.clear();
     _canteenSales.clear();
@@ -2025,9 +2175,11 @@ class SchoolWorkspace extends ChangeNotifier {
     _maintenanceTickets.clear();
     _sickBayVisits.clear();
     _gatePasses.clear();
+    _dormInspections.clear();
+    _boarderRooms.clear();
     _busBoarding.clear();
     _routeTripStatus.clear();
-    _timetableByDay.clear();
+    _timetableByKey.clear();
     _aiPaperContext = null;
     _seenAnnouncementIds.clear();
     _announcementsInitialized = false;
@@ -2093,7 +2245,8 @@ class SchoolWorkspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Admin people-management: add a new staff account and log to audit trail.
+  /// Admin people-management: add a new staff account (and pre-authorize their
+  /// Google / Email role invite) and log to audit trail.
   StaffMember addStaffMember({
     required String fullName,
     required String role,
@@ -2101,6 +2254,7 @@ class SchoolWorkspace extends ChangeNotifier {
     required String title,
     required String email,
     required String phone,
+    String subjectSpecialty = '',
   }) {
     final nextNum = _staff.length + 1;
     final member = StaffMember(
@@ -2113,9 +2267,13 @@ class SchoolWorkspace extends ChangeNotifier {
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       active: true,
+      subjectSpecialty: subjectSpecialty.trim(),
     );
     _staff.insert(0, member);
-    _logAudit('Added staff account', '${member.fullName} (${member.role} · ${member.department})');
+    _logAudit(
+      'Authorized staff account',
+      '${member.fullName} (${member.role}${member.subjectSpecialty.isNotEmpty ? ' · ${member.subjectSpecialty}' : ''} · ${member.email})',
+    );
     notifyListeners();
     _runLiveWrite((repo) => repo.addStaffMember(member));
     return member;
@@ -2189,33 +2347,74 @@ class SchoolWorkspace extends ChangeNotifier {
     _runLiveWrite((repo) => repo.uploadStudentPhoto(studentId: learnerId, bytes: bytes));
   }
 
-  String attendanceFor(String learnerId) => _attendance[learnerId] ?? 'Present';
+  String attendanceFor(String learnerId, {String? session}) {
+    final sess = session ?? 'Morning 07:30';
+    final sessionMap = _attendanceBySession[sess];
+    if (sessionMap != null && sessionMap.containsKey(learnerId)) {
+      return sessionMap[learnerId]!;
+    }
+    return _attendance[learnerId] ?? 'Present';
+  }
 
-  void setAttendance(String learnerId, String status) {
-    _attendance[learnerId] = status;
+  /// Smart truancy ("Mkwepa Vipindi") detector: learner checked in during
+  /// Morning 07:30 (Present or Late) but vanished in Afternoon or Evening Prep.
+  bool isTruant(String learnerId) {
+    final morning = attendanceFor(learnerId, session: 'Morning 07:30');
+    if (morning == 'Absent') return false;
+    final afternoon = attendanceFor(learnerId, session: 'Afternoon 14:00');
+    final evening = attendanceFor(learnerId, session: 'Evening Prep');
+    return afternoon == 'Absent' || evening == 'Absent';
+  }
+
+  List<Learner> get truantLearners => _learners.where((l) => isTruant(l.id)).toList();
+  int get truantCount => _learners.where((l) => isTruant(l.id)).length;
+
+  int presentCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Present').length;
+  int lateCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Late').length;
+  int absentCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Absent').length;
+  double attendanceRateFor(String session) => _learners.isEmpty
+      ? 0
+      : ((presentCountFor(session) + lateCountFor(session)) / _learners.length) * 100;
+
+  void setAttendance(
+    String learnerId,
+    String status, {
+    String session = 'Morning 07:30',
+  }) {
+    (_attendanceBySession[session] ??= <String, String>{})[learnerId] = status;
+    if (session == 'Morning 07:30') {
+      _attendance[learnerId] = status;
+    }
     final idx = _learners.indexWhere((row) => row.id == learnerId);
     Learner? updated;
     if (idx != -1) {
       final current = _learners[idx];
-      updated = Learner(
-        id: current.id,
-        name: current.name,
-        className: current.className,
-        status: current.status,
-        guardianName: current.guardianName,
-        guardianPhone: current.guardianPhone,
-        guardianEmail: current.guardianEmail,
-        balance: current.balance,
-        type: current.type,
-        stream: current.stream,
-        attendanceStatus: status,
-        photoUrl: current.photoUrl,
-      );
-      _learners[idx] = updated;
-      _logAudit('Marked attendance $status', '${current.name} (${current.id})');
+      if (session == 'Morning 07:30') {
+        updated = Learner(
+          id: current.id,
+          name: current.name,
+          className: current.className,
+          status: current.status,
+          guardianName: current.guardianName,
+          guardianPhone: current.guardianPhone,
+          guardianEmail: current.guardianEmail,
+          balance: current.balance,
+          type: current.type,
+          stream: current.stream,
+          attendanceStatus: status,
+          photoUrl: current.photoUrl,
+        );
+        _learners[idx] = updated;
+      } else {
+        updated = current;
+      }
+      _logAudit('Marked attendance $status ($session)', '${current.name} (${current.id})');
     }
     notifyListeners();
-    if (updated != null) {
+    if (updated != null && session == 'Morning 07:30') {
       final todayIso = DateTime.now().toIso8601String().split('T').first;
       final target = updated;
       _runLiveWrite(
@@ -2231,35 +2430,48 @@ class SchoolWorkspace extends ChangeNotifier {
     }
   }
 
-  void markClassPresent(String className) {
+  void markClassPresent(
+    String className, {
+    String session = 'Morning 07:30',
+    String stream = 'All',
+  }) {
     var count = 0;
     final targets = <Learner>[];
+    final sessionMap = _attendanceBySession[session] ??= <String, String>{};
     for (var i = 0; i < _learners.length; i++) {
       final row = _learners[i];
-      if (className == 'All' || row.className == className) {
-        _attendance[row.id] = 'Present';
-        final next = Learner(
-          id: row.id,
-          name: row.name,
-          className: row.className,
-          status: row.status,
-          guardianName: row.guardianName,
-          guardianPhone: row.guardianPhone,
-          guardianEmail: row.guardianEmail,
-          balance: row.balance,
-          type: row.type,
-          stream: row.stream,
-          attendanceStatus: 'Present',
-          photoUrl: row.photoUrl,
-        );
-        _learners[i] = next;
-        targets.add(next);
+      final matchClass = className == 'All' || row.className == className;
+      final matchStream = stream == 'All' || row.stream == stream;
+      if (matchClass && matchStream) {
+        sessionMap[row.id] = 'Present';
+        if (session == 'Morning 07:30') {
+          _attendance[row.id] = 'Present';
+          final next = Learner(
+            id: row.id,
+            name: row.name,
+            className: row.className,
+            status: row.status,
+            guardianName: row.guardianName,
+            guardianPhone: row.guardianPhone,
+            guardianEmail: row.guardianEmail,
+            balance: row.balance,
+            type: row.type,
+            stream: row.stream,
+            attendanceStatus: 'Present',
+            photoUrl: row.photoUrl,
+          );
+          _learners[i] = next;
+          targets.add(next);
+        }
         count++;
       }
     }
-    _logAudit('Marked matching present', '$className ($count learners)');
+    _logAudit(
+      'Marked matching present ($session)',
+      '$className${stream != 'All' ? ' Stream $stream' : ''} ($count learners)',
+    );
     notifyListeners();
-    if (targets.isNotEmpty) {
+    if (targets.isNotEmpty && session == 'Morning 07:30') {
       final todayIso = DateTime.now().toIso8601String().split('T').first;
       _runLiveWrite(
         (repo) => repo.markClassPresent(
@@ -2269,6 +2481,79 @@ class SchoolWorkspace extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Hostel Warden Management (Room Allocation, Transfers & Inspections)     */
+  /* ------------------------------------------------------------------------ */
+
+  String boarderRoomFor(String learnerId) {
+    final explicit = _boarderRooms[learnerId];
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    final fromExtra = extraFor(learnerId).hostelRoom;
+    if (fromExtra.isNotEmpty) return fromExtra;
+    final hash = learnerId.hashCode.abs();
+    final room = (hash % 18) + 1;
+    final bed = (hash % 4) + 1;
+    return 'Room ${room.toString().padLeft(2, '0')} · Bed $bed';
+  }
+
+  List<Learner> boardersInWing(String wingName) => _learners
+      .where((l) => l.type == 'Boarder' && extraFor(l.id).hostel == wingName)
+      .toList();
+
+  void transferBoarderHostel({
+    required String learnerId,
+    required String targetHostel,
+    String? roomNumber,
+  }) {
+    final idx = _learners.indexWhere((l) => l.id == learnerId);
+    if (idx == -1) return;
+    final learner = _learners[idx];
+    final prev = extraFor(learnerId);
+    final nextRoom = (roomNumber != null && roomNumber.trim().isNotEmpty)
+        ? roomNumber.trim()
+        : boarderRoomFor(learnerId);
+    _extras[learnerId] = prev.copyWith(
+      hostel: targetHostel,
+      hostelRoom: nextRoom,
+    );
+    _boarderRooms[learnerId] = nextRoom;
+    _logAudit(
+      'Transferred boarder hostel',
+      '${learner.name}: ${prev.hostel.isEmpty ? 'Unassigned' : prev.hostel} -> $targetHostel ($nextRoom)',
+    );
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.updateStudentDetails(
+        studentId: learnerId,
+        patch: <String, dynamic>{
+          'hostel': targetHostel,
+          'hostelRoom': nextRoom,
+        },
+      ),
+    );
+  }
+
+  void recordDormInspection({
+    required String wingName,
+    required String cleanliness,
+    required String note,
+  }) {
+    if (note.trim().isEmpty) return;
+    _dormInspections.insert(
+      0,
+      DormInspectionEntry(
+        id: 'insp-${DateTime.now().millisecondsSinceEpoch}',
+        wingName: wingName,
+        cleanliness: cleanliness,
+        note: note.trim(),
+        inspector: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Logged dorm inspection ($cleanliness)', '$wingName · ${note.trim()}');
+    notifyListeners();
   }
 
   int get boarderCount => _learners.where((l) => l.type == 'Boarder').length;
@@ -3076,28 +3361,184 @@ class SchoolWorkspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Timetable lessons (seeded from sampleTimetable + editable per school).
-  List<SampleLesson> lessonsForDay(String day) {
-    final list = _timetableByDay[day];
-    if (list != null) return List.unmodifiable(list);
-    return sampleTimetable[day] ?? const <SampleLesson>[];
+  /* ------------------------------------------------------------------------ */
+  /*  Multi-Class & Multi-Stream Editable Timetable (Form 1–4 × Streams A–C)  */
+  /* ------------------------------------------------------------------------ */
+
+  static String _ttKey(String className, String stream, String day) =>
+      '$className|$stream|$day';
+
+  /// Generates a realistic, clash-minimized Mon–Fri timetable for any
+  /// [className] + [stream] using real named O-Level subject teachers.
+  List<SampleLesson> _defaultLessonsFor(String className, String stream, String day) {
+    const slots = <String>[
+      '08:00 - 08:40',
+      '08:40 - 09:20',
+      '09:20 - 10:00',
+      '10:20 - 11:00',
+      '11:00 - 11:40',
+      '11:40 - 12:20',
+      '12:20 - 13:00',
+      '14:00 - 14:40',
+    ];
+    const teacherBySubject = <String, String>{
+      'Mathematics': 'Mwl. Said Ngowi',
+      'Physics': 'Mwl. Neema Kessy',
+      'Chemistry': 'Mwl. Zainab Ally',
+      'Biology': 'Mwl. Godfrey Urio',
+      'Kiswahili': 'Mwl. Baraka Msuya',
+      'English': 'Mwl. Lightness Kivuyo',
+      'Geography': 'Mwl. Kelvin Lema',
+      'History': 'Mwl. Upendo Materu',
+      'Civics': 'Mwl. Upendo Materu',
+      'Commerce': 'Mwl. Frank Shayo',
+    };
+    final dayIdx = weekDays.indexOf(day).clamp(0, 4);
+    final formIdx = formLevels.indexOf(className).clamp(0, 3);
+    final streamIdx = streamNames.indexOf(stream).clamp(0, 2);
+    final offset = (dayIdx * 3 + formIdx * 2 + streamIdx) % NectaGrading.subjects.length;
+
+    // Preserve distinct weekday profiles (e.g., Form 4A Tuesday focuses on
+    // Humanities, Languages & Sciences without repeating Monday's Mathematics).
+    final daySubjects = (className == 'Form 4' && stream == 'A' && day == 'Tuesday')
+        ? const <String>[
+            'History',
+            'Kiswahili',
+            'Biology',
+            'Chemistry',
+            'English',
+            'Geography',
+            'Civics',
+            'Commerce',
+          ]
+        : <String>[
+            for (var i = 0; i < slots.length; i++)
+              NectaGrading.subjects[(offset + i) % NectaGrading.subjects.length],
+          ];
+
+    return <SampleLesson>[
+      for (var i = 0; i < slots.length; i++)
+        () {
+          final subj = daySubjects[i];
+          final assigned = defaultTeacherForSubject(subj)?.fullName ??
+              teacherBySubject[subj] ??
+              'Subject Master';
+          return (time: slots[i], subject: subj, teacher: assigned);
+        }(),
+    ];
   }
 
-  void addTimetableLesson(String day, SampleLesson slot) {
-    final current = List<SampleLesson>.of(lessonsForDay(day));
+  /// Timetable lessons for a specific [className], [stream], and [day].
+  List<SampleLesson> lessonsForDay(
+    String day, {
+    String className = 'Form 4',
+    String stream = 'A',
+  }) {
+    final key = _ttKey(className, stream, day);
+    final list = _timetableByKey[key];
+    if (list != null) return List.unmodifiable(list);
+    return List.unmodifiable(_defaultLessonsFor(className, stream, day));
+  }
+
+  void addTimetableLesson(
+    String day,
+    SampleLesson slot, {
+    String className = 'Form 4',
+    String stream = 'A',
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
     current.add(slot);
-    _timetableByDay[day] = current;
-    _logAudit('Added timetable slot', '$day · ${slot.time} ${slot.subject} (${slot.teacher})');
+    current.sort((a, b) => a.time.compareTo(b.time));
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Added timetable slot',
+      '$className$stream · $day · ${slot.time} ${slot.subject} (${slot.teacher})',
+    );
     notifyListeners();
   }
 
-  /// Builds a concise, RBAC-safe live operational snapshot fed directly into
-  /// Shule Altra AI (replacing the old separate Shule Guide screen).
+  void updateTimetableLesson({
+    required String className,
+    required String stream,
+    required String day,
+    required int index,
+    required SampleLesson updated,
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
+    if (index < 0 || index >= current.length) return;
+    current[index] = updated;
+    current.sort((a, b) => a.time.compareTo(b.time));
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Edited timetable slot',
+      '$className$stream · $day · ${updated.time} ${updated.subject} (${updated.teacher})',
+    );
+    notifyListeners();
+  }
+
+  void deleteTimetableLesson({
+    required String className,
+    required String stream,
+    required String day,
+    required int index,
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
+    if (index < 0 || index >= current.length) return;
+    final removed = current.removeAt(index);
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Removed timetable slot',
+      '$className$stream · $day · ${removed.time} ${removed.subject}',
+    );
+    notifyListeners();
+  }
+
+  /// Checks if [teacher] is already assigned to another class/stream at the
+  /// exact same [day] and [time], preventing double-booking!
+  String? teacherClashWarning({
+    required String day,
+    required String time,
+    required String teacher,
+    required String excludeClassName,
+    required String excludeStream,
+  }) {
+    final normTeacher = teacher.trim().toLowerCase();
+    final normTime = time.trim();
+    if (normTeacher.isEmpty || normTime.isEmpty) return null;
+    for (final form in formLevels) {
+      for (final st in streamNames) {
+        if (form == excludeClassName && st == excludeStream) continue;
+        final list = lessonsForDay(day, className: form, stream: st);
+        for (final slot in list) {
+          if (slot.time.trim() == normTime &&
+              slot.teacher.trim().toLowerCase() == normTeacher) {
+            return '$teacher is already teaching ${slot.subject} in $form $st at $normTime on $day.';
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Builds a concise, RBAC-safe, profession-aware live operational snapshot
+  /// fed directly into Shule Altra AI so every staff member (Admin, Kiswahili
+  /// Teacher, Maths Teacher, Kitchen Manager, Hostel Warden, Bursar) receives
+  /// tailored expert guidance.
   String buildAiSchoolContext() {
     final buf = StringBuffer()
       ..writeln('School: ${_identity.shortName} (${_identity.locationLabel}, Centre ${_identity.centerId})')
-      ..writeln('Staff Role: ${_activeStaff.label} (${_activeStaff.role} · ${_activeStaff.department})')
-      ..writeln('Register: ${_learners.length} learners ($boarderCount boarders, $dayScholarCount day). Attendance today: ${attendanceRate.toStringAsFixed(1)}% ($presentCount present, $lateCount late, $absentCount absent).');
+      ..writeln('Active User Role: ${_activeStaff.label} (${_activeStaff.role} · ${_activeStaff.department})')
+      ..writeln('Professional Specialty: $activeSubjectSpecialty — tailor tone, examples, lesson plans, and recommendations directly for this exact specialty in Tanzania.')
+      ..writeln('Register: ${_learners.length} learners ($boarderCount boarders, $dayScholarCount day). Morning attendance: ${attendanceRate.toStringAsFixed(1)}% ($presentCount present, $lateCount late, $absentCount absent). Afternoon/Prep truants (wakwepa vipindi): $truantCount.');
     if (access.canViewAcademics) {
       final f4Gpa = classGpaFor('Form 4');
       final f4Divs = divisionCountsFor('Form 4');
@@ -3116,7 +3557,7 @@ class SchoolWorkspace extends ChangeNotifier {
     }
     buf.writeln('Campus Care: $activeSickBayCount in Sick Bay, $activeGateOutCount learners currently checked out on Gate Pass.');
     if (access.canViewHostels) {
-      buf.writeln('Hostels: ${_hostels.length} wings housing $boarderCount boarders.');
+      buf.writeln('Hostels: ${_hostels.length} wings housing $boarderCount boarders, ${_dormInspections.length} dorm inspections logged.');
     }
     if (access.canViewTransport) {
       buf.writeln('Transport: ${_routes.length} bus corridors serving $dayScholarCount day riders.');
@@ -3995,86 +4436,456 @@ class SchoolWorkspace extends ChangeNotifier {
       ),
     ]);
 
-    final form4Ids = _learners
-        .where((l) => l.className == 'Form 4')
-        .map((l) => l.id)
-        .toList();
-    final form3Ids = _learners
-        .where((l) => l.className == 'Form 3')
-        .map((l) => l.id)
-        .toList();
-    final form2Ids = _learners
-        .where((l) => l.className == 'Form 2')
-        .map((l) => l.id)
-        .toList();
+    _seedOperationalDemoModules();
+  }
 
-    _clubs.addAll(<SchoolClub>[
-      SchoolClub(
-        id: 'club-science',
-        name: 'Science & Robotics Club',
-        category: 'STEM',
-        patron: 'MWL. NEEMA KESSY',
-        meetingSlot: 'Wed · 15:30 · Physics Lab',
-        memberIds: <String>[...form4Ids.take(8), ...form3Ids.take(6)],
-        latestNote: 'Built solar irrigation prototype for Kinondoni Regional Science Fair.',
-      ),
-      SchoolClub(
-        id: 'club-debate',
-        name: 'Debate & Kiswahili Society',
-        category: 'Languages',
-        patron: 'MWL. LIGHTNESS KIVUYO',
-        meetingSlot: 'Thu · 15:30 · Assembly Hall',
-        memberIds: <String>[...form4Ids.skip(8).take(7), ...form2Ids.take(5)],
-        latestNote: 'Inter-stream English debate motion prepared on clean energy adoption.',
-      ),
-      SchoolClub(
-        id: 'club-football',
-        name: 'Football & Athletics Team',
-        category: 'Sports',
-        patron: 'MWL. FRANK SHAYO',
-        meetingSlot: 'Tue & Fri · 16:00 · Main Pitch',
-        memberIds: <String>[...form3Ids.skip(6).take(10), ...form2Ids.skip(5).take(6)],
-        latestNote: 'UMISSETA district qualifier squad shortlisted (16 active players).',
-      ),
-      SchoolClub(
-        id: 'club-redcross',
-        name: 'Scout & Red Cross Society',
-        category: 'Leadership',
-        patron: 'MWL. UPENDO MATERU',
-        meetingSlot: 'Fri · 15:00 · First Aid Courtyard',
-        memberIds: <String>[...form4Ids.skip(15).take(6), ...form3Ids.skip(16).take(5)],
-        latestNote: 'First-aid kit audit completed ahead of inter-house athletics day.',
-      ),
-    ]);
+  /// Populates realistic Tanzanian school operational data across Food/Fuel/Menu,
+  /// Suppliers, Physical TIE Library, Facilities/Maintenance, Clubs, TOD,
+  /// Dorm Inspections, and Multi-Stream Timetables so no module ever shows `00`
+  /// during sales demos (and can be wiped in 1 tap for a new live school client).
+  void _seedOperationalDemoModules() {
+    if (_clubs.isEmpty) {
+      final form4Ids = _learners
+          .where((l) => l.className == 'Form 4')
+          .map((l) => l.id)
+          .toList();
+      final form3Ids = _learners
+          .where((l) => l.className == 'Form 3')
+          .map((l) => l.id)
+          .toList();
+      final form2Ids = _learners
+          .where((l) => l.className == 'Form 2')
+          .map((l) => l.id)
+          .toList();
 
-    _todLogs.addAll(const <TodLogEntry>[
-      TodLogEntry(
-        id: 'tod-1',
-        slot: 'Morning Assembly (07:30)',
-        note: 'All 4 forms assembled on time. Uniform inspection clean; Form 4A led national anthem.',
-        status: 'Normal',
-        recordedBy: 'MWL. NEEMA KESSY',
-        timeLabel: 'Today · 07:45',
-      ),
-      TodLogEntry(
-        id: 'tod-2',
-        slot: 'Dining & Break Supervision (13:15)',
-        note: 'Lunch served cleanly on schedule. Kitchen water tank checked and refilled.',
-        status: 'Normal',
-        recordedBy: 'MWL. NEEMA KESSY',
-        timeLabel: 'Today · 13:35',
-      ),
-      TodLogEntry(
-        id: 'tod-3',
-        slot: 'Evening Prep & Dorm Handover (19:30)',
-        note: 'Form 4 Physics revision group requested 20 minutes extra lab time — approved with prefect oversight.',
-        status: 'Resolved',
-        recordedBy: 'MWL. DEOGRATIUS MUSHI',
-        timeLabel: 'Yesterday · 20:15',
-      ),
-    ]);
+      _clubs.addAll(<SchoolClub>[
+        SchoolClub(
+          id: 'club-science',
+          name: 'Science & Robotics Club',
+          category: 'STEM',
+          patron: 'MWL. NEEMA KESSY',
+          meetingSlot: 'Wed · 15:30 · Physics Lab',
+          memberIds: <String>[...form4Ids.take(8), ...form3Ids.take(6)],
+          latestNote: 'Built solar irrigation prototype for Kinondoni Regional Science Fair.',
+        ),
+        SchoolClub(
+          id: 'club-debate',
+          name: 'Debate & Kiswahili Society',
+          category: 'Languages',
+          patron: 'MWL. BARAKA MSUYA',
+          meetingSlot: 'Thu · 15:30 · Assembly Hall',
+          memberIds: <String>[...form4Ids.skip(8).take(7), ...form2Ids.take(5)],
+          latestNote: 'Inter-stream English & Kiswahili debate motion prepared on clean energy adoption.',
+        ),
+        SchoolClub(
+          id: 'club-football',
+          name: 'Football & Athletics Team',
+          category: 'Sports',
+          patron: 'MWL. FRANK SHAYO',
+          meetingSlot: 'Tue & Fri · 16:00 · Main Pitch',
+          memberIds: <String>[...form3Ids.skip(6).take(10), ...form2Ids.skip(5).take(6)],
+          latestNote: 'UMISSETA district qualifier squad shortlisted (16 active players).',
+        ),
+        SchoolClub(
+          id: 'club-redcross',
+          name: 'Scout & Red Cross Society',
+          category: 'Leadership',
+          patron: 'MWL. UPENDO MATERU',
+          meetingSlot: 'Fri · 15:00 · First Aid Courtyard',
+          memberIds: <String>[...form4Ids.skip(15).take(6), ...form3Ids.skip(16).take(5)],
+          latestNote: 'First-aid kit audit completed ahead of inter-house athletics day.',
+        ),
+      ]);
+    }
 
-    if (_learners.length >= 2) {
+    if (_todLogs.isEmpty) {
+      _todLogs.addAll(const <TodLogEntry>[
+        TodLogEntry(
+          id: 'tod-1',
+          slot: 'Morning Assembly (07:30)',
+          note: 'All 4 forms assembled on time. Uniform inspection clean; Form 4A led national anthem.',
+          status: 'Normal',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today · 07:45',
+        ),
+        TodLogEntry(
+          id: 'tod-2',
+          slot: 'Dining & Break Supervision (13:15)',
+          note: 'Lunch served cleanly on schedule. Kitchen water tank checked and refilled.',
+          status: 'Normal',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today · 13:35',
+        ),
+        TodLogEntry(
+          id: 'tod-3',
+          slot: 'Evening Prep & Dorm Handover (19:30)',
+          note: 'Form 4 Physics revision group requested 20 minutes extra lab time — approved with prefect oversight.',
+          status: 'Resolved',
+          recordedBy: 'MWL. BARAKA MSUYA',
+          timeLabel: 'Yesterday · 20:15',
+        ),
+      ]);
+    }
+
+    if (_foodStock.isEmpty) {
+      _foodStock.addAll(const <FoodStockItem>[
+        FoodStockItem(
+          id: 'stk-rice',
+          name: 'Mchele (Grade 1 Rice)',
+          category: 'Grain',
+          quantity: 420,
+          unit: 'kg',
+          reorderThreshold: 150,
+          unitCostTzs: 2600,
+          lastUpdated: 'Today · 07:30',
+        ),
+        FoodStockItem(
+          id: 'stk-beans',
+          name: 'Maharage (Yellow Beans)',
+          category: 'Grain',
+          quantity: 185,
+          unit: 'kg',
+          reorderThreshold: 100,
+          unitCostTzs: 3100,
+          lastUpdated: 'Today · 07:30',
+        ),
+        FoodStockItem(
+          id: 'stk-sembe',
+          name: 'Unga wa Sembe (Maize Flour)',
+          category: 'Grain',
+          quantity: 310,
+          unit: 'kg',
+          reorderThreshold: 150,
+          unitCostTzs: 1650,
+          lastUpdated: 'Yesterday',
+        ),
+        FoodStockItem(
+          id: 'stk-oil',
+          name: 'Mafuta ya Kupikia (Cooking Oil)',
+          category: 'Oil & Spices',
+          quantity: 36,
+          unit: 'Litres',
+          reorderThreshold: 40,
+          unitCostTzs: 5400,
+          lastUpdated: 'Today · 10:00',
+        ),
+        FoodStockItem(
+          id: 'stk-gas',
+          name: 'Gesi ya Kupikia (LPG 38kg)',
+          category: 'Fuel',
+          quantity: 2,
+          unit: 'Cylinders',
+          reorderThreshold: 3,
+          unitCostTzs: 118000,
+          lastUpdated: 'Today · 06:45',
+        ),
+        FoodStockItem(
+          id: 'stk-mkaa',
+          name: 'Mkaa / Briquettes (Kitchen Fuel)',
+          category: 'Fuel',
+          quantity: 14,
+          unit: 'Bags',
+          reorderThreshold: 6,
+          unitCostTzs: 48000,
+          lastUpdated: '2 days ago',
+        ),
+        FoodStockItem(
+          id: 'stk-sugar',
+          name: 'Sukari (Brown Sugar)',
+          category: 'Oil & Spices',
+          quantity: 65,
+          unit: 'kg',
+          reorderThreshold: 40,
+          unitCostTzs: 3000,
+          lastUpdated: 'Yesterday',
+        ),
+      ]);
+    }
+
+    if (_foodDeliveries.isEmpty) {
+      _foodDeliveries.addAll(const <FoodSupplierDelivery>[
+        FoodSupplierDelivery(
+          id: 'del-1',
+          supplierName: 'Kariakoo Grain & Cereals Ltd',
+          supplierPhone: '+255 713 442 890',
+          itemName: 'Mchele (Grade 1 Rice)',
+          quantity: 500,
+          unit: 'kg',
+          totalCostTzs: 1300000,
+          status: 'Paid',
+          dateLabel: '3 days ago',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-2',
+          supplierName: 'Taifa Gas Commercial Dar',
+          supplierPhone: '+255 754 800 312',
+          itemName: 'Gesi ya Kupikia (LPG 38kg)',
+          quantity: 4,
+          unit: 'Cylinders',
+          totalCostTzs: 472000,
+          status: 'Pending Invoice',
+          dateLabel: 'Yesterday',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-3',
+          supplierName: 'Morogoro Agro Beans Supply',
+          supplierPhone: '+255 786 221 904',
+          itemName: 'Maharage (Yellow Beans)',
+          quantity: 250,
+          unit: 'kg',
+          totalCostTzs: 775000,
+          status: 'Paid',
+          dateLabel: '5 days ago',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-4',
+          supplierName: 'Kibaha Clean Briquettes & Mkaa',
+          supplierPhone: '+255 719 338 511',
+          itemName: 'Mkaa / Briquettes (Kitchen Fuel)',
+          quantity: 20,
+          unit: 'Bags',
+          totalCostTzs: 960000,
+          status: 'Pending Invoice',
+          dateLabel: '4 days ago',
+        ),
+      ]);
+    }
+
+    if (_mealLogs.isEmpty) {
+      final bCount = boarderCount > 0 ? boarderCount : 101;
+      final totalCount = _learners.isNotEmpty ? _learners.length : 150;
+      _mealLogs.addAll(<MealServiceLog>[
+        MealServiceLog(
+          id: 'meal-1',
+          meal: 'Breakfast',
+          menu: 'Uji wa Lishe / Chai ya Maziwa & Mandazi',
+          servedCount: bCount,
+          expectedCount: bCount,
+          dateLabel: 'Today · 07:10',
+          recordedBy: 'MARIAM HASSAN',
+        ),
+        MealServiceLog(
+          id: 'meal-2',
+          meal: 'Lunch',
+          menu: 'Wali Maharage, Mboga za Majani & Matunda',
+          servedCount: (totalCount - absentCount).clamp(0, totalCount),
+          expectedCount: totalCount,
+          dateLabel: 'Today · 13:15',
+          recordedBy: 'MARIAM HASSAN',
+        ),
+      ]);
+    }
+
+    if (_foodIssues.isEmpty) {
+      _foodIssues.addAll(const <FoodIssueRecord>[
+        FoodIssueRecord(
+          id: 'iss-1',
+          stockId: 'stk-rice',
+          itemName: 'Mchele (Grade 1 Rice)',
+          amount: 28,
+          unit: 'kg',
+          mealLabel: 'Lunch',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Today · 09:30',
+        ),
+        FoodIssueRecord(
+          id: 'iss-2',
+          stockId: 'stk-beans',
+          itemName: 'Maharage (Yellow Beans)',
+          amount: 16,
+          unit: 'kg',
+          mealLabel: 'Lunch',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Today · 09:30',
+        ),
+        FoodIssueRecord(
+          id: 'iss-3',
+          stockId: 'stk-gas',
+          itemName: 'Gesi ya Kupikia (LPG 38kg)',
+          amount: 1,
+          unit: 'Cylinders',
+          mealLabel: 'General',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Yesterday · 16:00',
+        ),
+      ]);
+    }
+
+    if (_weeklyMenu.isEmpty) {
+      _weeklyMenu.addAll(const <WeeklyMenuDay>[
+        WeeklyMenuDay(day: 'Monday', breakfast: 'Uji wa Lishe & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Nyama & Mchicha'),
+        WeeklyMenuDay(day: 'Tuesday', breakfast: 'Chai ya Maziwa & Mkate', lunch: 'Makande & Matunda', dinner: 'Wali Maharage & Kabichi'),
+        WeeklyMenuDay(day: 'Wednesday', breakfast: 'Uji wa Lishe & Chapati', lunch: 'Ugali Dagaa & Matembele', dinner: 'Wali Nyama & Kachumbari'),
+        WeeklyMenuDay(day: 'Thursday', breakfast: 'Chai & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Maharage & Matunda'),
+        WeeklyMenuDay(day: 'Friday', breakfast: 'Chai ya Maziwa & Vitumbua', lunch: 'Pilau Nyama & Ndizi', dinner: 'Ugali Samaki / Mboga'),
+        WeeklyMenuDay(day: 'Saturday', breakfast: 'Uji & Mkate', lunch: 'Wali Maharage', dinner: 'Ndizi Nyama / Ugali'),
+        WeeklyMenuDay(day: 'Sunday', breakfast: 'Chai ya Maziwa & Chapati', lunch: 'Wali Kuku / Nyama & Matunda', dinner: 'Ugali Maharage'),
+      ]);
+    }
+
+    if (_physicalBooks.isEmpty) {
+      _physicalBooks.addAll(const <PhysicalBook>[
+        PhysicalBook(
+          id: 'bk-tie-phy-4',
+          title: 'TIE Physics for Secondary Schools — Form Four',
+          subject: 'Physics',
+          formLevel: 'Form 4',
+          code: 'TIE-PHY-F4',
+          shelf: 'SHELF A-02',
+          totalCopies: 85,
+          availableCopies: 82,
+          replacementCostTzs: 18000,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-math-4',
+          title: 'TIE Basic Mathematics — Form Four',
+          subject: 'Mathematics',
+          formLevel: 'Form 4',
+          code: 'TIE-MTH-F4',
+          shelf: 'SHELF A-01',
+          totalCopies: 92,
+          availableCopies: 90,
+          replacementCostTzs: 16000,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-chem-3',
+          title: 'TIE Chemistry for Secondary Schools — Form Three',
+          subject: 'Chemistry',
+          formLevel: 'Form 3',
+          code: 'TIE-CHM-F3',
+          shelf: 'SHELF B-04',
+          totalCopies: 76,
+          availableCopies: 75,
+          replacementCostTzs: 17500,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-bio-2',
+          title: 'TIE Biology — Form Two',
+          subject: 'Biology',
+          formLevel: 'Form 2',
+          code: 'TIE-BIO-F2',
+          shelf: 'SHELF B-01',
+          totalCopies: 80,
+          availableCopies: 80,
+          replacementCostTzs: 15000,
+        ),
+        PhysicalBook(
+          id: 'bk-kisw-riwaya',
+          title: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
+          subject: 'Kiswahili',
+          formLevel: 'Form 3–4',
+          code: 'FAS-KSW-01',
+          shelf: 'SHELF C-03',
+          totalCopies: 60,
+          availableCopies: 59,
+          replacementCostTzs: 12000,
+        ),
+      ]);
+    }
+
+    if (_facilities.isEmpty) {
+      _facilities.addAll(const <CampusFacility>[
+        CampusFacility(id: 'fac-phy', name: 'Physics Laboratory', type: 'Lab', capacity: 45, status: 'Ready', nextBooking: 'Form 4A Practical · Thu 10:20'),
+        CampusFacility(id: 'fac-chem', name: 'Chemistry Laboratory', type: 'Lab', capacity: 45, status: 'Needs Repair', nextBooking: 'Form 4B Titration · Fri 08:40'),
+        CampusFacility(id: 'fac-ict', name: 'Computer Lab A', type: 'Lab', capacity: 40, status: 'Ready', nextBooking: 'Form 2 ICT · Wed 14:20'),
+        CampusFacility(id: 'fac-lib', name: 'Main School Library', type: 'Hall', capacity: 120, status: 'Ready', nextBooking: 'Evening Prep · Daily 19:30'),
+        CampusFacility(id: 'fac-dorm-a', name: 'Kilimanjaro Boys Dorm (Block A)', type: 'Dormitory', capacity: 96, status: 'Needs Repair', nextBooking: 'Inspection · Sat 09:00'),
+        CampusFacility(id: 'fac-dining', name: 'Dining Hall & Kitchen', type: 'Hall', capacity: 320, status: 'Ready', nextBooking: 'Lunch Service · 13:15'),
+        CampusFacility(id: 'fac-solar', name: 'Solar Inverter & LUKU Utility Room', type: 'Utility', capacity: 4, status: 'Ready', nextBooking: 'Monthly check · 01 Dec'),
+      ]);
+    }
+
+    if (_maintenanceTickets.isEmpty) {
+      _maintenanceTickets.addAll(const <MaintenanceTicket>[
+        MaintenanceTicket(
+          id: 'mnt-1',
+          facilityName: 'Kilimanjaro Boys Dorm (Block A)',
+          issue: 'Water pipe valve leaking in washroom wing B',
+          priority: 'Urgent',
+          assignedFundi: 'Fundi Juma (Plumbing)',
+          estimatedCostTzs: 85000,
+          status: 'Open',
+          reportedBy: 'MWL. ELIZABETH MUSHI',
+          timeLabel: '2h ago',
+        ),
+        MaintenanceTicket(
+          id: 'mnt-2',
+          facilityName: 'Chemistry Laboratory',
+          issue: '3 Bunsen burner gas taps need rubber tubing replacement before NECTA practicals',
+          priority: 'Urgent',
+          assignedFundi: 'Lab Tech Ramadhani',
+          estimatedCostTzs: 64000,
+          status: 'In Progress',
+          reportedBy: 'MWL. ZAINAB ALLY',
+          timeLabel: 'Yesterday',
+        ),
+        MaintenanceTicket(
+          id: 'mnt-3',
+          facilityName: 'Main School Library',
+          issue: '6 wooden study chairs loose screws — carpentry tightening',
+          priority: 'Normal',
+          assignedFundi: 'Fundi Peter (Carpentry)',
+          estimatedCostTzs: 35000,
+          status: 'Open',
+          reportedBy: 'MWL. NEEMA KESSY',
+          timeLabel: '2 days ago',
+        ),
+      ]);
+    }
+
+    if (_dormInspections.isEmpty) {
+      _dormInspections.addAll(const <DormInspectionEntry>[
+        DormInspectionEntry(
+          id: 'insp-1',
+          wingName: 'Kilimanjaro Wing',
+          cleanliness: 'Satisfactory',
+          note: 'All beds neatly made before 06:40; washroom valve repair reported to Fundi Juma.',
+          inspector: 'MWL. ELIZABETH MUSHI',
+          timeLabel: 'Today · 07:05',
+        ),
+        DormInspectionEntry(
+          id: 'insp-2',
+          wingName: 'Serengeti Wing',
+          cleanliness: 'Excellent',
+          note: 'Top dormitory hygiene award this week; lights-out respected at 22:00.',
+          inspector: 'MWL. ASHA MWANGOSI',
+          timeLabel: 'Yesterday · 22:10',
+        ),
+      ]);
+    }
+
+    _seedStudentLinkedDemoModules();
+  }
+
+  /// Links student-specific demo entries (TIE book loans, Sick Bay, Gate Pass,
+  /// Conduct notes, and Afternoon/Evening multi-session attendance with realistic
+  /// truant detection) once `_learners` is loaded (both Sample & Live modes).
+  void _seedStudentLinkedDemoModules() {
+    if (_learners.isEmpty) return;
+
+    // Sync morning attendance into Afternoon & Evening sessions and seed 3 realistic
+    // "Mkwepa Vipindi" (Present in Morning, Absent in Afternoon) alerts!
+    final morningMap = _attendanceBySession['Morning 07:30']!;
+    final afternoonMap = _attendanceBySession['Afternoon 14:00']!;
+    final eveningMap = _attendanceBySession['Evening Prep']!;
+    for (final l in _learners) {
+      final am = morningMap[l.id] ?? _attendance[l.id] ?? 'Present';
+      morningMap[l.id] = am;
+      afternoonMap.putIfAbsent(l.id, () => am);
+      eveningMap.putIfAbsent(l.id, () => am);
+    }
+    if (truantCount == 0 && _learners.length >= 12) {
+      var marked = 0;
+      for (final l in _learners) {
+        if (morningMap[l.id] == 'Present') {
+          afternoonMap[l.id] = 'Absent';
+          marked++;
+          if (marked >= 3) break;
+        }
+      }
+    }
+
+    if (_conductNotes.isEmpty && _learners.length >= 2) {
       _conductNotes.addAll(<LearnerConductNote>[
         LearnerConductNote(
           id: 'cond-1',
@@ -4099,251 +4910,7 @@ class SchoolWorkspace extends ChangeNotifier {
       ]);
     }
 
-    // Seed realistic Tanzania Day & Boarding School Food, Kitchen & Fuel Store
-    _foodStock.addAll(const <FoodStockItem>[
-      FoodStockItem(
-        id: 'stk-rice',
-        name: 'Mchele (Grade 1 Rice)',
-        category: 'Grain',
-        quantity: 420,
-        unit: 'kg',
-        reorderThreshold: 150,
-        unitCostTzs: 2600,
-        lastUpdated: 'Today · 07:30',
-      ),
-      FoodStockItem(
-        id: 'stk-beans',
-        name: 'Maharage (Yellow Beans)',
-        category: 'Grain',
-        quantity: 185,
-        unit: 'kg',
-        reorderThreshold: 100,
-        unitCostTzs: 3100,
-        lastUpdated: 'Today · 07:30',
-      ),
-      FoodStockItem(
-        id: 'stk-sembe',
-        name: 'Unga wa Sembe (Maize Flour)',
-        category: 'Grain',
-        quantity: 310,
-        unit: 'kg',
-        reorderThreshold: 150,
-        unitCostTzs: 1650,
-        lastUpdated: 'Yesterday',
-      ),
-      FoodStockItem(
-        id: 'stk-oil',
-        name: 'Mafuta ya Kupikia (Cooking Oil)',
-        category: 'Oil & Spices',
-        quantity: 36,
-        unit: 'Litres',
-        reorderThreshold: 40,
-        unitCostTzs: 5400,
-        lastUpdated: 'Today · 10:00',
-      ),
-      FoodStockItem(
-        id: 'stk-gas',
-        name: 'Gesi ya Kupikia (LPG 38kg)',
-        category: 'Fuel',
-        quantity: 2,
-        unit: 'Cylinders',
-        reorderThreshold: 3,
-        unitCostTzs: 118000,
-        lastUpdated: 'Today · 06:45',
-      ),
-      FoodStockItem(
-        id: 'stk-mkaa',
-        name: 'Mkaa / Briquettes (Kitchen Fuel)',
-        category: 'Fuel',
-        quantity: 14,
-        unit: 'Bags',
-        reorderThreshold: 6,
-        unitCostTzs: 48000,
-        lastUpdated: '2 days ago',
-      ),
-      FoodStockItem(
-        id: 'stk-sugar',
-        name: 'Sukari (Brown Sugar)',
-        category: 'Oil & Spices',
-        quantity: 65,
-        unit: 'kg',
-        reorderThreshold: 40,
-        unitCostTzs: 3000,
-        lastUpdated: 'Yesterday',
-      ),
-    ]);
-
-    _foodDeliveries.addAll(const <FoodSupplierDelivery>[
-      FoodSupplierDelivery(
-        id: 'del-1',
-        supplierName: 'Kariakoo Grain & Cereals Ltd',
-        supplierPhone: '+255 713 442 890',
-        itemName: 'Mchele (Grade 1 Rice)',
-        quantity: 500,
-        unit: 'kg',
-        totalCostTzs: 1300000,
-        status: 'Paid',
-        dateLabel: '3 days ago',
-      ),
-      FoodSupplierDelivery(
-        id: 'del-2',
-        supplierName: 'Taifa Gas Commercial Dar',
-        supplierPhone: '+255 754 800 312',
-        itemName: 'Gesi ya Kupikia (LPG 38kg)',
-        quantity: 4,
-        unit: 'Cylinders',
-        totalCostTzs: 472000,
-        status: 'Pending Invoice',
-        dateLabel: 'Yesterday',
-      ),
-      FoodSupplierDelivery(
-        id: 'del-3',
-        supplierName: 'Morogoro Agro Beans Supply',
-        supplierPhone: '+255 786 221 904',
-        itemName: 'Maharage (Yellow Beans)',
-        quantity: 250,
-        unit: 'kg',
-        totalCostTzs: 775000,
-        status: 'Paid',
-        dateLabel: '5 days ago',
-      ),
-      FoodSupplierDelivery(
-        id: 'del-4',
-        supplierName: 'Kibaha Clean Briquettes & Mkaa',
-        supplierPhone: '+255 719 338 511',
-        itemName: 'Mkaa / Briquettes (Kitchen Fuel)',
-        quantity: 20,
-        unit: 'Bags',
-        totalCostTzs: 960000,
-        status: 'Pending Invoice',
-        dateLabel: '4 days ago',
-      ),
-    ]);
-
-    _mealLogs.addAll(<MealServiceLog>[
-      MealServiceLog(
-        id: 'meal-1',
-        meal: 'Breakfast',
-        menu: 'Uji wa Lishe / Chai ya Maziwa & Mandazi',
-        servedCount: boarderCount,
-        expectedCount: boarderCount,
-        dateLabel: 'Today · 07:10',
-        recordedBy: 'MARIAM HASSAN',
-      ),
-      MealServiceLog(
-        id: 'meal-2',
-        meal: 'Lunch',
-        menu: 'Wali Maharage, Mboga za Majani & Matunda',
-        servedCount: _learners.length - absentCount,
-        expectedCount: _learners.length,
-        dateLabel: 'Today · 13:15',
-        recordedBy: 'MARIAM HASSAN',
-      ),
-    ]);
-
-    _foodIssues.addAll(const <FoodIssueRecord>[
-      FoodIssueRecord(
-        id: 'iss-1',
-        stockId: 'stk-rice',
-        itemName: 'Mchele (Grade 1 Rice)',
-        amount: 28,
-        unit: 'kg',
-        mealLabel: 'Lunch',
-        issuedBy: 'MARIAM HASSAN',
-        timeLabel: 'Today · 09:30',
-      ),
-      FoodIssueRecord(
-        id: 'iss-2',
-        stockId: 'stk-beans',
-        itemName: 'Maharage (Yellow Beans)',
-        amount: 16,
-        unit: 'kg',
-        mealLabel: 'Lunch',
-        issuedBy: 'MARIAM HASSAN',
-        timeLabel: 'Today · 09:30',
-      ),
-      FoodIssueRecord(
-        id: 'iss-3',
-        stockId: 'stk-gas',
-        itemName: 'Gesi ya Kupikia (LPG 38kg)',
-        amount: 1,
-        unit: 'Cylinders',
-        mealLabel: 'General',
-        issuedBy: 'MARIAM HASSAN',
-        timeLabel: 'Yesterday · 16:00',
-      ),
-    ]);
-
-    _weeklyMenu.addAll(const <WeeklyMenuDay>[
-      WeeklyMenuDay(day: 'Monday', breakfast: 'Uji wa Lishe & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Nyama & Mchicha'),
-      WeeklyMenuDay(day: 'Tuesday', breakfast: 'Chai ya Maziwa & Mkate', lunch: 'Makande & Matunda', dinner: 'Wali Maharage & Kabichi'),
-      WeeklyMenuDay(day: 'Wednesday', breakfast: 'Uji wa Lishe & Chapati', lunch: 'Ugali Dagaa & Matembele', dinner: 'Wali Nyama & Kachumbari'),
-      WeeklyMenuDay(day: 'Thursday', breakfast: 'Chai & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Maharage & Matunda'),
-      WeeklyMenuDay(day: 'Friday', breakfast: 'Chai ya Maziwa & Vitumbua', lunch: 'Pilau Nyama & Ndizi', dinner: 'Ugali Samaki / Mboga'),
-      WeeklyMenuDay(day: 'Saturday', breakfast: 'Uji & Mkate', lunch: 'Wali Maharage', dinner: 'Ndizi Nyama / Ugali'),
-      WeeklyMenuDay(day: 'Sunday', breakfast: 'Chai ya Maziwa & Chapati', lunch: 'Wali Kuku / Nyama & Matunda', dinner: 'Ugali Maharage'),
-    ]);
-
-    // Seed Physical TIE Textbooks & Active Student Loans
-    _physicalBooks.addAll(const <PhysicalBook>[
-      PhysicalBook(
-        id: 'bk-tie-phy-4',
-        title: 'TIE Physics for Secondary Schools — Form Four',
-        subject: 'Physics',
-        formLevel: 'Form 4',
-        code: 'TIE-PHY-F4',
-        shelf: 'SHELF A-02',
-        totalCopies: 85,
-        availableCopies: 82,
-        replacementCostTzs: 18000,
-      ),
-      PhysicalBook(
-        id: 'bk-tie-math-4',
-        title: 'TIE Basic Mathematics — Form Four',
-        subject: 'Mathematics',
-        formLevel: 'Form 4',
-        code: 'TIE-MTH-F4',
-        shelf: 'SHELF A-01',
-        totalCopies: 92,
-        availableCopies: 90,
-        replacementCostTzs: 16000,
-      ),
-      PhysicalBook(
-        id: 'bk-tie-chem-3',
-        title: 'TIE Chemistry for Secondary Schools — Form Three',
-        subject: 'Chemistry',
-        formLevel: 'Form 3',
-        code: 'TIE-CHM-F3',
-        shelf: 'SHELF B-04',
-        totalCopies: 76,
-        availableCopies: 75,
-        replacementCostTzs: 17500,
-      ),
-      PhysicalBook(
-        id: 'bk-tie-bio-2',
-        title: 'TIE Biology — Form Two',
-        subject: 'Biology',
-        formLevel: 'Form 2',
-        code: 'TIE-BIO-F2',
-        shelf: 'SHELF B-01',
-        totalCopies: 80,
-        availableCopies: 80,
-        replacementCostTzs: 15000,
-      ),
-      PhysicalBook(
-        id: 'bk-kisw-riwaya',
-        title: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
-        subject: 'Kiswahili',
-        formLevel: 'Form 3–4',
-        code: 'FAS-KSW-01',
-        shelf: 'SHELF C-03',
-        totalCopies: 60,
-        availableCopies: 59,
-        replacementCostTzs: 12000,
-      ),
-    ]);
-
-    if (_learners.length >= 4) {
+    if (_bookLoans.isEmpty && _learners.length >= 4) {
       _bookLoans.addAll(<BookLoan>[
         BookLoan(
           id: 'loan-1',
@@ -4356,7 +4923,7 @@ class SchoolWorkspace extends ChangeNotifier {
           dueDateLabel: '15 Dec 2026',
           status: 'Borrowed',
           fineTzs: 0,
-          issuedBy: 'MWL. DEOGRATIUS MUSHI',
+          issuedBy: 'MWL. NEEMA KESSY',
         ),
         BookLoan(
           id: 'loan-2',
@@ -4382,59 +4949,12 @@ class SchoolWorkspace extends ChangeNotifier {
           dueDateLabel: '18 Dec 2026',
           status: 'Borrowed',
           fineTzs: 0,
-          issuedBy: 'MWL. LIGHTNESS KIVUYO',
+          issuedBy: 'MWL. BARAKA MSUYA',
         ),
       ]);
     }
 
-    // Seed Campus Facilities, Labs & Maintenance Tickets
-    _facilities.addAll(const <CampusFacility>[
-      CampusFacility(id: 'fac-phy', name: 'Physics Laboratory', type: 'Lab', capacity: 45, status: 'Ready', nextBooking: 'Form 4A Practical · Thu 10:20'),
-      CampusFacility(id: 'fac-chem', name: 'Chemistry Laboratory', type: 'Lab', capacity: 45, status: 'Needs Repair', nextBooking: 'Form 4B Titration · Fri 08:40'),
-      CampusFacility(id: 'fac-ict', name: 'Computer Lab A', type: 'Lab', capacity: 40, status: 'Ready', nextBooking: 'Form 2 ICT · Wed 14:20'),
-      CampusFacility(id: 'fac-lib', name: 'Main School Library', type: 'Hall', capacity: 120, status: 'Ready', nextBooking: 'Evening Prep · Daily 19:30'),
-      CampusFacility(id: 'fac-dorm-a', name: 'Kilimanjaro Boys Dorm (Block A)', type: 'Dormitory', capacity: 96, status: 'Needs Repair', nextBooking: 'Inspection · Sat 09:00'),
-      CampusFacility(id: 'fac-dining', name: 'Dining Hall & Kitchen', type: 'Hall', capacity: 320, status: 'Ready', nextBooking: 'Lunch Service · 13:15'),
-      CampusFacility(id: 'fac-solar', name: 'Solar Inverter & LUKU Utility Room', type: 'Utility', capacity: 4, status: 'Ready', nextBooking: 'Monthly check · 01 Dec'),
-    ]);
-
-    _maintenanceTickets.addAll(const <MaintenanceTicket>[
-      MaintenanceTicket(
-        id: 'mnt-1',
-        facilityName: 'Kilimanjaro Boys Dorm (Block A)',
-        issue: 'Water pipe valve leaking in washroom wing B',
-        priority: 'Urgent',
-        assignedFundi: 'Fundi Juma (Plumbing)',
-        estimatedCostTzs: 85000,
-        status: 'Open',
-        reportedBy: 'MWL. ELIZABETH MUSHI',
-        timeLabel: '2h ago',
-      ),
-      MaintenanceTicket(
-        id: 'mnt-2',
-        facilityName: 'Chemistry Laboratory',
-        issue: '3 Bunsen burner gas taps need rubber tubing replacement before NECTA practicals',
-        priority: 'Urgent',
-        assignedFundi: 'Lab Tech Ramadhani',
-        estimatedCostTzs: 64000,
-        status: 'In Progress',
-        reportedBy: 'MWL. ZAINAB ALLY',
-        timeLabel: 'Yesterday',
-      ),
-      MaintenanceTicket(
-        id: 'mnt-3',
-        facilityName: 'Main School Library',
-        issue: '6 wooden study chairs loose screws — carpentry tightening',
-        priority: 'Normal',
-        assignedFundi: 'Fundi Peter (Carpentry)',
-        estimatedCostTzs: 35000,
-        status: 'Open',
-        reportedBy: 'MWL. NEEMA KESSY',
-        timeLabel: '2 days ago',
-      ),
-    ]);
-
-    if (_learners.length >= 6) {
+    if (_sickBayVisits.isEmpty && _learners.length >= 6) {
       _sickBayVisits.addAll(<SickBayVisit>[
         SickBayVisit(
           id: 'sick-1',
@@ -4461,7 +4981,9 @@ class SchoolWorkspace extends ChangeNotifier {
           timeLabel: 'Yesterday · 16:45',
         ),
       ]);
+    }
 
+    if (_gatePasses.isEmpty && _learners.length >= 6) {
       _gatePasses.addAll(<GatePassRecord>[
         GatePassRecord(
           id: 'gp-1',

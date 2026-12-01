@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
+import '../data/learner.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
@@ -21,6 +22,7 @@ import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
+import 'campus_care.dart';
 
 String formatCompactTzs(double amount) {
   if (amount >= 1000000) {
@@ -1020,6 +1022,248 @@ class AnalyticsScreen extends StatelessWidget {
 /*  2. Dedicated Hostel Warden Hub (Role-Based Tab 0 for `HOSTEL`)            */
 /* -------------------------------------------------------------------------- */
 
+/// Reusable Hostel Wing management sheet: inspect all boarders housed in
+/// [wing], view Room/Bed & Evening Prep status, and transfer any boarder to
+/// another wing or room with 1 tap.
+void showHostelWingSheet({
+  required BuildContext context,
+  required SchoolWorkspace workspace,
+  required HostelWing wing,
+}) {
+  final tokens = ShuleTokens.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      var query = '';
+      return StatefulBuilder(
+        builder: (ctx, setSheetState) => ListenableBuilder(
+          listenable: workspace,
+          builder: (ctx, _) {
+            final boarders = workspace.boardersInWing(wing.name).where((l) {
+              if (query.isEmpty) return true;
+              final q = query.toLowerCase();
+              return l.name.toLowerCase().contains(q) || l.id.toLowerCase().contains(q);
+            }).toList();
+
+            return Container(
+              height: MediaQuery.sizeOf(ctx).height * 0.84,
+              decoration: BoxDecoration(
+                color: tokens.canvas,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+                border: Border.all(color: tokens.border),
+              ),
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: tokens.border,
+                        borderRadius: BorderRadius.circular(Corners.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(wing.name, style: Theme.of(ctx).textTheme.headlineSmall),
+                            Text(
+                              '${wing.type} · ${wing.block} · Warden: ${wing.warden} · ${boarders.length}/${wing.capacity} beds',
+                              style: Theme.of(ctx).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.sm),
+                  TextField(
+                    onChanged: (v) => setSheetState(() => query = v.trim()),
+                    decoration: const InputDecoration(
+                      hintText: 'Search boarder in this wing…',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  Expanded(
+                    child: boarders.isEmpty
+                        ? Center(
+                            child: Text(
+                              'No boarders currently assigned to ${wing.name}.',
+                              style: Theme.of(ctx).textTheme.bodyMedium,
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: boarders.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: Space.xs),
+                            itemBuilder: (_, idx) {
+                              final b = boarders[idx];
+                              final room = workspace.boarderRoomFor(b.id);
+                              final eve = workspace.attendanceFor(b.id, session: 'Evening Prep');
+                              return ShuleGlassCard(
+                                padding: const EdgeInsets.all(Space.md),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            b.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(ctx).textTheme.titleSmall,
+                                          ),
+                                          Text(
+                                            '${b.className} ${b.stream} · $room · Prep: $eve',
+                                            style: Theme.of(ctx).textTheme.bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: Space.xs),
+                                    OutlinedButton(
+                                      onPressed: () => _openTransferBoarderSheet(
+                                        context: ctx,
+                                        workspace: workspace,
+                                        learner: b,
+                                        currentWing: wing.name,
+                                      ),
+                                      child: const Text('Transfer'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+}
+
+void _openTransferBoarderSheet({
+  required BuildContext context,
+  required SchoolWorkspace workspace,
+  required Learner learner,
+  required String currentWing,
+}) {
+  final tokens = ShuleTokens.of(context);
+  final wings = workspace.hostels.map((h) => h.name).toList();
+  var targetWing = wings.contains(currentWing) ? currentWing : (wings.isNotEmpty ? wings.first : currentWing);
+  final roomCtrl = TextEditingController(text: workspace.boarderRoomFor(learner.id));
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModalState) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          MediaQuery.viewInsetsOf(ctx).bottom + Space.xl,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.border,
+                    borderRadius: BorderRadius.circular(Corners.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              Text('Transfer Boarder / Room', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(
+                '${learner.name} (${learner.className} ${learner.stream}) · Currently in $currentWing',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              Text('Target Hostel Wing', style: Theme.of(ctx).textTheme.labelMedium),
+              const SizedBox(height: Space.xs),
+              Wrap(
+                spacing: Space.xs,
+                runSpacing: Space.xs,
+                children: [
+                  for (final wName in wings)
+                    ChoicePill(
+                      label: wName,
+                      compact: true,
+                      selected: targetWing == wName,
+                      onSelected: () => setModalState(() => targetWing = wName),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              TextField(
+                controller: roomCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Room & Bed Number',
+                  hintText: 'e.g. Room 08 · Bed 2',
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              GradientButton(
+                label: 'Confirm Hostel Transfer',
+                icon: Icons.swap_horiz_rounded,
+                onPressed: () {
+                  workspace.transferBoarderHostel(
+                    learnerId: learner.id,
+                    targetHostel: targetWing,
+                    roomNumber: roomCtrl.text,
+                  );
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Transferred ${learner.name} to $targetWing (${roomCtrl.text.trim()}).',
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class HostelHubView extends StatelessWidget {
   const HostelHubView({
     super.key,
@@ -1032,6 +1276,94 @@ class HostelHubView extends StatelessWidget {
   final VoidCallback onOpenBoarders;
   final VoidCallback onOpenRollCall;
 
+  void _openDormInspectionSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final wings = workspace.hostels.map((h) => h.name).toList();
+    var selectedWing = wings.isNotEmpty ? wings.first : 'Kilimanjaro Wing';
+    var cleanliness = 'Excellent';
+    final noteCtrl = TextEditingController();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.viewInsetsOf(ctx).bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Log Dormitory Inspection', style: Theme.of(ctx).textTheme.headlineSmall),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final wName in wings)
+                      ChoicePill(
+                        label: wName,
+                        compact: true,
+                        selected: selectedWing == wName,
+                        onSelected: () => setModalState(() => selectedWing = wName),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  children: [
+                    for (final score in const ['Excellent', 'Satisfactory', 'Needs Attention'])
+                      ChoicePill(
+                        label: score,
+                        compact: true,
+                        selected: cleanliness == score,
+                        onSelected: () => setModalState(() => cleanliness = score),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Inspection notes (beds, hygiene, lights-out)',
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    if (noteCtrl.text.trim().isEmpty) return;
+                    workspace.recordDormInspection(
+                      wingName: selectedWing,
+                      cleanliness: cleanliness,
+                      note: noteCtrl.text,
+                    );
+                    Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.fact_check_rounded, size: 18),
+                  label: const Text('Save Dorm Inspection'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
@@ -1041,8 +1373,9 @@ class HostelHubView extends StatelessWidget {
         final staff = workspace.activeStaff;
         final hostelList = workspace.hostels;
         final boarders = workspace.learners.where((l) => l.type == 'Boarder').toList();
-        final presentBoarders =
-            boarders.where((l) => workspace.attendanceFor(l.id) != 'Absent').length;
+        final presentBoarders = boarders
+            .where((l) => workspace.attendanceFor(l.id, session: 'Evening Prep') != 'Absent')
+            .length;
         final totalCapacity =
             hostelList.fold<int>(0, (sum, h) => sum + h.capacity);
         final occupancyPct =
@@ -1052,7 +1385,7 @@ class HostelHubView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             BrandBar(
-              subtitle: '${SchoolProfile.schoolName.toUpperCase()} · BOARDING',
+              subtitle: '${workspace.identity.name.toUpperCase()} · BOARDING',
               trailing: StatusPill(
                 label: staff.label,
                 background: tokens.blueWash,
@@ -1064,9 +1397,32 @@ class HostelHubView extends StatelessWidget {
               eyebrow: 'HOSTEL COMMAND · ${SchoolProfile.termLabel.toUpperCase()}',
               title: 'Boarding Wings & Occupancy',
               body:
-                  '${boarders.length} boarders housed across ${hostelList.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). $presentBoarders of ${boarders.length} boarders checked in today.',
+                  '${boarders.length} boarders across ${hostelList.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). Tap any wing below to manage rooms & transfer boarders.',
               actionLabel: 'View ${boarders.length} Boarders',
               onAction: onOpenBoarders,
+            ),
+            const SizedBox(height: Space.md),
+            Wrap(
+              spacing: Space.xs,
+              runSpacing: Space.xs,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CampusCareScreen(workspace: workspace),
+                    ),
+                  ),
+                  icon: const Icon(Icons.local_hospital_outlined, size: 18),
+                  label: Text(
+                    'Sick Bay (${workspace.activeSickBayCount}) & Gate (${workspace.activeGateOutCount})',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _openDormInspectionSheet(context),
+                  icon: const Icon(Icons.checklist_rounded, size: 18),
+                  label: const Text('Log Dorm Inspection'),
+                ),
+              ],
             ),
             const SizedBox(height: Space.lg),
             Row(
@@ -1089,7 +1445,7 @@ class HostelHubView extends StatelessWidget {
                     onTap: onOpenRollCall,
                     child: MetricBlock(
                       value: '$presentBoarders',
-                      label: 'Checked in',
+                      label: 'Evening Prep',
                       caption: '${boarders.length - presentBoarders} absent',
                     ),
                   ),
@@ -1102,21 +1458,35 @@ class HostelHubView extends StatelessWidget {
                 Expanded(
                   child: SectionHead(
                     title: '${hostelList.length} Hostel wings',
-                    trailing: 'Live occupancy',
+                    trailing: 'Tap to manage & transfer',
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => ShulePdfService.printDocument(
-                    name: 'ShuleAltra_Boarding_Register.pdf',
-                    build: () => ShulePdfService.buildClassRegisterPdf(
-                      title: 'Boarding Hostels Register',
-                      learners: boarders,
-                      attendanceOf: workspace.attendanceFor,
-                      includeBalances: false,
+                  onPressed: () => showShulePdfActionSheet(
+                    context: context,
+                    title: 'Boarding Hostels Register',
+                    subtitle: '${boarders.length} boarders across ${hostelList.length} wings',
+                    onShare: () => ShulePdfService.shareDocument(
+                      name: 'ShuleAltra_Boarding_Register.pdf',
+                      build: () => ShulePdfService.buildClassRegisterPdf(
+                        title: 'Boarding Hostels Register',
+                        learners: boarders,
+                        attendanceOf: workspace.attendanceFor,
+                        includeBalances: false,
+                      ),
+                    ),
+                    onPrint: () => ShulePdfService.printDocument(
+                      name: 'ShuleAltra_Boarding_Register.pdf',
+                      build: () => ShulePdfService.buildClassRegisterPdf(
+                        title: 'Boarding Hostels Register',
+                        learners: boarders,
+                        attendanceOf: workspace.attendanceFor,
+                        includeBalances: false,
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.print_rounded, size: 18),
-                  label: const Text('Print PDF'),
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: const Text('Share / Print'),
                 ),
               ],
             ),
@@ -1129,7 +1499,11 @@ class HostelHubView extends StatelessWidget {
                   final ratio = wing.capacity == 0 ? 0.0 : occupied / wing.capacity;
                   return ShuleGlassCard(
                     padding: const EdgeInsets.all(Space.md),
-                    onTap: onOpenBoarders,
+                    onTap: () => showHostelWingSheet(
+                      context: context,
+                      workspace: workspace,
+                      wing: wing,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1169,6 +1543,49 @@ class HostelHubView extends StatelessWidget {
                 },
               ),
               const SizedBox(height: Space.sm),
+            ],
+            if (workspace.dormInspections.isNotEmpty) ...[
+              const SizedBox(height: Space.md),
+              SectionHead(
+                title: 'Recent Dorm Inspections',
+                trailing: '${workspace.dormInspections.length} logs',
+              ),
+              const SizedBox(height: Space.sm),
+              for (final insp in workspace.dormInspections.take(4)) ...[
+                ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(insp.wingName, style: Theme.of(context).textTheme.titleSmall),
+                          ),
+                          StatusPill(
+                            label: insp.cleanliness,
+                            background: (insp.cleanliness == 'Needs Attention'
+                                    ? tokens.warning
+                                    : tokens.success)
+                                .withValues(alpha: 0.14),
+                            foreground: insp.cleanliness == 'Needs Attention'
+                                ? tokens.warning
+                                : tokens.success,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(insp.note, style: Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${insp.inspector} · ${insp.timeLabel}',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Space.xs),
+              ],
             ],
           ],
         );
@@ -2056,14 +2473,25 @@ class _CanteenScreenState extends State<CanteenScreen> {
                           label: const Text('Log Meal'),
                         ),
                         OutlinedButton.icon(
-                          onPressed: () => ShulePdfService.printDocument(
-                            name: 'Food_Kitchen_Audit.pdf',
-                            build: () => ShulePdfService.buildFoodKitchenReportPdf(
-                              workspace: widget.workspace,
+                          onPressed: () => showShulePdfActionSheet(
+                            context: context,
+                            title: 'Food & Kitchen Audit Report',
+                            subtitle: 'Dry store rations, fuel (Gas/Mkaa) & supplier invoices',
+                            onShare: () => ShulePdfService.shareDocument(
+                              name: 'Food_Kitchen_Audit.pdf',
+                              build: () => ShulePdfService.buildFoodKitchenReportPdf(
+                                workspace: widget.workspace,
+                              ),
+                            ),
+                            onPrint: () => ShulePdfService.printDocument(
+                              name: 'Food_Kitchen_Audit.pdf',
+                              build: () => ShulePdfService.buildFoodKitchenReportPdf(
+                                workspace: widget.workspace,
+                              ),
                             ),
                           ),
-                          icon: const Icon(Icons.print_rounded, size: 18),
-                          label: const Text('Print PDF'),
+                          icon: const Icon(Icons.share_rounded, size: 18),
+                          label: const Text('Share / Print PDF'),
                         ),
                       ],
                     ),

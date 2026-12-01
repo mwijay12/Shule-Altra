@@ -1063,3 +1063,69 @@ class ChoicePill extends StatelessWidget {
     );
   }
 }
+
+/// Clean 2-action bottom sheet letting staff either **Share / Save PDF**
+/// directly (WhatsApp, Files, Email) OR **Print / Preview PDF** natively.
+Future<void> showShulePdfActionSheet({
+  required BuildContext context,
+  required String title,
+  required String subtitle,
+  required VoidCallback onShare,
+  required VoidCallback onPrint,
+}) {
+  final tokens = ShuleTokens.of(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => Container(
+      decoration: BoxDecoration(
+        color: tokens.canvas,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+        border: Border.all(color: tokens.border),
+      ),
+      padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: tokens.border,
+                  borderRadius: BorderRadius.circular(Corners.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            Text(title, style: Theme.of(ctx).textTheme.headlineSmall),
+            const SizedBox(height: 2),
+            Text(subtitle, style: Theme.of(ctx).textTheme.bodySmall),
+            const SizedBox(height: Space.lg),
+            GradientButton(
+              label: 'Share / Save PDF (WhatsApp & Files)',
+              icon: Icons.share_rounded,
+              onPressed: () {
+                Navigator.pop(ctx);
+                onShare();
+              },
+            ),
+            const SizedBox(height: Space.sm),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onPrint();
+              },
+              icon: const Icon(Icons.print_rounded, size: 18),
+              label: const Text('Print / Save as PDF Preview'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

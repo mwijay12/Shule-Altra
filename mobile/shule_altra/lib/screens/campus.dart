@@ -13,6 +13,7 @@ import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
+import 'modules.dart';
 
 class CampusScreen extends StatefulWidget {
   const CampusScreen({super.key, this.workspace});
@@ -52,6 +53,7 @@ class _CampusScreenState extends State<CampusScreen> {
     final emailCtrl = TextEditingController();
     final phoneCtrl = TextEditingController(text: '+255 7');
     var role = 'TEACHER';
+    var subjectSpecialty = 'Mathematics';
 
     final created = await showModalBottomSheet<bool>(
       context: context,
@@ -91,9 +93,9 @@ class _CampusScreenState extends State<CampusScreen> {
                       ),
                     ),
                     const SizedBox(height: Space.md),
-                    Text('Add staff member', style: Theme.of(ctx).textTheme.headlineSmall),
+                    Text('Authorize staff member', style: Theme.of(ctx).textTheme.headlineSmall),
                     Text(
-                      'Assign a role with strict least-privilege data access.',
+                      'Pre-authorize their Gmail or work email. When they sign in with Google (or set a password), Shule Altra assigns this exact role automatically.',
                       style: Theme.of(ctx).textTheme.bodySmall,
                     ),
                     const SizedBox(height: Space.md),
@@ -105,51 +107,96 @@ class _CampusScreenState extends State<CampusScreen> {
                       ),
                     ),
                     const SizedBox(height: Space.sm),
-                    DropdownButtonFormField<String>(
-                      value: role,
-                      decoration: const InputDecoration(labelText: 'Staff role'),
-                      items: _assignableRoles
-                          .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v == null) return;
-                        setSheetState(() {
-                          role = v;
-                          deptCtrl.text = switch (v) {
-                            'ADMIN' => 'Administration',
-                            'BURSAR' => 'Accounts',
-                            'HOSTEL' => 'Boarding & Hostels',
-                            'TRANSPORT' => 'Campus Transport',
-                            'CANTEEN' => 'Catering & POS',
-                            _ => 'Academics',
-                          };
-                        });
-                      },
+                    Text('Assign Role', style: Theme.of(ctx).textTheme.labelMedium),
+                    const SizedBox(height: Space.xs),
+                    Wrap(
+                      spacing: Space.xs,
+                      runSpacing: Space.xs,
+                      children: [
+                        for (final r in _assignableRoles)
+                          ChoicePill(
+                            label: r,
+                            compact: true,
+                            selected: role == r,
+                            onSelected: () {
+                              setSheetState(() {
+                                role = r;
+                                deptCtrl.text = switch (r) {
+                                  'ADMIN' => 'Administration',
+                                  'BURSAR' => 'Accounts',
+                                  'HOSTEL' => 'Boarding & Hostels',
+                                  'TRANSPORT' => 'Campus Transport',
+                                  'CANTEEN' => 'Food & Catering',
+                                  _ => 'Academics',
+                                };
+                                if (r != 'TEACHER') {
+                                  titleCtrl.text = switch (r) {
+                                    'ADMIN' => 'School Administrator',
+                                    'BURSAR' => 'School Bursar',
+                                    'HOSTEL' => 'Hostel Warden',
+                                    'TRANSPORT' => 'Transport Coordinator',
+                                    'CANTEEN' => 'Food & Kitchen Manager',
+                                    _ => r,
+                                  };
+                                }
+                              });
+                            },
+                          ),
+                      ],
                     ),
                     const SizedBox(height: Space.xs),
                     Notice(
                       tone: NoticeTone.info,
-                      title: '$role access scope',
+                      title: '$role access scope · Google Sign-In ready',
                       body: preview.summary,
                     ),
-                    const SizedBox(height: Space.sm),
-                    TextField(
-                      controller: deptCtrl,
-                      decoration: const InputDecoration(labelText: 'Department'),
-                    ),
-                    const SizedBox(height: Space.sm),
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'Job title'),
-                    ),
+                    if (role == 'TEACHER') ...[
+                      const SizedBox(height: Space.sm),
+                      Text('Subject Specialty (for Timetable & AI)', style: Theme.of(ctx).textTheme.labelMedium),
+                      const SizedBox(height: Space.xs),
+                      Wrap(
+                        spacing: Space.xs,
+                        runSpacing: Space.xs,
+                        children: [
+                          for (final subj in NectaGrading.subjects)
+                            ChoicePill(
+                              label: subj,
+                              compact: true,
+                              selected: subjectSpecialty == subj,
+                              onSelected: () => setSheetState(() {
+                                subjectSpecialty = subj;
+                                titleCtrl.text = '$subj Master';
+                              }),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: Space.sm),
                     TextField(
                       controller: emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        labelText: 'Work email',
-                        hintText: 'name@shulealtra.ac.tz',
+                        labelText: 'Authorized Gmail / Work Email',
+                        hintText: 'mwalimu.juma@gmail.com',
                       ),
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: deptCtrl,
+                            decoration: const InputDecoration(labelText: 'Department'),
+                          ),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        Expanded(
+                          child: TextField(
+                            controller: titleCtrl,
+                            decoration: const InputDecoration(labelText: 'Job title'),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: Space.sm),
                     TextField(
@@ -159,7 +206,7 @@ class _CampusScreenState extends State<CampusScreen> {
                     ),
                     const SizedBox(height: Space.lg),
                     GradientButton(
-                      label: 'Create staff account',
+                      label: 'Authorize Staff & Invite',
                       icon: Icons.person_add_alt_1_rounded,
                       onPressed: () {
                         if (nameCtrl.text.trim().isEmpty) return;
@@ -172,6 +219,7 @@ class _CampusScreenState extends State<CampusScreen> {
                           title: titleCtrl.text.trim().isEmpty ? role : titleCtrl.text,
                           email: emailCtrl.text.trim().isEmpty ? fallbackEmail : emailCtrl.text,
                           phone: phoneCtrl.text,
+                          subjectSpecialty: role == 'TEACHER' ? subjectSpecialty : deptCtrl.text,
                         );
                         Navigator.pop(ctx, true);
                       },
@@ -187,7 +235,11 @@ class _CampusScreenState extends State<CampusScreen> {
 
     if (created == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Staff account created and logged to Audit Trail.')),
+        const SnackBar(
+          content: Text(
+            'Staff email authorized! They can now sign in with Google or set a password under this role.',
+          ),
+        ),
       );
     }
   }
@@ -238,15 +290,18 @@ class _CampusScreenState extends State<CampusScreen> {
                     Text(member.fullName, style: Theme.of(ctx).textTheme.headlineSmall),
                     Text('${member.staffNo} · ${member.email}', style: Theme.of(ctx).textTheme.bodySmall),
                     const SizedBox(height: Space.md),
-                    DropdownButtonFormField<String>(
-                      value: role,
-                      decoration: const InputDecoration(labelText: 'Assigned role'),
-                      items: _assignableRoles
-                          .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setSheetState(() => role = v);
-                      },
+                    Wrap(
+                      spacing: Space.xs,
+                      runSpacing: Space.xs,
+                      children: [
+                        for (final r in _assignableRoles)
+                          ChoicePill(
+                            label: r,
+                            compact: true,
+                            selected: role == r,
+                            onSelected: () => setSheetState(() => role = r),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: Space.xs),
                     Notice(
@@ -425,11 +480,11 @@ class _CampusScreenState extends State<CampusScreen> {
                               children: [
                                 Text(member.fullName, style: Theme.of(context).textTheme.titleSmall),
                                 Text(
-                                  '${member.title} · ${member.department}',
+                                  '${member.title} · ${member.department}${member.subjectSpecialty.isNotEmpty && !member.title.toLowerCase().contains(member.subjectSpecialty.toLowerCase()) ? ' · ${member.subjectSpecialty}' : ''}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 Text(
-                                  '${member.staffNo} · ${member.phone}',
+                                  '${member.email} · ${member.phone}',
                                   style: Theme.of(context).textTheme.labelSmall,
                                 ),
                               ],
@@ -481,6 +536,13 @@ class _CampusScreenState extends State<CampusScreen> {
                           final occupied = w?.hostelOccupancy(hostel.name) ?? 0;
                           return ShuleGlassCard(
                             padding: const EdgeInsets.all(Space.md),
+                            onTap: w == null
+                                ? null
+                                : () => showHostelWingSheet(
+                                      context: context,
+                                      workspace: w,
+                                      wing: hostel,
+                                    ),
                             child: Row(
                               children: [
                                 const ShuleGlyph(icon: Icons.bed_rounded, size: 40),

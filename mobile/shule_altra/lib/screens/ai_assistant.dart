@@ -52,8 +52,43 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   String _studyLevel = 'Form 1–4';
 
   static const _studyLevels = <String>['Form 1–4', 'Form 5–6', 'General'];
+  static const _teacherSpecialties = <String>[
+    'School Administration',
+    'Kiswahili',
+    'Mathematics',
+    'Physics',
+    'Chemistry',
+    'Biology',
+    'English',
+    'Geography',
+    'History',
+    'Civics',
+    'Commerce',
+  ];
 
-  List<String> _starterPrompts(String role, LibraryItem? paper) {
+  String _headlineFor(String role, String specialty) {
+    final lowerSpec = specialty.toLowerCase();
+    if (role == 'TEACHER' || (role == 'ADMIN' && lowerSpec != 'school administration' && lowerSpec != 'administration')) {
+      if (lowerSpec.contains('kiswahili')) {
+        return 'Msaidizi wa Mwalimu wa Kiswahili';
+      }
+      if (lowerSpec.contains('math')) {
+        return 'Mathematics & NECTA Problem Coach';
+      }
+      if (lowerSpec.isNotEmpty) {
+        return '$specialty Teacher Assistant';
+      }
+    }
+    return switch (role) {
+      'BURSAR' || 'ACCOUNTANT' => 'Bursar & Tuition Reconciliation AI',
+      'HOSTEL' => 'Hostel Warden & Boarding Care AI',
+      'TRANSPORT' => 'Campus Transport & Safety AI',
+      'CANTEEN' => 'Food, Rations & Kitchen Operations AI',
+      _ => 'Head Master & School Operations AI',
+    };
+  }
+
+  List<String> _starterPrompts(String role, String specialty, LibraryItem? paper) {
     if (paper != null) {
       return <String>[
         'Explain the key NECTA concepts tested in ${paper.title} in clear steps.',
@@ -61,26 +96,66 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         'Create 3 practice questions with solutions based on ${paper.title}.',
       ];
     }
+    final lowerSpec = specialty.toLowerCase();
+    if (lowerSpec.contains('kiswahili')) {
+      return const [
+        'Andaa mpango wa somo (Lesson Plan) wa Fasihi Simulizi Kidato cha 3 (dakika 40).',
+        'Tengeneza maswali 5 ya NECTA Kiswahili Karatasi ya 2 na mwongozo wa kusahihisha.',
+        'Pendekeza mbinu bora za kuwasaidia wanafunzi kufaulu Ufahamu na Insha CSEE.',
+      ];
+    }
+    if (lowerSpec.contains('math')) {
+      return const [
+        'Create a 40-minute Form 4 lesson plan with worked examples on Quadratic Equations.',
+        'Generate 5 CSEE Basic Mathematics Section B drills with method & accuracy marks.',
+        'Suggest a 2-week remedial plan for students scoring below 45% in Mathematics.',
+      ];
+    }
+    if (lowerSpec.contains('physics') ||
+        lowerSpec.contains('chemistry') ||
+        lowerSpec.contains('biology')) {
+      return [
+        'Prepare a Form 4 NECTA $specialty Paper 2 practical checklist & apparatus list.',
+        'Create 5 CSEE $specialty exam questions with full marking scheme allocations.',
+        'Explain the most commonly failed $specialty concepts in O-Level mock exams.',
+      ];
+    }
+    if (lowerSpec.contains('english') ||
+        lowerSpec.contains('history') ||
+        lowerSpec.contains('geography') ||
+        lowerSpec.contains('civics') ||
+        lowerSpec.contains('commerce')) {
+      return [
+        'Build a 40-minute interactive O-Level $specialty lesson starter for Form 3.',
+        'Create 4 NECTA-style essay / structured questions in $specialty with key points.',
+        'Draft a concise revision handout for Form 4 $specialty candidates.',
+      ];
+    }
     return switch (role) {
-      'BURSAR' => const [
+      'BURSAR' || 'ACCOUNTANT' => const [
           'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.',
-          'Summarize daily mobile money reconciliation checklist for bursar.',
-          'Suggest a clear payment plan structure for partial fee payers.',
+          'Summarize daily mobile money & bank slip reconciliation checklist for bursar.',
+          'Suggest a clear installment payment plan structure for partial fee payers.',
         ],
       'HOSTEL' => const [
-          'Prepare an evening hostel roll-call and dorm inspection checklist.',
-          'Draft a short matron/warden notice about dorm hygiene and lights-out.',
-          'Summarize weekend leave-out parent verification steps.',
+          'Prepare an evening hostel roll-call, dorm hygiene inspection & lights-out checklist.',
+          'Draft a Kiswahili & English notice for boarders on dorm cleanliness and Gate Pass rules.',
+          'List safe Sick Bay escalation steps for a boarding student with high fever at night.',
         ],
       'TRANSPORT' => const [
           'Write a safety briefing for morning school bus drivers in Kiswahili.',
-          'Draft a parent SMS update for a 15-minute bus delay due to rain.',
+          'Draft a parent SMS update for a 15-minute bus delay due to Dar es Salaam rain.',
           'List daily pre-trip vehicle checks before departure.',
+        ],
+      'CANTEEN' => const [
+          'Calculate weekly Mchele, Maharage, Sembe & Cooking Oil rations for 150 diners.',
+          'Draft a Kiswahili supplier LPO message for Taifa Gas LPG cylinders and rice delivery.',
+          'Suggest a balanced, cost-effective 7-day Tanzanian school dining hall menu.',
         ],
       _ => const [
           'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.',
           'Draft a concise English & Kiswahili notice for Friday parent meeting.',
-          'Create a 40-minute Form 3 lesson starter on quadratic equations.',
+          'Give an executive briefing on today\'s attendance, truancy, fees, and kitchen stock.',
         ],
     };
   }
@@ -140,14 +215,30 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
     }
 
-    // 2. Absent learners check ("absent today", "watoro", "who is absent")
+    // 2. Truancy ("Mkwepa Vipindi") & Absent learners check
+    if (lower.contains('truant') ||
+        lower.contains('mkwepa') ||
+        lower.contains('wakwepa') ||
+        lower.contains('skipped')) {
+      final truants = w.truantLearners;
+      final names = truants.isEmpty
+          ? 'None detected today — all morning attendees stayed through Afternoon & Prep!'
+          : truants.take(8).map((l) => '${l.name} (${l.className} ${l.stream})').join(', ');
+      return _ChatBubbleItem.assistant(
+        'Smart Truancy Watch (Mkwepa Vipindi · ${truants.length} flagged):\nPresent in Morning 07:30 but Absent in Afternoon/Evening Prep:\n$names',
+        meta: 'Live Multi-Session Attendance',
+        actionLabel: 'Open Roll Call',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
+      );
+    }
+
     if (lower.contains('absent') || lower.contains('watoro') || lower.contains('hawajafika')) {
       final absent = w.learners.where((l) => w.attendanceFor(l.id) == 'Absent').toList();
       final names = absent.isEmpty
           ? 'None — 100% present!'
-          : absent.take(8).map((l) => '${l.name} (${l.className})').join(', ');
+          : absent.take(8).map((l) => '${l.name} (${l.className} ${l.stream})').join(', ');
       return _ChatBubbleItem.assistant(
-        'Attendance today at ${w.identity.shortName}: ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.lateCount} late, ${absent.length} absent).\nAbsent: $names',
+        'Attendance today at ${w.identity.shortName}: ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.lateCount} late, ${absent.length} absent · ${w.truantCount} afternoon truants).\nAbsent: $names',
         meta: 'Live Register Snapshot',
         actionLabel: 'Open Roll Call',
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
@@ -700,8 +791,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
     final reply = await _service.sendChat(
       message: trimmed,
-      role: widget.workspace.activeStaff.role,
-      actor: widget.workspace.activeStaff.label,
+      role: '${widget.workspace.activeStaff.role} · ${widget.workspace.activeSubjectSpecialty}',
+      actor: '${widget.workspace.activeStaff.fullName} (${widget.workspace.activeSubjectSpecialty})',
       history: history,
       studyLevel: _studyLevel,
       paperContext: paperSummary,
@@ -754,8 +845,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       listenable: widget.workspace,
       builder: (context, _) {
         final role = widget.workspace.activeStaff.role;
+        final specialty = widget.workspace.activeSubjectSpecialty;
         final activePaper = widget.workspace.aiPaperContext;
-        final starters = _starterPrompts(role, activePaper);
+        final starters = _starterPrompts(role, specialty, activePaper);
+        final headline = _headlineFor(role, specialty);
 
         return Scaffold(
           backgroundColor: tokens.canvas,
@@ -788,7 +881,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               Text(
-                                '${widget.workspace.activeStaff.label} · ${widget.workspace.activeStaff.department}',
+                                '${widget.workspace.activeStaff.label} · $specialty',
                                 style: Theme.of(context).textTheme.bodySmall,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -830,6 +923,18 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               onSelected: () => setState(() => _studyLevel = lvl),
                             ),
                             const SizedBox(width: Space.xs),
+                          ],
+                          if (role == 'ADMIN' || role == 'TEACHER') ...[
+                            const SizedBox(width: Space.xs),
+                            for (final sp in _teacherSpecialties) ...[
+                              ChoicePill(
+                                label: sp == 'School Administration' ? 'Admin Desk' : '$sp Teacher',
+                                compact: true,
+                                selected: specialty == sp,
+                                onSelected: () => widget.workspace.setAiSubjectSpecialty(sp),
+                              ),
+                              const SizedBox(width: Space.xs),
+                            ],
                           ],
                         ],
                       ),
@@ -907,7 +1012,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                         const SizedBox(width: Space.md),
                                         Expanded(
                                           child: Text(
-                                            'NECTA & School Operations Assistant',
+                                            headline,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleMedium,
@@ -917,7 +1022,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                     ),
                                     const SizedBox(height: Space.sm),
                                     Text(
-                                      'Connected directly to ${widget.workspace.identity.shortName} live data & commands. Ask in English or Kiswahili — inspect timetables, add lessons, check borrowed TIE books, top Form 4 scholars, kitchen rations, open maintenance faults, or Sick Bay & Gate Pass.',
+                                      'Tailored for $specialty at ${widget.workspace.identity.shortName}. Ask in English or Kiswahili — inspect timetables, add lessons, check truancy (Mkwepa), borrowed TIE books, top Form 4 scholars, kitchen rations, open maintenance faults, or Sick Bay & Gate Pass.',
                                       style:
                                           Theme.of(context).textTheme.bodySmall,
                                     ),
@@ -929,6 +1034,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                         ActionChip(
                                           label: const Text('Absent Today'),
                                           onPressed: () => _send('Who is absent today?'),
+                                        ),
+                                        ActionChip(
+                                          label: const Text('Mkwepa (Truants)'),
+                                          onPressed: () => _send('Show truants mkwepa vipindi'),
                                         ),
                                         if (widget.workspace.access.canViewAcademics) ...[
                                           ActionChip(
