@@ -113,7 +113,8 @@ double crest(
       final measured = sampleSpectrum(spectrum, x);
       if (measured != null) {
         // Real bands read low; lift them so the crest still opens checkerboards.
-        return _clamp01(0.08 + math.pow(measured, 0.72) * 0.92);
+        final lifted = math.pow(measured, 0.72).toDouble();
+        return _clamp01(0.08 + lifted * 0.92);
       }
       final a = math.sin(tau * x * 1.7 + t * 1.25);
       final b = math.sin(tau * x * 3.3 - t * 2.05);
@@ -135,7 +136,8 @@ double crestWithRipples(double base, double u, List<_Ripple> ripples, double now
     final age = now - ripple.born;
     if (age < 0 || age > 0.9) continue;
     final radius = age * 0.85;
-    final ring = math.exp(-math.pow(((u - ripple.x).abs() - radius) * 22, 2).toDouble());
+    final offset = ((u - ripple.x).abs() - radius) * 22;
+    final ring = math.exp(-offset * offset);
     total += ring * 0.32 * (1 - age / 0.9);
   }
   return _clamp01(total);
@@ -496,7 +498,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
 
     return Semantics(
       container: true,
-      label: 'Ask Shule Guide',
+      label: 'Ask Shule Altra AI',
       liveRegion: true,
       value: status.isEmpty ? null : status,
       child: Container(
