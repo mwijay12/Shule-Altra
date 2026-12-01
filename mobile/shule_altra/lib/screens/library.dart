@@ -12,6 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/demo_school_store.dart';
+import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
@@ -197,7 +198,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                 ),
                 if (item.fileKey.isNotEmpty)
                   pw.Text(
-                    'AWS S3 Archive Key: ${item.fileKey}',
+                    'Cloudinary Archive Key: ${item.fileKey}',
                     style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
                   ),
               ],
@@ -287,7 +288,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                       if (item.fileKey.isNotEmpty) ...[
                         const SizedBox(height: Space.sm),
                         Text(
-                          'AWS S3 Archive · ${item.fileKey}',
+                          'Cloudinary Archive · ${item.fileKey}',
                           style: Theme.of(ctx).textTheme.labelSmall,
                         ),
                       ],
@@ -534,75 +535,121 @@ class _MaktabaViewState extends State<MaktabaView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShuleGlassCard(
-          glowCorner: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${items.length}',
-                      label: 'Maktaba files',
-                      caption: 'Synced · AWS S3',
-                    ),
-                  ),
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${_offlineIds.length}',
-                      label: 'Saved offline',
-                      caption: 'Zero-data ready',
-                    ),
-                  ),
-                  Expanded(
-                    child: MetricBlock(
-                      value: _prefsLoaded ? _formatMb(_monthlyBytes) : '0.0 MB',
-                      label: 'Bundle used',
-                      caption: 'This month',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(Corners.pill),
-                child: LinearProgressIndicator(
-                  value: bundleProgress,
-                  minHeight: 6,
-                  backgroundColor: tokens.blueWash,
-                  valueColor: AlwaysStoppedAnimation<Color>(tokens.primary),
-                ),
-              ),
-              const SizedBox(height: Space.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tanzania Data-Saver meter · downloads stay cached offline',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ),
-                  if (_monthlyBytes > 0)
-                    TextButton(
-                      onPressed: _resetDataMeter,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+        ShuleArtSurface(
+          motif: CardArtMotif.books,
+          child: ShuleGlassCard(
+            glowCorner: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const StatusPill(
+                            label: 'Cloudinary CDN · Offline Ready',
+                            icon: Icons.cloud_done_outlined,
+                          ),
+                          const SizedBox(height: Space.xs),
+                          Text(
+                            'School Study Vault',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          Text(
+                            'Past papers, marking schemes & notes synced across Web and Mobile.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
                       ),
-                      child: const Text('Reset'),
                     ),
-                ],
-              ),
-              if (canUpload) ...[
-                const SizedBox(height: Space.xs),
-                FilledButton.icon(
-                  onPressed: () => _openAddResourceSheet(context),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add Past Paper / Notes'),
+                    if (MediaQuery.sizeOf(context).width >= 355 &&
+                        MediaQuery.textScalerOf(context).scale(1.0) <= 1.25) ...[
+                      const SizedBox(width: Space.sm),
+                      SizedBox(
+                        width: 82,
+                        height: 82,
+                        child: ExcludeSemantics(
+                          child: Image.asset(
+                            'assets/images/maktaba_books.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
+                const SizedBox(height: Space.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: MetricBlock(
+                        value: '${items.length}',
+                        label: 'Maktaba files',
+                        caption: 'Synced · Cloudinary',
+                      ),
+                    ),
+                    Expanded(
+                      child: MetricBlock(
+                        value: '${_offlineIds.length}',
+                        label: 'Saved offline',
+                        caption: 'Zero-data ready',
+                      ),
+                    ),
+                    Expanded(
+                      child: MetricBlock(
+                        value: _prefsLoaded ? _formatMb(_monthlyBytes) : '0.0 MB',
+                        label: 'Bundle used',
+                        caption: 'This month',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(Corners.pill),
+                  child: LinearProgressIndicator(
+                    value: bundleProgress,
+                    minHeight: 6,
+                    backgroundColor: tokens.blueWash,
+                    valueColor: AlwaysStoppedAnimation<Color>(tokens.primary),
+                  ),
+                ),
+                const SizedBox(height: Space.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Tanzania Data-Saver meter · downloads stay cached offline',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                    if (_monthlyBytes > 0)
+                      TextButton(
+                        onPressed: _resetDataMeter,
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('Reset'),
+                      ),
+                  ],
+                ),
+                if (canUpload) ...[
+                  const SizedBox(height: Space.xs),
+                  FilledButton.icon(
+                    onPressed: () => _openAddResourceSheet(context),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add Past Paper / Notes'),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         const SizedBox(height: Space.md),

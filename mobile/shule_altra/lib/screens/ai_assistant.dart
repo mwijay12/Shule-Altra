@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
+import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
@@ -300,34 +301,37 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         padding: const EdgeInsets.all(Space.lg),
                         children: [
                           Rise(
-                            child: ShuleGlassCard(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const ShuleGlyph(
-                                        icon: Icons.auto_awesome_rounded,
-                                        size: 40,
-                                      ),
-                                      const SizedBox(width: Space.md),
-                                      Expanded(
-                                        child: Text(
-                                          'NECTA & School Operations Assistant',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
+                            child: ShuleArtSurface(
+                              motif: CardArtMotif.sparkles,
+                              child: ShuleGlassCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const ShuleGlyph(
+                                          icon: Icons.auto_awesome_rounded,
+                                          size: 40,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: Space.sm),
-                                  Text(
-                                    'Protected against prompt injection and jailbreaking. Ask in English or Kiswahili for parent notices, attendance follow-ups, lesson outlines, or school reports.',
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                ],
+                                        const SizedBox(width: Space.md),
+                                        Expanded(
+                                          child: Text(
+                                            'NECTA & School Operations Assistant',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: Space.sm),
+                                    Text(
+                                      'Protected against prompt injection and jailbreaking. Ask in English or Kiswahili for parent notices, attendance follow-ups, lesson outlines, or school reports.',
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

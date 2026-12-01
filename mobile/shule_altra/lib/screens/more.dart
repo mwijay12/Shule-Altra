@@ -9,6 +9,7 @@ import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../app/theme_controller.dart';
 import '../data/demo_school_store.dart';
+import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
@@ -93,6 +94,132 @@ class _MoreScreenState extends State<MoreScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
+  void _openPitchStudioSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final id = widget.workspace.identity;
+    final nameCtrl = TextEditingController(text: id.shortName);
+    final mottoCtrl = TextEditingController(text: id.motto);
+    final districtCtrl = TextEditingController(text: id.district);
+    final regionCtrl = TextEditingController(text: id.region);
+    final centerCtrl = TextEditingController(text: id.centerId);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.border,
+                    borderRadius: BorderRadius.circular(Corners.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              Text('5-Min White-Label Pitch Studio', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(
+                'Preview any school name on this phone and on printed PDF Report Cards & Fee Receipts (local session only — zero database edits).',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'School Name',
+                  hintText: 'e.g. St. Francis Secondary School',
+                ),
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: mottoCtrl,
+                decoration: const InputDecoration(labelText: 'School Motto'),
+              ),
+              const SizedBox(height: Space.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: districtCtrl,
+                      decoration: const InputDecoration(labelText: 'District'),
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: regionCtrl,
+                      decoration: const InputDecoration(labelText: 'Region'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: centerCtrl,
+                decoration: const InputDecoration(labelText: 'NECTA Center / Reg ID'),
+              ),
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () {
+                      widget.workspace.customizePitchIdentity(
+                        name: nameCtrl.text,
+                        motto: mottoCtrl.text,
+                        district: districtCtrl.text,
+                        region: regionCtrl.text,
+                        centerId: centerCtrl.text,
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Applied "${nameCtrl.text.trim()}" to Home, Headers & PDF Report Cards.',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                    label: const Text('Apply to App & PDFs'),
+                  ),
+                  if (widget.workspace.isPitchCustomized)
+                    OutlinedButton(
+                      onPressed: () {
+                        widget.workspace.resetPitchIdentity();
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Reset to Shule Altra'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -109,7 +236,7 @@ class _MoreScreenState extends State<MoreScreen> {
               style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
             ),
             Text(
-              '${SchoolProfile.schoolName} · Full website parity',
+              '${widget.workspace.identity.shortName} · Full website parity',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: Space.lg),
@@ -196,6 +323,49 @@ class _MoreScreenState extends State<MoreScreen> {
                 ],
               ),
             ),
+            if (widget.workspace.canPreviewRoles) ...[
+              const SizedBox(height: Space.lg),
+              const SectionHead(
+                title: 'Altraware Pitch Studio',
+                trailing: '5-Min Demo',
+              ),
+              const SizedBox(height: Space.sm),
+              ShuleArtSurface(
+                motif: CardArtMotif.sparkles,
+                child: ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  onTap: () => _openPitchStudioSheet(context),
+                  child: Row(
+                    children: [
+                      const ShuleGlyph(icon: Icons.storefront_rounded, size: 42),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.workspace.isPitchCustomized
+                                  ? 'Pitching: ${widget.workspace.identity.shortName}'
+                                  : 'White-Label School Branding',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(
+                              'Swap school name & NECTA center on phone + printed PDFs locally without touching live data.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: Space.xs),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: ShuleTokens.of(context).inkMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: Space.xl),
             const SectionHead(title: 'Appearance', trailing: 'Adapts to phone'),
             const SizedBox(height: Space.sm),

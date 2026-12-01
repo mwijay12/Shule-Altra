@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../services/device_services.dart';
 import '../services/n8n_ai_service.dart';
 import 'demo_account.g.dart';
 import 'demo_credentials.dart';
@@ -713,6 +714,113 @@ class SubjectPerformance {
   final double passRate;
 }
 
+@immutable
+class TeacherSubjectLoad {
+  const TeacherSubjectLoad({
+    required this.className,
+    required this.subject,
+    required this.periodsPerWeek,
+  });
+
+  final String className;
+  final String subject;
+  final int periodsPerWeek;
+}
+
+@immutable
+class TeacherDutyProfile {
+  const TeacherDutyProfile({
+    required this.classTeacherClass,
+    required this.classTeacherStream,
+    required this.dutyTitle,
+    required this.assignedSubjects,
+  });
+
+  final String classTeacherClass;
+  final String classTeacherStream;
+  final String dutyTitle;
+  final List<TeacherSubjectLoad> assignedSubjects;
+
+  String get classLabel => '$classTeacherClass$classTeacherStream';
+}
+
+@immutable
+class SchoolClub {
+  const SchoolClub({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.patron,
+    required this.meetingSlot,
+    required this.memberIds,
+    this.latestNote = '',
+  });
+
+  final String id;
+  final String name;
+  final String category;
+  final String patron;
+  final String meetingSlot;
+  final List<String> memberIds;
+  final String latestNote;
+
+  SchoolClub copyWith({
+    List<String>? memberIds,
+    String? latestNote,
+  }) =>
+      SchoolClub(
+        id: id,
+        name: name,
+        category: category,
+        patron: patron,
+        meetingSlot: meetingSlot,
+        memberIds: memberIds ?? this.memberIds,
+        latestNote: latestNote ?? this.latestNote,
+      );
+}
+
+@immutable
+class TodLogEntry {
+  const TodLogEntry({
+    required this.id,
+    required this.slot,
+    required this.note,
+    required this.status,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String slot;
+  final String note;
+  final String status; // 'Normal' | 'Attention' | 'Resolved'
+  final String recordedBy;
+  final String timeLabel;
+}
+
+@immutable
+class LearnerConductNote {
+  const LearnerConductNote({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.pointsDelta,
+    required this.category,
+    required this.note,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final int pointsDelta;
+  final String category;
+  final String note;
+  final String recordedBy;
+  final String timeLabel;
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -949,10 +1057,18 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<StaffMember> _staff = <StaffMember>[];
   final List<ExamSession> _examSessions = <ExamSession>[];
   final List<LibraryItem> _libraryItems = <LibraryItem>[];
+  final List<SchoolClub> _clubs = <SchoolClub>[];
+  final List<TodLogEntry> _todLogs = <TodLogEntry>[];
+  final List<LearnerConductNote> _conductNotes = <LearnerConductNote>[];
+  final Map<String, String> _classTeacherRemarks = <String, String>{};
   LibraryItem? _aiPaperContext;
   String _activeTerm = 'Term 2';
   String _activeExamType = 'Annual';
   String _activeAcademicYear = '2026';
+  bool _isSandboxTester = false;
+  String _sandboxVisitorName = '';
+  String _sandboxVisitorEmail = '';
+  bool _isPitchCustomized = false;
 
   SchoolRepository? _liveRepo;
   SyncStatus _syncStatus = SyncStatus.demo;
@@ -1001,7 +1117,39 @@ class SchoolWorkspace extends ChangeNotifier {
   String get activeAcademicYear => _activeAcademicYear;
   List<ExamSession> get examSessions => List.unmodifiable(_examSessions);
   List<LibraryItem> get libraryItems => List.unmodifiable(_libraryItems);
+  List<SchoolClub> get clubs => List.unmodifiable(_clubs);
+  List<TodLogEntry> get todLogs => List.unmodifiable(_todLogs);
+  List<LearnerConductNote> get conductNotes => List.unmodifiable(_conductNotes);
   LibraryItem? get aiPaperContext => _aiPaperContext;
+  bool get isSandboxTester => _isSandboxTester;
+  String get sandboxVisitorName => _sandboxVisitorName;
+  String get sandboxVisitorEmail => _sandboxVisitorEmail;
+  bool get isPitchCustomized => _isPitchCustomized;
+
+  TeacherDutyProfile get teacherDutyProfile {
+    if (_activeStaff.role == 'TEACHER') {
+      return const TeacherDutyProfile(
+        classTeacherClass: 'Form 4',
+        classTeacherStream: 'A',
+        dutyTitle: 'Class Teacher (Form 4A) · Science Master · TOD Week 8',
+        assignedSubjects: <TeacherSubjectLoad>[
+          TeacherSubjectLoad(className: 'Form 4', subject: 'Physics', periodsPerWeek: 6),
+          TeacherSubjectLoad(className: 'Form 3', subject: 'Mathematics', periodsPerWeek: 6),
+          TeacherSubjectLoad(className: 'Form 2', subject: 'Physics', periodsPerWeek: 4),
+        ],
+      );
+    }
+    return const TeacherDutyProfile(
+      classTeacherClass: 'Form 4',
+      classTeacherStream: 'A',
+      dutyTitle: 'Head Master Supervision · All Classes, Clubs & TOD Log',
+      assignedSubjects: <TeacherSubjectLoad>[
+        TeacherSubjectLoad(className: 'Form 4', subject: 'Physics', periodsPerWeek: 6),
+        TeacherSubjectLoad(className: 'Form 4', subject: 'Mathematics', periodsPerWeek: 6),
+        TeacherSubjectLoad(className: 'Form 3', subject: 'Chemistry', periodsPerWeek: 5),
+      ],
+    );
+  }
 
   String get activeExamSessionId =>
       '${_activeAcademicYear}_${_activeTerm.toLowerCase().replaceAll(' ', '')}_${_activeExamType.toLowerCase().replaceAll('-', '').replaceAll(' ', '')}';
@@ -1116,6 +1264,7 @@ class SchoolWorkspace extends ChangeNotifier {
       repo.watchIdentity().listen((id) {
         if (_disposed || _liveRepo != repo) return;
         _identity = id;
+        ShulePdfService.activeIdentity = id;
         notifyListeners();
       }, onError: onStreamError),
     );
@@ -1356,6 +1505,11 @@ class SchoolWorkspace extends ChangeNotifier {
     _liveRepo = null;
     _teachingAssignments.clear();
     _identity = SchoolIdentity.fallback;
+    ShulePdfService.activeIdentity = _identity;
+    _isSandboxTester = false;
+    _sandboxVisitorName = '';
+    _sandboxVisitorEmail = '';
+    _isPitchCustomized = false;
     _syncStatus = SyncStatus.demo;
     if (clearError) {
       _lastSyncError = null;
@@ -1390,6 +1544,10 @@ class SchoolWorkspace extends ChangeNotifier {
     _staff.clear();
     _examSessions.clear();
     _libraryItems.clear();
+    _clubs.clear();
+    _todLogs.clear();
+    _conductNotes.clear();
+    _classTeacherRemarks.clear();
     _aiPaperContext = null;
     _seenAnnouncementIds.clear();
     _announcementsInitialized = false;
@@ -1876,6 +2034,192 @@ class SchoolWorkspace extends ChangeNotifier {
   void setAiPaperContext(LibraryItem? item) {
     if (_aiPaperContext?.id == item?.id) return;
     _aiPaperContext = item;
+    notifyListeners();
+  }
+
+  /// Launches a zero-DB-pollution interactive Sandbox session for any visitor
+  /// signing in with Google who is not on the live school staff roster, and
+  /// optionally dispatches a non-blocking Altraware lead alert to EC2 n8n.
+  Future<void> enterGoogleSandbox({
+    required String name,
+    required String email,
+    bool notifyLeadHub = true,
+  }) async {
+    await detachLiveRepository(reseedDemo: true);
+    final cleanName = name.trim().isNotEmpty ? name.trim() : 'School Visitor';
+    final cleanEmail = email.trim().toLowerCase();
+    _isSandboxTester = true;
+    _sandboxVisitorName = cleanName;
+    _sandboxVisitorEmail = cleanEmail;
+    final sandboxAdmin = DemoRoleAccount(
+      uid: 'sandbox-${cleanEmail.hashCode.abs()}',
+      email: cleanEmail.isNotEmpty ? cleanEmail : 'visitor@sandbox.shulealtra.tz',
+      fullName: cleanName.toUpperCase(),
+      role: 'ADMIN',
+      label: '$cleanName (Sandbox)',
+      title: 'Guest Evaluator',
+      department: 'Interactive Sandbox',
+      scope: 'Local device preview · zero live DB writes',
+    );
+    _authenticatedStaff = sandboxAdmin;
+    _activeStaff = sandboxAdmin;
+    _logAudit('Entered Google Sandbox', '$cleanName ($cleanEmail)');
+    notifyListeners();
+
+    if (notifyLeadHub && cleanEmail.isNotEmpty) {
+      unawaited(
+        N8nAiService().dispatchSchoolEvent(
+          eventType: 'sandbox_tester_login',
+          role: 'SANDBOX_VISITOR',
+          actor: cleanName,
+          notifyOwner: true,
+          data: {
+            'visitorName': cleanName,
+            'visitorEmail': cleanEmail,
+            'platform': 'android',
+            'schoolNamePreview': _identity.name,
+          },
+        ),
+      );
+    }
+  }
+
+  /// 5-Minute White-Label Pitch Studio: swaps school branding locally on the
+  /// device (including printed PDF Report Cards & Fee Receipts!) without
+  /// touching live Firestore data.
+  void customizePitchIdentity({
+    required String name,
+    String? motto,
+    String? district,
+    String? region,
+    String? centerId,
+  }) {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return;
+    _identity = SchoolIdentity(
+      name: cleanName.toUpperCase(),
+      shortName: cleanName,
+      motto: (motto != null && motto.trim().isNotEmpty) ? motto.trim() : _identity.motto,
+      address: _identity.address,
+      district: (district != null && district.trim().isNotEmpty) ? district.trim() : _identity.district,
+      region: (region != null && region.trim().isNotEmpty) ? region.trim() : _identity.region,
+      contactEmail: _identity.contactEmail,
+      contactPhone: _identity.contactPhone,
+      centerId: (centerId != null && centerId.trim().isNotEmpty) ? centerId.trim() : _identity.centerId,
+    );
+    ShulePdfService.activeIdentity = _identity;
+    _isPitchCustomized = true;
+    _logAudit('White-Label Pitch Preview', '${_identity.shortName} (${_identity.locationLabel})');
+    notifyListeners();
+  }
+
+  /// Restores default Shule Altra identity after a white-label pitch demo.
+  void resetPitchIdentity() {
+    _identity = SchoolIdentity.fallback;
+    ShulePdfService.activeIdentity = _identity;
+    _isPitchCustomized = false;
+    notifyListeners();
+  }
+
+  /// Class Teacher Report Card remark for a learner.
+  String classTeacherRemarkFor(String learnerId) {
+    final custom = _classTeacherRemarks[learnerId];
+    if (custom != null && custom.trim().isNotEmpty) return custom;
+    final res = resultFor(learnerId);
+    return switch (res.division) {
+      'Division I' => 'Excellent academic discipline and leadership. Keep aiming for top NECTA honors.',
+      'Division II' => 'Strong term performance. Focused revision in core sciences will lift into Division I.',
+      'Division III' => 'Steady effort shown; regular remedial practice recommended in weak subjects.',
+      'Division IV' => 'Needs closer academic supervision and evening prep follow-up with subject teachers.',
+      _ => 'Requires urgent parent-teacher academic review and daily attendance monitoring.',
+    };
+  }
+
+  void setClassTeacherRemark(String learnerId, String remark) {
+    final clean = remark.trim();
+    if (clean.isEmpty) return;
+    _classTeacherRemarks[learnerId] = clean;
+    _logAudit('Updated Class Teacher remark', learnerId);
+    notifyListeners();
+  }
+
+  /// Records a Teacher on Duty (TOD) school supervision logbook entry.
+  void addTodLog({
+    required String slot,
+    required String note,
+    String status = 'Normal',
+  }) {
+    final cleanNote = note.trim();
+    if (cleanNote.isEmpty) return;
+    _todLogs.insert(
+      0,
+      TodLogEntry(
+        id: 'tod-${DateTime.now().millisecondsSinceEpoch}',
+        slot: slot,
+        note: cleanNote,
+        status: status,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Logged TOD entry ($status)', '$slot · $cleanNote');
+    notifyListeners();
+  }
+
+  /// Records a student commendation (+5) or caution (-5) and updates conduct points.
+  void addConductNote({
+    required Learner learner,
+    required int pointsDelta,
+    required String category,
+    required String note,
+  }) {
+    final cleanNote = note.trim();
+    if (cleanNote.isEmpty) return;
+    final prev = extraFor(learner.id);
+    final nextPts = (prev.conductPoints + pointsDelta).clamp(0, 100);
+    _extras[learner.id] = prev.copyWith(conductPoints: nextPts);
+    _conductNotes.insert(
+      0,
+      LearnerConductNote(
+        id: 'cond-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        pointsDelta: pointsDelta,
+        category: category,
+        note: cleanNote,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit(
+      pointsDelta >= 0 ? 'Awarded conduct commendation' : 'Logged conduct caution',
+      '${learner.name} (${pointsDelta >= 0 ? '+$pointsDelta' : '$pointsDelta'} pts · $category)',
+    );
+    notifyListeners();
+  }
+
+  /// Logs a club/sports patron activity update for a school club.
+  void logClubSession({required String clubId, required String note}) {
+    final idx = _clubs.indexWhere((c) => c.id == clubId);
+    if (idx == -1 || note.trim().isEmpty) return;
+    final club = _clubs[idx];
+    _clubs[idx] = club.copyWith(latestNote: note.trim());
+    _logAudit('Logged club session', '${club.name} · ${note.trim()}');
+    notifyListeners();
+  }
+
+  /// Adds or removes a learner from a school club roster.
+  void toggleClubMember({required String clubId, required String learnerId}) {
+    final idx = _clubs.indexWhere((c) => c.id == clubId);
+    if (idx == -1) return;
+    final club = _clubs[idx];
+    final nextMembers = List<String>.of(club.memberIds);
+    if (nextMembers.contains(learnerId)) {
+      nextMembers.remove(learnerId);
+    } else {
+      nextMembers.add(learnerId);
+    }
+    _clubs[idx] = club.copyWith(memberIds: nextMembers);
     notifyListeners();
   }
 
@@ -2647,5 +2991,109 @@ class SchoolWorkspace extends ChangeNotifier {
         uploadedBy: 'MWL. ZAINAB ALLY',
       ),
     ]);
+
+    final form4Ids = _learners
+        .where((l) => l.className == 'Form 4')
+        .map((l) => l.id)
+        .toList();
+    final form3Ids = _learners
+        .where((l) => l.className == 'Form 3')
+        .map((l) => l.id)
+        .toList();
+    final form2Ids = _learners
+        .where((l) => l.className == 'Form 2')
+        .map((l) => l.id)
+        .toList();
+
+    _clubs.addAll(<SchoolClub>[
+      SchoolClub(
+        id: 'club-science',
+        name: 'Science & Robotics Club',
+        category: 'STEM',
+        patron: 'MWL. NEEMA KESSY',
+        meetingSlot: 'Wed · 15:30 · Physics Lab',
+        memberIds: <String>[...form4Ids.take(8), ...form3Ids.take(6)],
+        latestNote: 'Built solar irrigation prototype for Kinondoni Regional Science Fair.',
+      ),
+      SchoolClub(
+        id: 'club-debate',
+        name: 'Debate & Kiswahili Society',
+        category: 'Languages',
+        patron: 'MWL. LIGHTNESS KIVUYO',
+        meetingSlot: 'Thu · 15:30 · Assembly Hall',
+        memberIds: <String>[...form4Ids.skip(8).take(7), ...form2Ids.take(5)],
+        latestNote: 'Inter-stream English debate motion prepared on clean energy adoption.',
+      ),
+      SchoolClub(
+        id: 'club-football',
+        name: 'Football & Athletics Team',
+        category: 'Sports',
+        patron: 'MWL. FRANK SHAYO',
+        meetingSlot: 'Tue & Fri · 16:00 · Main Pitch',
+        memberIds: <String>[...form3Ids.skip(6).take(10), ...form2Ids.skip(5).take(6)],
+        latestNote: 'UMISSETA district qualifier squad shortlisted (16 active players).',
+      ),
+      SchoolClub(
+        id: 'club-redcross',
+        name: 'Scout & Red Cross Society',
+        category: 'Leadership',
+        patron: 'MWL. UPENDO MATERU',
+        meetingSlot: 'Fri · 15:00 · First Aid Courtyard',
+        memberIds: <String>[...form4Ids.skip(15).take(6), ...form3Ids.skip(16).take(5)],
+        latestNote: 'First-aid kit audit completed ahead of inter-house athletics day.',
+      ),
+    ]);
+
+    _todLogs.addAll(const <TodLogEntry>[
+      TodLogEntry(
+        id: 'tod-1',
+        slot: 'Morning Assembly (07:30)',
+        note: 'All 4 forms assembled on time. Uniform inspection clean; Form 4A led national anthem.',
+        status: 'Normal',
+        recordedBy: 'MWL. NEEMA KESSY',
+        timeLabel: 'Today · 07:45',
+      ),
+      TodLogEntry(
+        id: 'tod-2',
+        slot: 'Dining & Break Supervision (13:15)',
+        note: 'Lunch served cleanly on schedule. Kitchen water tank checked and refilled.',
+        status: 'Normal',
+        recordedBy: 'MWL. NEEMA KESSY',
+        timeLabel: 'Today · 13:35',
+      ),
+      TodLogEntry(
+        id: 'tod-3',
+        slot: 'Evening Prep & Dorm Handover (19:30)',
+        note: 'Form 4 Physics revision group requested 20 minutes extra lab time — approved with prefect oversight.',
+        status: 'Resolved',
+        recordedBy: 'MWL. DEOGRATIUS MUSHI',
+        timeLabel: 'Yesterday · 20:15',
+      ),
+    ]);
+
+    if (_learners.length >= 2) {
+      _conductNotes.addAll(<LearnerConductNote>[
+        LearnerConductNote(
+          id: 'cond-1',
+          learnerId: _learners[0].id,
+          learnerName: _learners[0].name,
+          pointsDelta: 5,
+          category: 'Leadership',
+          note: 'Organized Form 4 Physics peer-revision group before mock exams.',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today',
+        ),
+        LearnerConductNote(
+          id: 'cond-2',
+          learnerId: _learners[1].id,
+          learnerName: _learners[1].name,
+          pointsDelta: 5,
+          category: 'Academic Effort',
+          note: 'Improved Basic Mathematics score by +14% over Term 1 benchmark.',
+          recordedBy: 'MWL. SAID NGOWI',
+          timeLabel: 'Yesterday',
+        ),
+      ]);
+    }
   }
 }

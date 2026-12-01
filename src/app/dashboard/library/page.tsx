@@ -115,30 +115,46 @@ export default function LibraryPage() {
 
       if (file) {
         resolvedSize = file.size
-        const res = await fetch("/api/library/upload-url", {
+        const signRes = await fetch("/api/library/cloudinary-sign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            filename: file.name,
-            contentType: "application/pdf",
             sizeBytes: file.size,
             examLevel,
             category,
           }),
         })
-        const json = await res.json()
-        if (!res.ok || !json.uploadUrl) {
-          throw new Error(json.error || "Could not prepare S3 upload.")
+        const signJson = await signRes.json()
+        if (!signRes.ok || !signJson.uploadUrl) {
+          throw new Error(signJson.error || "Could not prepare Cloudinary upload.")
         }
-        const putRes = await fetch(json.uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "application/pdf" },
-          body: file,
+
+        const formData = new FormData()
+        formData.append("file", file)
+        formData.append("folder", signJson.folder)
+        if (signJson.mode === "signed") {
+          formData.append("api_key", signJson.apiKey)
+          formData.append("timestamp", String(signJson.timestamp))
+          formData.append("signature", signJson.signature)
+        } else if (signJson.uploadPreset) {
+          formData.append("upload_preset", signJson.uploadPreset)
+        }
+
+        const uploadRes = await fetch(signJson.uploadUrl, {
+          method: "POST",
+          body: formData,
         })
-        if (!putRes.ok) {
-          throw new Error("S3 upload failed. Check bucket CORS and credentials.")
+        const uploadJson = await uploadRes.json().catch(() => ({}))
+        if (!uploadRes.ok || !uploadJson.secure_url) {
+          throw new Error(
+            uploadJson?.error?.message || "Cloudinary upload failed. Check preset and API keys."
+          )
         }
-        resolvedKey = json.fileKey
+        resolvedKey = String(uploadJson.public_id || "")
+        resolvedUrl = String(uploadJson.secure_url || "")
+        if (typeof uploadJson.bytes === "number") {
+          resolvedSize = uploadJson.bytes
+        }
       }
 
       await addDoc(collection(db, "schools", "school-001", "library_items"), {
@@ -172,14 +188,6 @@ export default function LibraryPage() {
   const openResource = async (item: LibraryItemDoc) => {
     if (item.fileUrl) {
       window.open(item.fileUrl, "_blank", "noopener,noreferrer")
-      return
-    }
-    if (item.fileKey) {
-      const res = await fetch(`/api/library/download-url?key=${encodeURIComponent(item.fileKey)}`)
-      const json = await res.json()
-      if (res.ok && json.downloadUrl) {
-        window.open(json.downloadUrl, "_blank", "noopener,noreferrer")
-      }
     }
   }
 
@@ -188,13 +196,13 @@ export default function LibraryPage() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            Maktaba ya Shule · AWS S3 + Firestore
+            Maktaba ya Shule · Cloudinary CDN + Firestore
           </p>
           <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl">
             Past Papers, Marking Schemes & Notes
           </h1>
           <p className="text-sm text-muted-foreground">
-            Upload school past papers and revision notes once — staff and learners read them offline in the mobile app and query Shule Altra AI directly about each paper.
+            Upload school past papers and revision notes once on Cloudinary free tier — staff read them offline in the mobile app and query Shule Altra AI directly about each paper.
           </p>
         </div>
         <Badge variant="outline" className="w-fit gap-1.5 px-3 py-1">
@@ -212,7 +220,7 @@ export default function LibraryPage() {
               Publish to Maktaba
             </CardTitle>
             <CardDescription>
-              Attach a PDF (uploaded to AWS S3 eu-north-1) or paste a direct PDF link.
+              Attach a PDF (up to 10 MB on Cloudinary forever-free CDN) or paste a direct PDF link.
             </CardDescription>
           </CardHeader>
           <CardContent>

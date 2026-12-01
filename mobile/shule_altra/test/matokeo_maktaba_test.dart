@@ -7,6 +7,7 @@ import 'package:shule_altra_mobile/data/sample_gateway.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
 import 'package:shule_altra_mobile/screens/school_day.dart';
+import 'package:shule_altra_mobile/services/device_services.dart';
 
 void main() {
   setUp(() {
@@ -121,6 +122,87 @@ void main() {
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pumpAndSettle();
       expect(ws.aiPaperContext, isNull);
+    });
+  });
+
+  group('Google Sandbox, 5-Min Pitch Studio & Teacher Duties', () {
+    test('enters local-only Google Sandbox and customizes White-Label PDF identity', () async {
+      final ws = SchoolWorkspace();
+      await ws.enterGoogleSandbox(
+        name: 'Mwl. Juma Hassan',
+        email: 'juma@stfrancis.ac.tz',
+        notifyLeadHub: false,
+      );
+      expect(ws.isSandboxTester, isTrue);
+      expect(ws.isLive, isFalse);
+      expect(ws.canPreviewRoles, isTrue);
+      expect(ws.sandboxVisitorEmail, 'juma@stfrancis.ac.tz');
+
+      ws.customizePitchIdentity(
+        name: 'St. Francis High School',
+        district: 'Tegeta',
+        region: 'Dar es Salaam',
+        centerId: 'S0184',
+      );
+      expect(ws.isPitchCustomized, isTrue);
+      expect(ws.identity.name, 'ST. FRANCIS HIGH SCHOOL');
+      expect(ShulePdfService.activeIdentity.name, 'ST. FRANCIS HIGH SCHOOL');
+
+      ws.resetPitchIdentity();
+      expect(ws.isPitchCustomized, isFalse);
+      expect(ShulePdfService.activeIdentity.name, SchoolIdentity.fallback.name);
+    });
+
+    test('supports Class Teacher remarks, Conduct points, Clubs patron & TOD logbook', () {
+      final ws = SchoolWorkspace();
+      final learner = ws.learners.first;
+      final beforePts = ws.extraFor(learner.id).conductPoints;
+
+      ws.setClassTeacherRemark(learner.id, 'Strong Form 4 science captain.');
+      expect(ws.classTeacherRemarkFor(learner.id), 'Strong Form 4 science captain.');
+
+      ws.addConductNote(
+        learner: learner,
+        pointsDelta: -5,
+        category: 'Attendance',
+        note: 'Arrived 10 minutes late to evening prep.',
+      );
+      expect(ws.extraFor(learner.id).conductPoints, (beforePts - 5).clamp(0, 100));
+      expect(ws.conductNotes.first.note, contains('evening prep'));
+
+      final club = ws.clubs.first;
+      ws.logClubSession(clubId: club.id, note: 'Completed regional robotics prototype.');
+      expect(ws.clubs.first.latestNote, 'Completed regional robotics prototype.');
+
+      ws.addTodLog(
+        slot: 'Gate & Discipline',
+        note: 'All day scholars cleared cleanly at 16:30.',
+        status: 'Normal',
+      );
+      expect(ws.todLogs.first.slot, 'Gate & Discipline');
+    });
+
+    testWidgets('renders Teacher Duties tab with Class Teacher, Subjects, Clubs & TOD', (tester) async {
+      final ws = SchoolWorkspace();
+      final session = AppSession(SampleGateway());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: Scaffold(
+            body: SchoolDayScreen(
+              session: session,
+              workspace: ws,
+              initialTab: SchoolDayTab.duties,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Subject Teacher Loads'), findsOneWidget);
+      expect(find.text('Clubs & Co-Curricular Patron'), findsOneWidget);
+      expect(find.text('Science & Robotics Club'), findsOneWidget);
     });
   });
 }

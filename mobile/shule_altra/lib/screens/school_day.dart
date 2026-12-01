@@ -9,6 +9,7 @@ import '../app/session.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../data/sample_timetable.dart';
+import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
@@ -16,8 +17,9 @@ import '../format.dart';
 import '../services/device_services.dart';
 import 'learner_detail.dart';
 import 'library.dart';
+import 'teacher_desk.dart';
 
-enum SchoolDayTab { attendance, finance, academics, library, timetable }
+enum SchoolDayTab { attendance, finance, academics, library, duties, timetable }
 
 class SchoolDayScreen extends StatefulWidget {
   const SchoolDayScreen({
@@ -69,6 +71,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           if (access.canViewFinance) (SchoolDayTab.finance, 'Finance'),
           if (access.canViewAcademics) (SchoolDayTab.academics, 'Academics'),
           if (access.canViewAcademics) (SchoolDayTab.library, 'Maktaba'),
+          if (access.canViewAcademics) (SchoolDayTab.duties, 'Duties'),
           if (access.canViewAcademics) (SchoolDayTab.timetable, 'Timetable'),
         ];
         final activeTab = allowedTabs.any((e) => e.$1 == _tab)
@@ -83,7 +86,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
             ),
             Text(
-              '${SchoolProfile.schoolName} · ${SchoolProfile.termLabel}',
+              '${widget.workspace.identity.shortName} · ${SchoolProfile.termLabel}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (allowedTabs.length > 1) ...[
@@ -112,6 +115,35 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               SchoolDayTab.library => MaktabaView(
                   workspace: widget.workspace,
                   onOpenAi: widget.onOpenAi,
+                ),
+              SchoolDayTab.duties => TeacherDeskView(
+                  workspace: widget.workspace,
+                  onJumpToAcademics: (className, subject) {
+                    setState(() {
+                      _selectedClass = className;
+                      _tab = SchoolDayTab.academics;
+                    });
+                    if (subject != null) {
+                      final classLearners = widget.workspace.learners
+                          .where((l) => l.className == className)
+                          .toList();
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        _openMarkEntrySheet(
+                          context,
+                          className,
+                          classLearners,
+                          initialSubject: subject,
+                        );
+                      });
+                    }
+                  },
+                  onJumpToAttendance: (className) {
+                    setState(() {
+                      _selectedClass = className;
+                      _tab = SchoolDayTab.attendance;
+                    });
+                  },
                 ),
               SchoolDayTab.timetable => _buildTimetable(context, tokens),
             },
@@ -520,12 +552,16 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   void _openMarkEntrySheet(
     BuildContext context,
     String activeClass,
-    List<Learner> classLearners,
-  ) {
+    List<Learner> classLearners, {
+    String? initialSubject,
+  }) {
     if (classLearners.isEmpty) return;
     final tokens = ShuleTokens.of(context);
     var selectedLearner = classLearners.first;
-    var selectedSubject = NectaGrading.subjects.first;
+    var selectedSubject =
+        (initialSubject != null && NectaGrading.subjects.contains(initialSubject))
+            ? initialSubject
+            : NectaGrading.subjects.first;
     final initialScore =
         widget.workspace.scoresFor(selectedLearner.id)[selectedSubject] ?? 72;
     final scoreCtrl = TextEditingController(text: '$initialScore');
@@ -787,28 +823,33 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           ),
         ),
         const SizedBox(height: Space.md),
-        ShuleGlassCard(
-          glowCorner: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} ${widget.workspace.activeAcademicYear}',
-                      style: Theme.of(context).textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        ShuleArtSurface(
+          motif: CardArtMotif.ribbon,
+          child: ShuleGlassCard(
+            glowCorner: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const ExcludeSemantics(child: ShuleVectorTrophy(size: 38)),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Text(
+                        '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} ${widget.workspace.activeAcademicYear}',
+                        style: Theme.of(context).textTheme.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  StatusPill(
-                    label: statusLabel,
-                    background: statusColor.withValues(alpha: 0.14),
-                    foreground: statusColor,
-                  ),
-                ],
-              ),
+                    const SizedBox(width: Space.xs),
+                    StatusPill(
+                      label: statusLabel,
+                      background: statusColor.withValues(alpha: 0.14),
+                      foreground: statusColor,
+                    ),
+                  ],
+                ),
               const SizedBox(height: Space.sm),
               Row(
                 children: [
@@ -891,6 +932,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               ),
             ],
           ),
+        ),
         ),
         if (subjectStats.isNotEmpty) ...[
           const SizedBox(height: Space.md),

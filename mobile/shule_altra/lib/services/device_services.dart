@@ -38,6 +38,11 @@ bool get _isMobilePlatform =>
         defaultTargetPlatform == TargetPlatform.iOS);
 
 abstract final class ShulePdfService {
+  /// Synchronised automatically by [SchoolWorkspace] so printed PDFs reflect
+  /// either the live Firestore school identity or the 5-Min White-Label Pitch
+  /// Studio name/motto/location.
+  static SchoolIdentity activeIdentity = SchoolIdentity.fallback;
+
   // Exact RGB values verified from website's `fee-ledger-2026-11-29.pdf`
   static final PdfColor _navy = PdfColor.fromHex('#0A2F6C'); // (0.039, 0.186, 0.423)
   static final PdfColor _primary = PdfColor.fromHex('#1256C4'); // (0.071, 0.339, 0.769)
@@ -196,7 +201,7 @@ abstract final class ShulePdfService {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'SHULE ALTRA',
+                      _ascii(activeIdentity.name.toUpperCase()),
                       style: pw.TextStyle(
                         color: PdfColors.white,
                         fontSize: 13.5,
@@ -206,17 +211,17 @@ abstract final class ShulePdfService {
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      _ascii('Plot 45, Ali Hassan Mwinyi Road, Kinondoni | Dar es Salaam'),
+                      _ascii('${activeIdentity.address}, ${activeIdentity.locationLabel}'),
                       style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      _ascii('altrawaretechnology@gmail.com | +255 790 942 616'),
+                      _ascii('${activeIdentity.contactEmail} | ${activeIdentity.contactPhone}'),
                       style: const pw.TextStyle(color: PdfColors.white, fontSize: 7.5),
                     ),
                     pw.SizedBox(height: 2),
                     pw.Text(
-                      _ascii('NECTA Centre SD-2026-0421'),
+                      _ascii('NECTA Centre ${activeIdentity.centerId}'),
                       style: const pw.TextStyle(color: PdfColors.white, fontSize: 6.8),
                     ),
                   ],

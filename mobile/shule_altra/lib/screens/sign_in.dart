@@ -29,7 +29,7 @@ class SignInScreen extends StatefulWidget {
   final AppSession session;
   final SchoolWorkspace workspace;
   final VoidCallback onAuthenticated;
-  final Future<String?> Function()? onCompleteLiveSignIn;
+  final Future<String?> Function({bool allowGoogleSandbox})? onCompleteLiveSignIn;
   final Future<void> Function(DemoRoleAccount role)? onEnterDemoRole;
   final VoidCallback? onBack;
   final ThemeController? themeController;
@@ -110,7 +110,7 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    final liveError = await widget.onCompleteLiveSignIn?.call();
+    final liveError = await widget.onCompleteLiveSignIn?.call(allowGoogleSandbox: false);
     if (!mounted) return;
     setState(() => _busy = false);
     if (liveError != null) {
@@ -143,7 +143,7 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    final liveError = await widget.onCompleteLiveSignIn?.call();
+    final liveError = await widget.onCompleteLiveSignIn?.call(allowGoogleSandbox: true);
     if (!mounted) return;
     setState(() => _busy = false);
     if (liveError != null) {

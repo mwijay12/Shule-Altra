@@ -21,6 +21,7 @@ import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../design/widgets.dart';
 import '../screens/ai_assistant.dart';
 import '../screens/campus.dart';
 import '../screens/home.dart';
@@ -205,7 +206,7 @@ class _ShuleAppState extends State<ShuleApp> {
     });
   }
 
-  Future<String?> _completeLiveSignIn() async {
+  Future<String?> _completeLiveSignIn({bool allowGoogleSandbox = false}) async {
     final session = _ensureSession();
     final gw = session.gateway;
     if (gw is! FirebaseSchoolGateway) {
@@ -215,6 +216,9 @@ class _ShuleAppState extends State<ShuleApp> {
     if (uid == null || uid.isEmpty) {
       return 'Authentication completed without a user ID. Try signing in again.';
     }
+    final visitorName = gw.auth.currentUser?.displayName ?? '';
+    final visitorEmail = gw.currentEmail ?? gw.auth.currentUser?.email ?? '';
+
     final repo = gw.createRepository();
     _liveRepo = repo;
     final resolved = await _workspace.attachLiveRepository(
@@ -224,10 +228,19 @@ class _ShuleAppState extends State<ShuleApp> {
       emailVerified: gw.currentEmailVerified,
     );
     if (resolved == null) {
-      final reason = _workspace.lastSyncError ??
-          'Your account (${gw.currentEmail ?? uid}) is not registered as active staff.';
       _liveRepo = null;
       await session.signOut();
+      if (allowGoogleSandbox) {
+        // Non-staff visitor signed in with Google: launch zero-DB-pollution
+        // Interactive Sandbox Mode locally on their device + ping Altraware lead hub!
+        await _workspace.enterGoogleSandbox(
+          name: visitorName.isNotEmpty ? visitorName : 'School Evaluator',
+          email: visitorEmail,
+        );
+        return null;
+      }
+      final reason = _workspace.lastSyncError ??
+          'Your account (${gw.currentEmail ?? uid}) is not registered as active staff.';
       return reason;
     }
     unawaited(
@@ -694,6 +707,79 @@ class _AuthenticatedShell extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onReplayOnboarding;
 
+  void _openAltrawarePitchSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.border,
+                    borderRadius: BorderRadius.circular(Corners.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              const StatusPill(
+                label: 'Altraware Technology Ltd · Tanzania',
+                icon: Icons.verified_rounded,
+              ),
+              const SizedBox(height: Space.sm),
+              Text(
+                'Get Shule Altra branded for your school',
+                style: Theme.of(ctx).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                'You are exploring a local Sandbox session — none of your edits touch live databases and everything resets cleanly when you sign out.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              ShuleGlassCard(
+                padding: const EdgeInsets.all(Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    FactRow(label: 'Founders', value: 'David E. Mwijage & Clemence W. N\'gunda'),
+                    FactRow(label: 'WhatsApp / Call', value: '+255 620 641 695'),
+                    FactRow(label: 'Email', value: 'altrawaretechnology@gmail.com'),
+                    FactRow(label: 'Web', value: 'altra.tanzaniareach.com'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onSelectTab(4);
+                },
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('Try Your School Name Now (More → Pitch Studio)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openRolePreviewPicker(BuildContext context) {
     final tokens = ShuleTokens.of(context);
     showModalBottomSheet<void>(
@@ -1071,6 +1157,11 @@ class _AuthenticatedShell extends StatelessWidget {
 
         final body = Column(
           children: [
+            if (workspace.isSandboxTester)
+              _SandboxPitchBanner(
+                visitorEmail: workspace.sandboxVisitorEmail,
+                onGetYours: () => _openAltrawarePitchSheet(context),
+              ),
             if (workspace.isPreviewingRole)
               _RolePreviewBanner(
                 activeLabel: workspace.activeStaff.label,
@@ -1201,6 +1292,57 @@ class _QuickActionTile extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: tokens.inkMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _SandboxPitchBanner extends StatelessWidget {
+  const _SandboxPitchBanner({
+    required this.visitorEmail,
+    required this.onGetYours,
+  });
+
+  final String visitorEmail;
+  final VoidCallback onGetYours;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 6),
+      decoration: BoxDecoration(
+        color: tokens.blueWash,
+        border: Border(bottom: BorderSide(color: tokens.primary.withValues(alpha: 0.25))),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.science_outlined, size: 15, color: tokens.blueInk),
+          const SizedBox(width: Space.xs),
+          Expanded(
+            child: Text(
+              visitorEmail.isNotEmpty
+                  ? 'Sandbox Mode (Local Only) · $visitorEmail'
+                  : 'Sandbox Mode (Local Only · resets on sign out)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.blueInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          TextButton(
+            onPressed: onGetYours,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 30),
+            ),
+            child: const Text('Get Yours'),
+          ),
         ],
       ),
     );
