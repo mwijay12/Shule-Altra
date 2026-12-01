@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
+import 'tokens.dart';
+
 /// Voice bar: one hairline composer for typing, listening and thinking, drawn
 /// on an 8x8 Bayer dither lattice.
 ///
@@ -19,6 +21,9 @@ import 'package:flutter/scheduler.dart' show Ticker;
 ///  * Live dictation is not wired: the web build uses the browser's own speech
 ///    recognition, which Flutter does not have. Pass `transcript` in and each
 ///    new word condenses out of the wave the same way.
+///  * The crest runs cobalt to azure, never violet: this app's identity is one
+///    brand hue, and `test/palette_parity_test.dart` holds every colour in the
+///    app to it.
 library;
 
 /// Canonical 8x8 ordered dither matrix, values 0..63.
@@ -202,22 +207,24 @@ double condenseAlpha(double age, double delay) {
   return 0;
 }
 
-/// Palette stops: the product's action blue into its brand violet, cooling to
-/// teal and lavender while thinking.
+/// Palette stops: cobalt into azure, all within the app's one brand hue
+/// (`195` to `235` degrees). The crest shifts in lightness and saturation rather than in
+/// hue, which is what keeps it reading as this product rather than a gradient.
 const List<Color> spectralStops = <Color>[
-  Color(0xFF1F5BA6),
-  Color(0xFF2F6FBF),
-  Color(0xFF5A7FD8),
-  Color(0xFF7C5AE0),
-  Color(0xFF9B6BE8),
-  Color(0xFFC08BF0),
+  Color(0xFF1D4ED8),
+  Color(0xFF2563EB),
+  Color(0xFF3B82F6),
+  Color(0xFF60A5FA),
+  Color(0xFF93C5FD),
+  Color(0xFFBFDBFE),
 ];
 
+/// Thinking cools the same hue: deeper cobalt, a steadier scanner.
 const List<Color> thinkingStops = <Color>[
-  Color(0xFF0E7490),
-  Color(0xFF5163C8),
-  Color(0xFF7C5AE0),
-  Color(0xFFA78BFA),
+  Color(0xFF1E3A8A),
+  Color(0xFF1D4ED8),
+  Color(0xFF2563EB),
+  Color(0xFF3B82F6),
 ];
 
 Color _sampleStops(List<Color> stops, double t) {
@@ -229,10 +236,10 @@ Color _sampleStops(List<Color> stops, double t) {
   return Color.lerp(stops[index], stops[next], position - index) ?? stops[index];
 }
 
-/// The product tokens the surrounding surfaces use.
-const Color defaultInk = Color(0xFF1F5BA6);
-const Color defaultBorder = Color(0xFFDCE3EC);
-const Color defaultMutedText = Color(0xFF53677D);
+/// The app's own tokens, used when a caller does not pass one through.
+const Color defaultInk = Color(0xFF1D4ED8);
+const Color defaultBorder = Color(0xFFE2E8F0);
+const Color defaultMutedText = Color(0xFF475569);
 
 /// One hairline composer: type, or open the microphone, and watch speech turn
 /// into words on the dither lattice.
@@ -254,13 +261,14 @@ class VoiceBar extends StatefulWidget {
     this.getSpectrum,
     this.placeholder = 'Ask about learners, fees, attendance or results...',
     this.cellSize = defaultCellCss,
-    this.ink = defaultInk,
-    this.border = defaultBorder,
-    this.mutedText = defaultMutedText,
+    this.ink,
+    this.border,
+    this.mutedText,
     this.showAttach = false,
     this.onAttach,
     this.maxLength,
     this.focusNode,
+    this.voiceHint,
   });
 
   final String value;
@@ -281,13 +289,18 @@ class VoiceBar extends StatefulWidget {
   final List<double> Function()? getSpectrum;
   final String placeholder;
   final double cellSize;
-  final Color ink;
-  final Color border;
-  final Color mutedText;
+  /// Defaults come from the app's own tokens, so the bar follows the theme.
+  final Color? ink;
+  final Color? border;
+  final Color? mutedText;
   final bool showAttach;
   final VoidCallback? onAttach;
   final int? maxLength;
   final FocusNode? focusNode;
+
+  /// Shown while the field is open and no words have arrived, because this app
+  /// does not capture the microphone. Required honesty, not decoration.
+  final String? voiceHint;
 
   @override
   State<VoiceBar> createState() => _VoiceBarState();
@@ -311,6 +324,13 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
 
   VoiceBarState get _state => widget.state ?? _innerState;
   bool get _active => _state.isActive;
+
+  /// The app's tokens, resolved once per frame, with explicit overrides for
+  /// the surfaces that want a different one.
+  ShuleTokens get _tokens => ShuleTokens.of(context);
+  Color get _ink => widget.ink ?? _tokens.primary;
+  Color get _border => widget.border ?? _tokens.border;
+  Color get _mutedText => widget.mutedText ?? _tokens.inkMuted;
 
   @override
   void initState() {
@@ -481,9 +501,9 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
       value: status.isEmpty ? null : status,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: widget.border),
+          color: _tokens.surface,
+          borderRadius: BorderRadius.circular(Corners.card),
+          border: Border.all(color: _border),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -491,9 +511,9 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
           children: <Widget>[
             if (_active)
               SizedBox(
-                height: 52,
+                height: 56,
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.card)),
                   child: _VoiceField(
                     state: _state,
                     muted: muted,
@@ -501,7 +521,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                     devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
                     ripples: _ripples,
                     flights: _flights,
-                    ink: widget.ink,
+                    ink: _ink,
                     cellSize: widget.cellSize,
                     getLevel: widget.getLevel,
                     getSpectrum: widget.getSpectrum,
@@ -509,12 +529,22 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                   ),
                 ),
               ),
+            if (widget.voiceHint != null && _active && widget.transcript.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: Text(
+                  widget.voiceHint!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, height: 1.35, color: _mutedText),
+                ),
+              ),
             if (widget.transcript.isNotEmpty && _active)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Text.rich(
                   TextSpan(
-                    style: TextStyle(fontSize: 13, height: 1.35, color: widget.mutedText),
+                    style: TextStyle(fontSize: 13, height: 1.35, color: _mutedText),
                     children: widget.transcript
                         .split(RegExp(r'\s+'))
                         .where((word) => word.isNotEmpty)
@@ -535,7 +565,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                       child: _CircleButton(
                         label: 'Add a note',
                         icon: Icons.add,
-                        border: widget.border,
+                        border: _border,
                         onTap: () {
                           _pulse();
                           widget.onAttach?.call();
@@ -562,7 +592,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                         hintText: widget.placeholder,
-                        hintStyle: TextStyle(fontSize: 14, color: widget.mutedText),
+                        hintStyle: TextStyle(fontSize: 14, color: _mutedText),
                       ),
                     ),
                   ),
@@ -571,28 +601,28 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                     _CircleButton(
                       label: muted ? 'Unmute microphone' : 'Mute microphone',
                       icon: muted ? Icons.mic_off_outlined : Icons.mic_none_rounded,
-                      border: widget.border,
+                      border: _border,
                       onTap: () => widget.onMutedChange?.call(!muted),
                     ),
                     const SizedBox(width: 6),
                     _CircleButton(
                       label: 'Close voice mode',
                       icon: Icons.close_rounded,
-                      border: widget.border,
+                      border: _border,
                       onTap: _leaveVoice,
                     ),
                   ] else if (_active) ...<Widget>[
                     _CircleButton(
                       label: 'Close voice mode',
                       icon: Icons.mic_none_rounded,
-                      border: widget.border,
+                      border: _border,
                       onTap: () {},
                     ),
                   ] else ...<Widget>[
                     _CircleButton(
                       label: 'Start voice',
                       icon: Icons.mic_none_rounded,
-                      border: widget.border,
+                      border: _border,
                       onTap: _enterVoice,
                     ),
                     const SizedBox(width: 6),
@@ -600,10 +630,10 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                       button: true,
                       label: 'Send',
                       child: SizedBox(
-                        height: 36,
-                        width: 36,
+                        height: kMinTapTarget,
+                        width: kMinTapTarget,
                         child: Material(
-                          color: canSend ? widget.ink : const Color(0xFFEDF1F6),
+                          color: canSend ? _ink : _tokens.mutedSurface,
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
@@ -611,7 +641,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                             child: Icon(
                               Icons.arrow_upward_rounded,
                               size: 18,
-                              color: canSend ? Colors.white : widget.mutedText,
+                              color: canSend ? _tokens.onBrand : _tokens.inkMuted,
                             ),
                           ),
                         ),
@@ -624,7 +654,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
             if (showError != null)
               Container(
                 width: double.infinity,
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: widget.border))),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: _border))),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Text(
                   showError,
@@ -680,15 +710,15 @@ class _CircleButton extends StatelessWidget {
       button: true,
       label: label,
       child: SizedBox(
-        height: 36,
-        width: 36,
+        height: kMinTapTarget,
+        width: kMinTapTarget,
         child: Material(
           color: Colors.white,
           shape: CircleBorder(side: BorderSide(color: border)),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: Icon(icon, size: 18, color: const Color(0xFF22304A)),
+            child: Icon(icon, size: 20, color: const Color(0xFF0F172A)),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shule_altra_mobile/voice_bar.dart';
+import 'package:shule_altra_mobile/design/theme.dart';
+import 'package:shule_altra_mobile/design/voice_bar.dart';
 
 /// The same contract the web build checks in
 /// `scripts/demo-smoke/voice-bar.ts`, so both platforms draw one lattice.
@@ -101,6 +103,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildTheme(Brightness.light),
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, setState) => VoiceBar(
@@ -142,6 +145,7 @@ void main() {
     var state = VoiceBarState.idle;
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildTheme(Brightness.light),
         home: Scaffold(
           body: StatefulBuilder(
             builder: (context, setState) => VoiceBar(

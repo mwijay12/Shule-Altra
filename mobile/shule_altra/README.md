@@ -19,10 +19,11 @@ the working thing.
 
 ## The look is the website's look
 
-The palette is not invented here. `src/app/globals.css` owns it — #1F5BA6 blue,
-#7C5AE0 violet, the cool #F8FAFC workspace, the 1.25rem radius and the
-`135deg` brand ramp — and `lib/design/tokens.dart` carries the same values,
-converted from the same HSL triplets.
+The palette is not invented here. It is the website's blue system: cobalt
+#1D4ED8, azure #2563EB, the cool #F8FAFC workspace, the 12px ledger radius. It
+lives in `lib/design/tokens.dart` with one deliberate difference. This app keeps
+a **single** brand hue and holds every colour to `195°` to `235°`, so the site's
+violet stops are absent here by design rather than by accident.
 
 Two tests hold that:
 
@@ -34,6 +35,24 @@ Two tests hold that:
 - `test/palette_screen_test.dart` proves the ramp is actually **drawn** — the
   onboarding hero, the primary buttons, both themes — because a palette in a file
   is not a palette on a screen.
+
+---
+
+## The voice bar, and what it does not do
+
+The AI Assistant's composer is the same voice bar as the web dashboard
+(`lib/design/voice_bar.dart`): one hairline field on an 8x8 Bayer dither lattice,
+snapped to whole device pixels so it is identical at 1x, 2x and 3x. Typing grows
+it to six lines and Enter sends. One circle opens it into Mute and Close; muting
+folds the wave into a single dotted row, thinking cools into a scanner, and
+reduced motion paints one still crest. Its crest runs cobalt to azure, never
+violet, and `test/palette_parity_test.dart` holds it to that.
+
+**It does not capture the microphone.** This app adds no audio plugin, so
+pressing the circle shows the wave and says, in the field, that the wave is a
+preview. Pass `getSpectrum` once a recorder exists and the crest will follow real
+bands; pass `transcript` and each new word condenses out of the wave. No
+dictation claim is made anywhere in the UI.
 
 ---
 

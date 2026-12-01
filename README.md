@@ -91,7 +91,7 @@ npm run demo:build
 
 ## Credits
 
-Three components are adapted, with thanks, from [Hairline UI](https://hairlineui.com) under the MIT licence, then rebuilt on this product's tokens: the [Voice bar](https://hairlineui.com/ui/voice-bar), the [Sidebar](https://hairlineui.com/ui/sidebar) and the [Morphing chart](https://hairlineui.com/ui/morphing-chart). Their file headers name the origin. The Flutter pilot carries the same voice bar in `mobile/legacy_pilot/lib/voice_bar.dart`.
+Three components are adapted, with thanks, from [Hairline UI](https://hairlineui.com) under the MIT licence, then rebuilt on this product's tokens: the [Voice bar](https://hairlineui.com/ui/voice-bar), the [Sidebar](https://hairlineui.com/ui/sidebar) and the [Morphing chart](https://hairlineui.com/ui/morphing-chart). Their file headers name the origin. The Flutter app carries the same voice bar in `mobile/shule_altra/lib/design/voice_bar.dart`.
 
 The app uses Next.js, React, Firebase or the local demo datastore, and pdf-lib. Tests using the demo datastore do not prove live Firebase connectivity or production deployment behaviour.
 

@@ -7,6 +7,7 @@ import '../data/demo_school_store.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
+import '../design/voice_bar.dart';
 import '../services/n8n_ai_service.dart';
 
 class AiAssistantScreen extends StatefulWidget {
@@ -34,6 +35,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   bool _sending = false;
   String? _lastError;
   String? _lastFailedPrompt;
+
+  // The composer's own state: the bar paints a listening field, but this app
+  // does not capture the microphone (no audio plugin), so the wave is a
+  // preview of the interaction and the screen says so in words.
+  VoiceBarState _barState = VoiceBarState.idle;
+  bool _micMuted = false;
 
   List<String> _starterPrompts(String role) => switch (role) {
         'BURSAR' => const [
@@ -65,6 +72,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     super.dispose();
   }
 
+  void _startListening() {
+    ShuleHaptics.selection();
+    setState(() => _micMuted = false);
+  }
+
+  /// Nothing is captured, so there is nothing to release; the bar's own state
+  /// machine folds the field back to the composer.
+  void _stopListening() {}
+
   Future<void> _send(String rawText) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty || _sending) return;
@@ -76,6 +92,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       _lastFailedPrompt = null;
       _items.add(_ChatBubbleItem.user(trimmed));
       _sending = true;
+      // The bar's scanner runs for as long as the hub is thinking.
+      _barState = VoiceBarState.thinking;
     });
     _scrollToBottom();
 
@@ -98,6 +116,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if (!mounted) return;
     setState(() {
       _sending = false;
+      _barState = VoiceBarState.idle;
       if (reply.blocked) {
         _items.add(
           _ChatBubbleItem.blocked(
@@ -337,63 +356,26 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         },
                       ),
               ),
-              Container(
+              Padding(
                 padding: EdgeInsets.fromLTRB(
                   Space.lg,
                   Space.sm,
                   Space.lg,
                   widget.embedded ? Space.dockClearance : Space.md,
                 ),
-                decoration: BoxDecoration(
-                  color: tokens.surface,
-                  border: Border(top: BorderSide(color: tokens.border)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: _send,
-                        decoration: InputDecoration(
-                          hintText: 'Ask Shule Altra AI…',
-                          filled: true,
-                          fillColor: tokens.innerSurface,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: Space.md,
-                            vertical: Space.md,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(Corners.field),
-                            borderSide: BorderSide(color: tokens.border),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(Corners.field),
-                            borderSide: BorderSide(color: tokens.border),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                    SizedBox(
-                      width: kMinTapTarget,
-                      height: kMinTapTarget,
-                      child: FilledButton(
-                        onPressed:
-                            _sending ? null : () => _send(_controller.text),
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(Corners.button),
-                          ),
-                        ),
-                        child: const Icon(Icons.send_rounded, size: 20),
-                      ),
-                    ),
-                  ],
+                child: VoiceBar(
+                  value: _controller.text,
+                  onChanged: (value) => setState(() {}),
+                  onSubmit: _send,
+                  state: _barState,
+                  onStateChange: (next) => setState(() => _barState = next),
+                  onVoiceStart: _startListening,
+                  onCancel: _stopListening,
+                  muted: _micMuted,
+                  onMutedChange: (next) => setState(() => _micMuted = next),
+                  placeholder: 'Ask Shule Altra AI…',
+                  maxLength: 600,
+                  voiceHint: 'The wave is a preview of voice input. This pilot does not capture the microphone, so type or tap a prompt below.',
                 ),
               ),
             ],

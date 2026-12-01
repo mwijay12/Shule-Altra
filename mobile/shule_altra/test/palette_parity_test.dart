@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/design/tokens.dart';
+import 'package:shule_altra_mobile/design/voice_bar.dart';
 
 bool _isCobaltAzureHue(Color color) {
   final hsl = HSLColor.fromColor(color);
@@ -87,6 +88,26 @@ void main() {
         }
       });
     }
+
+    test('the voice bar crest stays inside the one brand hue', () {
+      // The bar gradients across lightness, not across the wheel: every stop of
+      // both ramps sits on the cobalt/azure hue, which is what keeps a moving
+      // dither field from reading as a second brand colour.
+      for (final ramp in <String, List<Color>>{
+        'listening': spectralStops,
+        'thinking': thinkingStops,
+      }.entries) {
+        for (final colour in ramp.value) {
+          expect(
+            _isCobaltAzureHue(colour),
+            isTrue,
+            reason: '${ramp.key} stop $colour left the cobalt/azure hue',
+          );
+          expect(_isPurpleHue(colour), isFalse, reason: '${ramp.key} stop $colour is violet');
+        }
+      }
+      expect(_isCobaltAzureHue(defaultInk), isTrue);
+    });
 
     test('retired forest green and violet AI-slop stops are completely gone', () {
       const retired = <Color>[
