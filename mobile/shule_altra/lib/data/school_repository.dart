@@ -57,6 +57,14 @@ abstract class SchoolRepository {
 
   Stream<List<SchoolAnnouncement>> watchAnnouncements();
 
+  Stream<List<ExamSession>> watchExamSessions();
+
+  Stream<List<LibraryItem>> watchLibraryItems();
+
+  Future<void> saveExamSession(ExamSession session, {required String actorUid});
+
+  Future<void> addLibraryItem(LibraryItem item, {required String uploadedByUid});
+
   Future<void> markAttendance({
     required String studentId,
     required String studentName,

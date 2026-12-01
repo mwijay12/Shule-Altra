@@ -1,0 +1,794 @@
+/// Maktaba ya Shule — School Past Papers, Marking Schemes, Notes & Offline Reader.
+///
+/// Embedded inside `School Day → Maktaba` so the unified 5-tab floating dock
+/// (`Home · Learners · AI · School Day · More`) stays intact.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/demo_school_store.dart';
+import '../design/glass.dart';
+import '../design/tokens.dart';
+import '../design/widgets.dart';
+import '../services/device_services.dart';
+
+class MaktabaView extends StatefulWidget {
+  const MaktabaView({
+    super.key,
+    required this.workspace,
+    this.onOpenAi,
+  });
+
+  final SchoolWorkspace workspace;
+  final VoidCallback? onOpenAi;
+
+  @override
+  State<MaktabaView> createState() => _MaktabaViewState();
+}
+
+class _MaktabaViewState extends State<MaktabaView> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+  String _selectedLevel = 'All';
+  String _selectedCategory = 'All';
+
+  Set<String> _offlineIds = <String>{};
+  int _monthlyBytes = 0;
+  bool _prefsLoaded = false;
+
+  static const _levels = <String>['All', 'Form 1–4', 'FTNA', 'CSEE', 'ACSEE'];
+  static const _categories = <(String, String)>[
+    ('All', 'All'),
+    ('past_paper', 'Past Papers'),
+    ('marking_scheme', 'Marking Schemes'),
+    ('notes', 'Notes'),
+  ];
+
+  String get _monthKey {
+    final now = DateTime.now();
+    final mm = now.month.toString().padLeft(2, '0');
+    return 'shule_maktaba_bytes_${now.year}_$mm';
+  }
+
+  static const _offlineKey = 'shule_maktaba_offline_ids';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadLocalUsage());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadLocalUsage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedIds = prefs.getStringList(_offlineKey) ?? const <String>[];
+      final savedBytes = prefs.getInt(_monthKey) ?? 0;
+      if (!mounted) return;
+      setState(() {
+        _offlineIds = savedIds.toSet();
+        _monthlyBytes = savedBytes;
+        _prefsLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _prefsLoaded = true);
+    }
+  }
+
+  Future<void> _saveOffline(LibraryItem item) async {
+    ShuleHaptics.light();
+    final already = _offlineIds.contains(item.id);
+    if (already) {
+      _openReaderSheet(context, item);
+      return;
+    }
+    final addedBytes = item.fileSizeBytes > 0 ? item.fileSizeBytes : 180000;
+    final nextIds = <String>{..._offlineIds, item.id};
+    final nextBytes = _monthlyBytes + addedBytes;
+    setState(() {
+      _offlineIds = nextIds;
+      _monthlyBytes = nextBytes;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_offlineKey, nextIds.toList());
+      await prefs.setInt(_monthKey, nextBytes);
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Saved "${item.title}" offline (${item.formattedSize}).'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _resetDataMeter() async {
+    ShuleHaptics.selection();
+    setState(() => _monthlyBytes = 0);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_monthKey, 0);
+    } catch (_) {}
+  }
+
+  void _askAiAboutPaper(LibraryItem item) {
+    ShuleHaptics.light();
+    widget.workspace.setAiPaperContext(item);
+    widget.onOpenAi?.call();
+  }
+
+  LibraryItem? _linkedMarkingScheme(LibraryItem item) {
+    if (item.markingSchemeId.isEmpty) return null;
+    for (final candidate in widget.workspace.libraryItems) {
+      if (candidate.id == item.markingSchemeId) return candidate;
+    }
+    return null;
+  }
+
+  String _formatMb(int bytes) {
+    final mb = bytes / (1024 * 1024);
+    if (mb < 0.1 && bytes > 0) {
+      return '${(bytes / 1024).round()} KB';
+    }
+    return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _printStudySheet(LibraryItem item) async {
+    await ShulePdfService.printDocument(
+      name: 'Maktaba_${item.id}.pdf',
+      build: () async {
+        final doc = pw.Document();
+        doc.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(32),
+            build: (_) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  '${widget.workspace.identity.name} · MAKTABA YA SHULE',
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.blue900,
+                  ),
+                ),
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  item.title,
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  '${item.examLevel} · ${item.subject} · ${item.year} · ${item.categoryLabel}',
+                  style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700),
+                ),
+                pw.Divider(height: 24),
+                pw.Text(
+                  'Study Brief & Key Topics',
+                  style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+                ),
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  item.summaryText.isNotEmpty
+                      ? item.summaryText
+                      : 'Official school study material uploaded by ${item.uploadedBy}.',
+                  style: const pw.TextStyle(fontSize: 11.5, lineSpacing: 4),
+                ),
+                pw.SizedBox(height: 20),
+                pw.Text(
+                  'Uploaded by: ${item.uploadedBy}',
+                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+                ),
+                if (item.fileKey.isNotEmpty)
+                  pw.Text(
+                    'AWS S3 Archive Key: ${item.fileKey}',
+                    style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
+                  ),
+              ],
+            ),
+          ),
+        );
+        return doc.save();
+      },
+    );
+  }
+
+  void _openReaderSheet(BuildContext context, LibraryItem item) {
+    final tokens = ShuleTokens.of(context);
+    final scheme = _linkedMarkingScheme(item);
+    final isOffline = _offlineIds.contains(item.id);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.border,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    StatusPill(label: item.examLevel),
+                    StatusPill(label: item.categoryLabel),
+                    StatusPill(label: '${item.year}'),
+                    StatusPill(
+                      label: isOffline ? 'Saved Offline' : item.formattedSize,
+                      icon: isOffline ? Icons.offline_pin_rounded : Icons.cloud_outlined,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Text(
+                  item.title,
+                  style: Theme.of(ctx).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${item.subject} · Uploaded by ${item.uploadedBy}',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Paper Brief & Syllabus Scope',
+                        style: Theme.of(ctx).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        item.summaryText.isNotEmpty
+                            ? item.summaryText
+                            : 'Official school paper synced from Shule Altra Maktaba.',
+                        style: Theme.of(ctx).textTheme.bodyMedium,
+                      ),
+                      if (item.fileKey.isNotEmpty) ...[
+                        const SizedBox(height: Space.sm),
+                        Text(
+                          'AWS S3 Archive · ${item.fileKey}',
+                          style: Theme.of(ctx).textTheme.labelSmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _askAiAboutPaper(item);
+                      },
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                      label: const Text('Uliza AI kuhusu paper hii'),
+                    ),
+                    if (scheme != null)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openReaderSheet(context, scheme);
+                        },
+                        icon: const Icon(Icons.fact_check_outlined, size: 18),
+                        label: const Text('Fungua Majibu'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => _printStudySheet(item),
+                      icon: const Icon(Icons.print_rounded, size: 18),
+                      label: const Text('Export PDF'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openAddResourceSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final titleCtrl = TextEditingController();
+    final subjectCtrl = TextEditingController(text: 'Physics');
+    final yearCtrl = TextEditingController(text: '2026');
+    final urlCtrl = TextEditingController();
+    final summaryCtrl = TextEditingController();
+    var category = 'past_paper';
+    var examLevel = 'CSEE';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.border,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                Text('Add Maktaba Resource', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  'Publish a NECTA past paper, marking scheme, or revision note for school staff.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Resource title',
+                    hintText: 'e.g. CSEE 2025: Chemistry Paper 1',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                Text('Exam Level', style: Theme.of(ctx).textTheme.labelMedium),
+                const SizedBox(height: Space.xs),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final lvl in const ['Form 1–4', 'FTNA', 'CSEE', 'ACSEE'])
+                      ChoicePill(
+                        label: lvl,
+                        compact: true,
+                        selected: examLevel == lvl,
+                        onSelected: () => setModalState(() => examLevel = lvl),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Text('Category', style: Theme.of(ctx).textTheme.labelMedium),
+                const SizedBox(height: Space.xs),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final cat in const [
+                      ('past_paper', 'Past Paper'),
+                      ('marking_scheme', 'Marking Scheme'),
+                      ('notes', 'Revision Notes'),
+                      ('syllabus', 'Syllabus'),
+                    ])
+                      ChoicePill(
+                        label: cat.$2,
+                        compact: true,
+                        selected: category == cat.$1,
+                        onSelected: () => setModalState(() => category = cat.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: subjectCtrl,
+                        decoration: const InputDecoration(labelText: 'Subject'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: yearCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Year'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: urlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'PDF URL (optional)',
+                    hintText: 'https://... (or upload full PDF via Web)',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: summaryCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Key topics / AI study brief',
+                    hintText: 'Sections and formulas covered in this paper…',
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    final title = titleCtrl.text.trim();
+                    final subject = subjectCtrl.text.trim();
+                    if (title.length < 3 || subject.isEmpty) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Enter a resource title and subject.')),
+                      );
+                      return;
+                    }
+                    final year = int.tryParse(yearCtrl.text.trim()) ?? DateTime.now().year;
+                    final rawUrl = urlCtrl.text.trim();
+                    final safeUrl = rawUrl.startsWith('https://') || rawUrl.startsWith('http://')
+                        ? rawUrl
+                        : '';
+                    final item = LibraryItem(
+                      id: 'lib-${DateTime.now().millisecondsSinceEpoch}',
+                      title: title,
+                      category: category,
+                      examLevel: examLevel,
+                      subject: subject,
+                      year: year.clamp(1990, 2035),
+                      fileUrl: safeUrl,
+                      fileSizeBytes: 320000,
+                      summaryText: summaryCtrl.text.trim(),
+                      uploadedBy: widget.workspace.activeStaff.fullName,
+                    );
+                    widget.workspace.addLibraryResource(item);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Published "$title" to Maktaba.')),
+                    );
+                  },
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: const Text('Publish to Maktaba'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final items = widget.workspace.libraryItems;
+    final filtered = items.where((item) {
+      if (_selectedLevel != 'All' && item.examLevel != _selectedLevel) {
+        return false;
+      }
+      if (_selectedCategory != 'All' && item.category != _selectedCategory) {
+        return false;
+      }
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final hay = '${item.title} ${item.subject} ${item.examLevel} ${item.year} ${item.summaryText}'
+            .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    final canUpload = widget.workspace.access.canViewAcademics;
+    const bundleBudgetBytes = 50 * 1024 * 1024; // 50 MB visual reference bar
+    final bundleProgress = (_monthlyBytes / bundleBudgetBytes).clamp(0.0, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: MetricBlock(
+                      value: '${items.length}',
+                      label: 'Maktaba files',
+                      caption: 'Synced · AWS S3',
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      value: '${_offlineIds.length}',
+                      label: 'Saved offline',
+                      caption: 'Zero-data ready',
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      value: _prefsLoaded ? _formatMb(_monthlyBytes) : '0.0 MB',
+                      label: 'Bundle used',
+                      caption: 'This month',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Corners.pill),
+                child: LinearProgressIndicator(
+                  value: bundleProgress,
+                  minHeight: 6,
+                  backgroundColor: tokens.blueWash,
+                  valueColor: AlwaysStoppedAnimation<Color>(tokens.primary),
+                ),
+              ),
+              const SizedBox(height: Space.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Tanzania Data-Saver meter · downloads stay cached offline',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  if (_monthlyBytes > 0)
+                    TextButton(
+                      onPressed: _resetDataMeter,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('Reset'),
+                    ),
+                ],
+              ),
+              if (canUpload) ...[
+                const SizedBox(height: Space.xs),
+                FilledButton.icon(
+                  onPressed: () => _openAddResourceSheet(context),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Add Past Paper / Notes'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        TextField(
+          controller: _searchController,
+          onChanged: (v) => setState(() => _query = v.trim()),
+          decoration: InputDecoration(
+            hintText: 'Search Physics, CSEE 2025, Chemistry notes…',
+            prefixIcon: Icon(Icons.search_rounded, color: tokens.inkMuted),
+            suffixIcon: _query.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: Space.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final lvl in _levels) ...[
+                ChoicePill(
+                  label: lvl,
+                  compact: true,
+                  selected: _selectedLevel == lvl,
+                  onSelected: () => setState(() => _selectedLevel = lvl),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.xs),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final cat in _categories) ...[
+                ChoicePill(
+                  label: cat.$2,
+                  compact: true,
+                  selected: _selectedCategory == cat.$1,
+                  onSelected: () => setState(() => _selectedCategory = cat.$1),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        SectionHead(
+          title: 'Maktaba ya Shule',
+          trailing: '${filtered.length} resources',
+        ),
+        const SizedBox(height: Space.sm),
+        if (filtered.isEmpty)
+          ShuleGlassCard(
+            child: Column(
+              children: [
+                Icon(Icons.menu_book_outlined, size: 32, color: tokens.inkMuted),
+                const SizedBox(height: Space.xs),
+                Text(
+                  'No study files match your current filter.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          )
+        else
+          for (final item in filtered) ...[
+            Builder(
+              builder: (context) {
+                final isOffline = _offlineIds.contains(item.id);
+                final scheme = _linkedMarkingScheme(item);
+                return ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  onTap: () => _openReaderSheet(context, item),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShuleGlyph(
+                            icon: item.category == 'marking_scheme'
+                                ? Icons.fact_check_rounded
+                                : item.category == 'notes'
+                                    ? Icons.auto_stories_rounded
+                                    : Icons.description_rounded,
+                            size: 40,
+                          ),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.title,
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${item.examLevel} · ${item.subject} · ${item.year} · ${item.formattedSize}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isOffline)
+                            StatusPill(
+                              label: 'Offline',
+                              background: tokens.success.withValues(alpha: 0.14),
+                              foreground: tokens.success,
+                            ),
+                        ],
+                      ),
+                      if (item.summaryText.isNotEmpty) ...[
+                        const SizedBox(height: Space.sm),
+                        Text(
+                          item.summaryText,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                      const SizedBox(height: Space.sm),
+                      Wrap(
+                        spacing: Space.xs,
+                        runSpacing: Space.xs,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _openReaderSheet(context, item),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            icon: const Icon(Icons.menu_book_rounded, size: 16),
+                            label: const Text('Soma'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _saveOffline(item),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            icon: Icon(
+                              isOffline ? Icons.offline_pin_rounded : Icons.download_rounded,
+                              size: 16,
+                            ),
+                            label: Text(isOffline ? 'Saved' : 'Pakua'),
+                          ),
+                          if (scheme != null)
+                            OutlinedButton.icon(
+                              onPressed: () => _openReaderSheet(context, scheme),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              ),
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
+                              label: const Text('Fungua Majibu'),
+                            ),
+                          FilledButton.tonalIcon(
+                            onPressed: () => _askAiAboutPaper(item),
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ),
+                            icon: const Icon(Icons.auto_awesome_rounded, size: 16),
+                            label: const Text('Uliza AI'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+      ],
+    );
+  }
+}

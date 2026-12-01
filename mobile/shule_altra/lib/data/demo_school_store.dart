@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../services/n8n_ai_service.dart';
 import 'demo_account.g.dart';
 import 'demo_credentials.dart';
 import 'learner.dart';
@@ -608,6 +609,110 @@ class NectaDivisionResult {
   final String division;
 }
 
+@immutable
+class ExamSession {
+  const ExamSession({
+    required this.id,
+    required this.academicYear,
+    required this.term,
+    required this.examType,
+    required this.status,
+    required this.title,
+    this.publishedBy = '',
+    this.publishedAtLabel = '',
+  });
+
+  final String id;
+  final String academicYear;
+  final String term;
+  final String examType;
+  final String status; // 'open_entry' | 'published' | 'locked'
+  final String title;
+  final String publishedBy;
+  final String publishedAtLabel;
+
+  ExamSession copyWith({
+    String? status,
+    String? title,
+    String? publishedBy,
+    String? publishedAtLabel,
+  }) =>
+      ExamSession(
+        id: id,
+        academicYear: academicYear,
+        term: term,
+        examType: examType,
+        status: status ?? this.status,
+        title: title ?? this.title,
+        publishedBy: publishedBy ?? this.publishedBy,
+        publishedAtLabel: publishedAtLabel ?? this.publishedAtLabel,
+      );
+}
+
+@immutable
+class LibraryItem {
+  const LibraryItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.examLevel,
+    required this.subject,
+    required this.year,
+    this.fileKey = '',
+    this.fileUrl = '',
+    this.fileSizeBytes = 0,
+    this.markingSchemeId = '',
+    this.summaryText = '',
+    this.uploadedBy = 'Academic Office',
+  });
+
+  final String id;
+  final String title;
+  final String category; // 'past_paper' | 'marking_scheme' | 'notes' | 'syllabus'
+  final String examLevel; // 'Form 1–4' | 'FTNA' | 'CSEE' | 'ACSEE'
+  final String subject;
+  final int year;
+  final String fileKey;
+  final String fileUrl;
+  final int fileSizeBytes;
+  final String markingSchemeId;
+  final String summaryText;
+  final String uploadedBy;
+
+  String get categoryLabel => switch (category) {
+        'past_paper' => 'Past Paper',
+        'marking_scheme' => 'Marking Scheme',
+        'notes' => 'Revision Notes',
+        'syllabus' => 'Syllabus',
+        _ => category,
+      };
+
+  String get formattedSize {
+    if (fileSizeBytes <= 0) return 'Offline note';
+    if (fileSizeBytes >= 1024 * 1024) {
+      return '${(fileSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(fileSizeBytes / 1024).round()} KB';
+  }
+}
+
+@immutable
+class SubjectPerformance {
+  const SubjectPerformance({
+    required this.subject,
+    required this.average,
+    required this.grade,
+    required this.gradedCount,
+    required this.passRate,
+  });
+
+  final String subject;
+  final double average;
+  final String grade;
+  final int gradedCount;
+  final double passRate;
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -842,6 +947,12 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<SchoolAnnouncement> _announcements = <SchoolAnnouncement>[];
   final List<AuditEntry> _auditTrail = <AuditEntry>[];
   final List<StaffMember> _staff = <StaffMember>[];
+  final List<ExamSession> _examSessions = <ExamSession>[];
+  final List<LibraryItem> _libraryItems = <LibraryItem>[];
+  LibraryItem? _aiPaperContext;
+  String _activeTerm = 'Term 2';
+  String _activeExamType = 'Annual';
+  String _activeAcademicYear = '2026';
 
   SchoolRepository? _liveRepo;
   SyncStatus _syncStatus = SyncStatus.demo;
@@ -852,6 +963,7 @@ class SchoolWorkspace extends ChangeNotifier {
   String? _lastSyncError;
   final List<StreamSubscription<dynamic>> _coreSubs = <StreamSubscription<dynamic>>[];
   final List<StreamSubscription<dynamic>> _roleSubs = <StreamSubscription<dynamic>>[];
+  StreamSubscription<Map<String, Map<String, int>>>? _gradesSub;
   final Set<String> _seenAnnouncementIds = <String>{};
   bool _announcementsInitialized = false;
   final Set<String> _seenTransactionIds = <String>{};
@@ -884,6 +996,35 @@ class SchoolWorkspace extends ChangeNotifier {
   List<SchoolAnnouncement> get announcements => List.unmodifiable(_announcements);
   List<AuditEntry> get auditTrail => List.unmodifiable(_auditTrail);
   int get unreadAnnouncements => _announcements.where((a) => a.unread).length;
+  String get activeTerm => _activeTerm;
+  String get activeExamType => _activeExamType;
+  String get activeAcademicYear => _activeAcademicYear;
+  List<ExamSession> get examSessions => List.unmodifiable(_examSessions);
+  List<LibraryItem> get libraryItems => List.unmodifiable(_libraryItems);
+  LibraryItem? get aiPaperContext => _aiPaperContext;
+
+  String get activeExamSessionId =>
+      '${_activeAcademicYear}_${_activeTerm.toLowerCase().replaceAll(' ', '')}_${_activeExamType.toLowerCase().replaceAll('-', '').replaceAll(' ', '')}';
+
+  ExamSession get activeExamSession {
+    for (final s in _examSessions) {
+      if (s.academicYear == _activeAcademicYear &&
+          s.term == _activeTerm &&
+          s.examType == _activeExamType) {
+        return s;
+      }
+    }
+    return ExamSession(
+      id: activeExamSessionId,
+      academicYear: _activeAcademicYear,
+      term: _activeTerm,
+      examType: _activeExamType,
+      status: 'open_entry',
+      title: '$_activeTerm $_activeExamType Examinations $_activeAcademicYear',
+    );
+  }
+
+  bool get isActiveExamLocked => activeExamSession.status == 'locked';
 
   /// Connects [SchoolWorkspace] to a live [SchoolRepository] and starts
   /// role-scoped real-time two-way sync. Returns the resolved staff profile,
@@ -958,6 +1099,8 @@ class SchoolWorkspace extends ChangeNotifier {
       unawaited(sub.cancel());
     }
     _roleSubs.clear();
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = null;
 
     final roleAccess = RoleAccess.forRole(role);
     final todayIso = DateTime.now().toIso8601String().split('T').first;
@@ -1004,15 +1147,7 @@ class SchoolWorkspace extends ChangeNotifier {
           notifyListeners();
         }, onError: onStreamError),
       );
-      _roleSubs.add(
-        repo.watchGrades().listen((gradeMap) {
-          if (_disposed || _liveRepo != repo) return;
-          _scores
-            ..clear()
-            ..addAll(gradeMap);
-          notifyListeners();
-        }, onError: onStreamError),
-      );
+      _subscribeGrades(repo, onStreamError);
       if (role.toUpperCase() == 'TEACHER') {
         _roleSubs.add(
           repo.watchTeachingAssignments(uid).listen((set) {
@@ -1158,6 +1293,46 @@ class SchoolWorkspace extends ChangeNotifier {
         notifyListeners();
       }, onError: onStreamError),
     );
+
+    _roleSubs.add(
+      repo.watchExamSessions().listen((sessions) {
+        if (_disposed || _liveRepo != repo) return;
+        _examSessions
+          ..clear()
+          ..addAll(sessions);
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+
+    _roleSubs.add(
+      repo.watchLibraryItems().listen((items) {
+        if (_disposed || _liveRepo != repo) return;
+        _libraryItems
+          ..clear()
+          ..addAll(items);
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+  }
+
+  void _subscribeGrades(
+    SchoolRepository repo,
+    void Function(Object error) onStreamError,
+  ) {
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = repo
+        .watchGrades(
+          term: _activeTerm,
+          examType: _activeExamType,
+          academicYear: _activeAcademicYear,
+        )
+        .listen((gradeMap) {
+      if (_disposed || _liveRepo != repo) return;
+      _scores
+        ..clear()
+        ..addAll(gradeMap);
+      notifyListeners();
+    }, onError: onStreamError);
   }
 
   /// Tears down all active live Firestore stream subscriptions and optionally
@@ -1166,6 +1341,8 @@ class SchoolWorkspace extends ChangeNotifier {
     bool reseedDemo = true,
     bool clearError = true,
   }) async {
+    await _gradesSub?.cancel();
+    _gradesSub = null;
     for (final sub in _roleSubs) {
       await sub.cancel();
     }
@@ -1211,6 +1388,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _announcements.clear();
     _auditTrail.clear();
     _staff.clear();
+    _examSessions.clear();
+    _libraryItems.clear();
+    _aiPaperContext = null;
     _seenAnnouncementIds.clear();
     _announcementsInitialized = false;
     _seenTransactionIds.clear();
@@ -1220,6 +1400,8 @@ class SchoolWorkspace extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = null;
     for (final sub in _roleSubs) {
       unawaited(sub.cancel());
     }
@@ -1523,19 +1705,200 @@ class SchoolWorkspace extends ChangeNotifier {
   NectaDivisionResult resultFor(String learnerId) =>
       NectaGrading.evaluate(_scores[learnerId] ?? const <String, int>{});
 
+  /// Switches the active examination window (`Term 1/2/3` × `Mid-Term/Terminal/Annual/Mock`).
+  /// In live mode, re-subscribes the Firestore `grades` stream immediately.
+  void setActiveExam({
+    required String term,
+    required String examType,
+    String? academicYear,
+  }) {
+    final nextYear = academicYear ?? _activeAcademicYear;
+    if (_activeTerm == term &&
+        _activeExamType == examType &&
+        _activeAcademicYear == nextYear) {
+      return;
+    }
+    _activeTerm = term;
+    _activeExamType = examType;
+    _activeAcademicYear = nextYear;
+
+    final repo = _liveRepo;
+    if (repo != null && RoleAccess.forRole(_authenticatedStaff.role).canViewAcademics) {
+      _subscribeGrades(repo, (Object error) {
+        if (_disposed || _liveRepo != repo) return;
+        _lastSyncError = error.toString();
+        _syncStatus = SyncStatus.error;
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Official NECTA 4-decimal GPA across all graded learners in [className] (1.0000 = A, 5.0000 = F).
+  double classGpaFor(String className) {
+    final classLearners = _learners.where((l) => l.className == className);
+    var totalPts = 0;
+    var subjectCount = 0;
+    for (final l in classLearners) {
+      final map = _scores[l.id];
+      if (map == null || map.isEmpty) continue;
+      for (final score in map.values) {
+        totalPts += NectaGrading.gradePoints(score);
+        subjectCount++;
+      }
+    }
+    if (subjectCount == 0) return 0.0;
+    return totalPts / subjectCount;
+  }
+
+  /// Counts Division I, II, III, IV, and 0 across [className].
+  Map<String, int> divisionCountsFor(String className) {
+    final counts = <String, int>{'I': 0, 'II': 0, 'III': 0, 'IV': 0, '0': 0};
+    for (final l in _learners.where((row) => row.className == className)) {
+      final res = resultFor(l.id);
+      switch (res.division) {
+        case 'Division I':
+          counts['I'] = (counts['I'] ?? 0) + 1;
+        case 'Division II':
+          counts['II'] = (counts['II'] ?? 0) + 1;
+        case 'Division III':
+          counts['III'] = (counts['III'] ?? 0) + 1;
+        case 'Division IV':
+          counts['IV'] = (counts['IV'] ?? 0) + 1;
+        case 'Division 0':
+          counts['0'] = (counts['0'] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// Per-subject mean score, NECTA letter grade, and pass rate (>= 30%) for [className].
+  List<SubjectPerformance> subjectPerformanceFor(String className) {
+    final buckets = <String, List<int>>{};
+    for (final l in _learners.where((row) => row.className == className)) {
+      final map = _scores[l.id];
+      if (map == null) continue;
+      for (final entry in map.entries) {
+        buckets.putIfAbsent(entry.key, () => <int>[]).add(entry.value);
+      }
+    }
+    final list = buckets.entries.map((entry) {
+      final vals = entry.value;
+      final avg = vals.reduce((a, b) => a + b) / vals.length;
+      final passed = vals.where((v) => v >= 30).length;
+      return SubjectPerformance(
+        subject: entry.key,
+        average: avg,
+        grade: NectaGrading.gradeLetter(avg.round()),
+        gradedCount: vals.length,
+        passRate: (passed / vals.length) * 100,
+      );
+    }).toList()
+      ..sort((a, b) => b.average.compareTo(a.average));
+    return list;
+  }
+
+  /// Admin publishes or locks the active examination window across Web + Mobile,
+  /// optionally notifying EC2 n8n when running in live Firestore mode.
+  void publishActiveExamSession({bool lock = false}) {
+    if (!isActualAdmin && !access.canManageStaff) return;
+    final current = activeExamSession;
+    final nextStatus = lock ? 'locked' : 'published';
+    final updated = current.copyWith(
+      status: nextStatus,
+      publishedBy: _activeStaff.fullName,
+      publishedAtLabel: 'Today',
+    );
+    final idx = _examSessions.indexWhere((s) => s.id == updated.id);
+    if (idx != -1) {
+      _examSessions[idx] = updated;
+    } else {
+      _examSessions.insert(0, updated);
+    }
+    _logAudit(
+      lock ? 'Locked exam session' : 'Published exam results',
+      '${updated.title} (${updated.term} · ${updated.examType})',
+    );
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.saveExamSession(updated, actorUid: _authenticatedStaff.uid),
+    );
+    if (isLive && !lock) {
+      final f4Gpa = classGpaFor('Form 4');
+      unawaited(
+        N8nAiService().dispatchSchoolEvent(
+          eventType: 'exam_results_published',
+          role: _activeStaff.role,
+          actor: _activeStaff.fullName,
+          notifyOwner: true,
+          data: {
+            'sessionId': updated.id,
+            'title': updated.title,
+            'term': updated.term,
+            'examType': updated.examType,
+            'academicYear': updated.academicYear,
+            'form4Gpa': f4Gpa.toStringAsFixed(4),
+          },
+        ),
+      );
+    }
+  }
+
+  /// Admin reopens a published or locked exam session for mark entry.
+  void reopenActiveExamSession() {
+    if (!isActualAdmin && !access.canManageStaff) return;
+    final current = activeExamSession;
+    final updated = current.copyWith(status: 'open_entry');
+    final idx = _examSessions.indexWhere((s) => s.id == updated.id);
+    if (idx != -1) {
+      _examSessions[idx] = updated;
+    } else {
+      _examSessions.insert(0, updated);
+    }
+    _logAudit('Reopened exam entry', updated.title);
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.saveExamSession(updated, actorUid: _authenticatedStaff.uid),
+    );
+  }
+
+  /// Adds a study resource (past paper, marking scheme, notes, or syllabus) to Maktaba.
+  void addLibraryResource(LibraryItem item) {
+    _libraryItems.insert(0, item);
+    _logAudit('Added Maktaba resource', '${item.title} (${item.examLevel} · ${item.subject})');
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.addLibraryItem(item, uploadedByUid: _authenticatedStaff.uid),
+    );
+  }
+
+  /// Pins or clears a Maktaba past paper / note as active context inside the AI tab.
+  void setAiPaperContext(LibraryItem? item) {
+    if (_aiPaperContext?.id == item?.id) return;
+    _aiPaperContext = item;
+    notifyListeners();
+  }
+
   void updateScore(
     String learnerId,
     String subject,
     int score, {
-    String term = 'Term 2',
-    String examType = 'Annual',
-    String academicYear = '2026',
+    String? term,
+    String? examType,
+    String? academicYear,
   }) {
+    if (isActiveExamLocked && !isActualAdmin) return;
+    final resolvedTerm = term ?? _activeTerm;
+    final resolvedExamType = examType ?? _activeExamType;
+    final resolvedYear = academicYear ?? _activeAcademicYear;
     final clamped = score.clamp(0, 100);
     final current = Map<String, int>.from(_scores[learnerId] ?? const <String, int>{});
     current[subject] = clamped;
     _scores[learnerId] = current;
-    _logAudit('Updated $subject score to $clamped%', learnerId);
+    _logAudit(
+      'Updated $subject score to $clamped% ($resolvedTerm · $resolvedExamType)',
+      learnerId,
+    );
     notifyListeners();
 
     final idx = _learners.indexWhere((l) => l.id == learnerId);
@@ -1548,9 +1911,9 @@ class SchoolWorkspace extends ChangeNotifier {
           className: student.className,
           subject: subject,
           score: clamped,
-          term: term,
-          examType: examType,
-          academicYear: academicYear,
+          term: resolvedTerm,
+          examType: resolvedExamType,
+          academicYear: resolvedYear,
           recordedBy: _activeStaff.fullName,
           recordedByUid: _activeStaff.uid,
         ),
@@ -2178,6 +2541,110 @@ class SchoolWorkspace extends ChangeNotifier {
         action: 'Reconciled verified receipts',
         target: 'school-001 · 2026 Registry',
         timeLabel: '2 days ago',
+      ),
+    ]);
+
+    _examSessions.addAll(const <ExamSession>[
+      ExamSession(
+        id: '2026_term2_annual',
+        academicYear: '2026',
+        term: 'Term 2',
+        examType: 'Annual',
+        status: 'open_entry',
+        title: 'Term 2 Annual Examinations 2026',
+      ),
+      ExamSession(
+        id: '2026_term1_midterm',
+        academicYear: '2026',
+        term: 'Term 1',
+        examType: 'Mid-Term',
+        status: 'published',
+        title: 'Term 1 Mid-Term Examinations 2026',
+        publishedBy: 'DR. JOSEPHAT MWAKALINGA',
+        publishedAtLabel: '14/04/2026',
+      ),
+    ]);
+
+    _libraryItems.addAll(const <LibraryItem>[
+      LibraryItem(
+        id: 'lib-csee-2025-phy-1',
+        title: 'CSEE 2025: Physics Paper 1 (031/1)',
+        category: 'past_paper',
+        examLevel: 'CSEE',
+        subject: 'Physics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/physics-paper-1.pdf',
+        fileSizeBytes: 842000,
+        markingSchemeId: 'lib-csee-2025-phy-1-ms',
+        summaryText:
+            'Section A covers Archimedes principle, Newton laws, and refraction through glass prisms. Section B covers Ohm law circuits, transformers, radioactive half-life, and wave interference. Section C tests calorimetry and electromagnetic induction.',
+        uploadedBy: 'MWL. DEOGRATIUS MUSHI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-phy-1-ms',
+        title: 'CSEE 2025: Physics Paper 1 — Marking Scheme',
+        category: 'marking_scheme',
+        examLevel: 'CSEE',
+        subject: 'Physics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/physics-paper-1-ms.pdf',
+        fileSizeBytes: 512000,
+        summaryText:
+            'Full NECTA step-by-step marking allocation: formula (1 mark), correct substitution with SI units (1 mark), final answer with units (1 mark). Includes worked solutions for transformer efficiency (92%) and half-life decay curves.',
+        uploadedBy: 'MWL. DEOGRATIUS MUSHI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-math-1',
+        title: 'CSEE 2025: Basic Mathematics (041)',
+        category: 'past_paper',
+        examLevel: 'CSEE',
+        subject: 'Mathematics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/basic-mathematics.pdf',
+        fileSizeBytes: 964000,
+        markingSchemeId: 'lib-csee-2025-math-1-ms',
+        summaryText:
+            'Section A (60 marks): Logarithms, quadratic equations, vectors, probability, and circle theorems. Section B (40 marks): Linear programming, statistics (mean/median/ogive), 3D trigonometry, and Earth as a sphere.',
+        uploadedBy: 'MWL. SAID NGOWI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-math-1-ms',
+        title: 'CSEE 2025: Basic Mathematics — Marking Scheme',
+        category: 'marking_scheme',
+        examLevel: 'CSEE',
+        subject: 'Mathematics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/basic-mathematics-ms.pdf',
+        fileSizeBytes: 620000,
+        summaryText:
+            'Official marking guide showing method (M) and accuracy (A) marks for every question, including feasible region shading for linear programming and great-circle nautical mile distance calculations.',
+        uploadedBy: 'MWL. SAID NGOWI',
+      ),
+      LibraryItem(
+        id: 'lib-ftna-2025-bio-1',
+        title: 'FTNA 2025: Biology Form Two National Assessment',
+        category: 'past_paper',
+        examLevel: 'FTNA',
+        subject: 'Biology',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/ftna/2025/biology-033.pdf',
+        fileSizeBytes: 718000,
+        summaryText:
+            'Covers cell structure & microscopy, nutrition in plants & mammals, gaseous exchange, transport of materials, and classification of living organisms (Kingdom Fungi & Plantae).',
+        uploadedBy: 'MWL. GODFREY URIO',
+      ),
+      LibraryItem(
+        id: 'lib-notes-f4-chem',
+        title: 'Form 4 Chemistry: Volumetric Analysis & Mole Concept Notes',
+        category: 'notes',
+        examLevel: 'Form 1–4',
+        subject: 'Chemistry',
+        year: 2026,
+        fileKey: 'shule-altra/maktaba/notes/2026/f4-chemistry-volumetric.pdf',
+        fileSizeBytes: 438000,
+        summaryText:
+            'Concise titration handbook for NECTA Paper 2 practicals: molarity formulas, POP vs MO indicator color transitions, percentage purity calculations, and water of crystallization worked examples.',
+        uploadedBy: 'MWL. ZAINAB ALLY',
       ),
     ]);
   }

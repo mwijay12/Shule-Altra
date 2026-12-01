@@ -7,6 +7,7 @@ import '../data/demo_school_store.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
+import '../design/widgets.dart';
 import '../services/n8n_ai_service.dart';
 
 class AiAssistantScreen extends StatefulWidget {
@@ -34,29 +35,41 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   bool _sending = false;
   String? _lastError;
   String? _lastFailedPrompt;
+  String _studyLevel = 'Form 1–4';
 
-  List<String> _starterPrompts(String role) => switch (role) {
-        'BURSAR' => const [
-            'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.',
-            'Summarize daily mobile money reconciliation checklist for bursar.',
-            'Suggest a clear payment plan structure for partial fee payers.',
-          ],
-        'HOSTEL' => const [
-            'Prepare an evening hostel roll-call and dorm inspection checklist.',
-            'Draft a short matron/warden notice about dorm hygiene and lights-out.',
-            'Summarize weekend leave-out parent verification steps.',
-          ],
-        'TRANSPORT' => const [
-            'Write a safety briefing for morning school bus drivers in Kiswahili.',
-            'Draft a parent SMS update for a 15-minute bus delay due to rain.',
-            'List daily pre-trip vehicle checks before departure.',
-          ],
-        _ => const [
-            'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.',
-            'Draft a concise English & Kiswahili notice for Friday parent meeting.',
-            'Create a 40-minute Form 3 lesson starter on quadratic equations.',
-          ],
-      };
+  static const _studyLevels = <String>['Form 1–4', 'Form 5–6', 'General'];
+
+  List<String> _starterPrompts(String role, LibraryItem? paper) {
+    if (paper != null) {
+      return <String>[
+        'Explain the key NECTA concepts tested in ${paper.title} in clear steps.',
+        'Summarize how students can score an A in ${paper.subject} (${paper.examLevel}).',
+        'Create 3 practice questions with solutions based on ${paper.title}.',
+      ];
+    }
+    return switch (role) {
+      'BURSAR' => const [
+          'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.',
+          'Summarize daily mobile money reconciliation checklist for bursar.',
+          'Suggest a clear payment plan structure for partial fee payers.',
+        ],
+      'HOSTEL' => const [
+          'Prepare an evening hostel roll-call and dorm inspection checklist.',
+          'Draft a short matron/warden notice about dorm hygiene and lights-out.',
+          'Summarize weekend leave-out parent verification steps.',
+        ],
+      'TRANSPORT' => const [
+          'Write a safety briefing for morning school bus drivers in Kiswahili.',
+          'Draft a parent SMS update for a 15-minute bus delay due to rain.',
+          'List daily pre-trip vehicle checks before departure.',
+        ],
+      _ => const [
+          'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.',
+          'Draft a concise English & Kiswahili notice for Friday parent meeting.',
+          'Create a 40-minute Form 3 lesson starter on quadratic equations.',
+        ],
+    };
+  }
 
   @override
   void dispose() {
@@ -88,11 +101,19 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ))
         .toList(growable: false);
 
+    final activePaper = widget.workspace.aiPaperContext;
+    final paperSummary = activePaper == null
+        ? null
+        : '${activePaper.title} (${activePaper.examLevel} · ${activePaper.subject} · ${activePaper.year})'
+            '${activePaper.summaryText.isNotEmpty ? ' — ${activePaper.summaryText}' : ''}';
+
     final reply = await _service.sendChat(
       message: trimmed,
       role: widget.workspace.activeStaff.role,
       actor: widget.workspace.activeStaff.label,
       history: history,
+      studyLevel: _studyLevel,
+      paperContext: paperSummary,
     );
 
     if (!mounted) return;
@@ -136,56 +157,143 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final role = widget.workspace.activeStaff.role;
-    final starters = _starterPrompts(role);
 
-    return Scaffold(
-      backgroundColor: tokens.canvas,
-      body: ShuleBackdrop(
-        child: SafeArea(
-          bottom: !widget.embedded,
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  widget.embedded ? Space.lg : Space.sm,
-                  Space.sm,
-                  Space.lg,
-                  Space.sm,
-                ),
-                child: Row(
-                  children: [
-                    if (!widget.embedded)
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: Icon(Icons.arrow_back_rounded, color: tokens.ink),
-                      ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return ListenableBuilder(
+      listenable: widget.workspace,
+      builder: (context, _) {
+        final role = widget.workspace.activeStaff.role;
+        final activePaper = widget.workspace.aiPaperContext;
+        final starters = _starterPrompts(role, activePaper);
+
+        return Scaffold(
+          backgroundColor: tokens.canvas,
+          body: ShuleBackdrop(
+            child: SafeArea(
+              bottom: !widget.embedded,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      widget.embedded ? Space.lg : Space.sm,
+                      Space.sm,
+                      Space.lg,
+                      Space.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        if (!widget.embedded)
+                          IconButton(
+                            tooltip: 'Back',
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: Icon(Icons.arrow_back_rounded, color: tokens.ink),
+                          ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Shule Altra AI',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              Text(
+                                '${widget.workspace.activeStaff.label} · ${widget.workspace.activeStaff.department}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_items.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Clear chat',
+                            onPressed: () {
+                              ShuleHaptics.selection();
+                              setState(() {
+                                _items.clear();
+                                _lastError = null;
+                                _lastFailedPrompt = null;
+                              });
+                            },
+                            icon: Icon(Icons.delete_sweep_outlined, color: tokens.inkMuted),
+                          ),
+                        const StatusPill(
+                          label: 'Protected · n8n EC2',
+                          icon: Icons.verified_user_outlined,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xs),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          Text(
-                            'Shule Altra AI',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          Text(
-                            '${widget.workspace.activeStaff.label} · ${widget.workspace.activeStaff.department}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          for (final lvl in _studyLevels) ...[
+                            ChoicePill(
+                              label: lvl,
+                              compact: true,
+                              selected: _studyLevel == lvl,
+                              onSelected: () => setState(() => _studyLevel = lvl),
+                            ),
+                            const SizedBox(width: Space.xs),
+                          ],
                         ],
                       ),
                     ),
-                    const StatusPill(
-                      label: 'Protected · n8n EC2',
-                      icon: Icons.verified_user_outlined,
+                  ),
+                  if (activePaper != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xs),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.blueWash,
+                          borderRadius: BorderRadius.circular(Corners.field),
+                          border: Border.all(
+                            color: tokens.primary.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.menu_book_rounded,
+                              size: 16,
+                              color: tokens.blueInk,
+                            ),
+                            const SizedBox(width: Space.xs),
+                            Expanded(
+                              child: Text(
+                                'Regarding: ${activePaper.title}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                      color: tokens.blueInk,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => widget.workspace.setAiPaperContext(null),
+                              borderRadius: BorderRadius.circular(Corners.pill),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: tokens.blueInk,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: tokens.border),
+                  Divider(height: 1, color: tokens.border),
               Expanded(
                 child: _items.isEmpty
                     ? ListView(
@@ -400,6 +508,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

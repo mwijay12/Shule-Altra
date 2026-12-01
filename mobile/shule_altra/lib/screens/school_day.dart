@@ -15,8 +15,9 @@ import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
 import 'learner_detail.dart';
+import 'library.dart';
 
-enum SchoolDayTab { attendance, finance, academics, timetable }
+enum SchoolDayTab { attendance, finance, academics, library, timetable }
 
 class SchoolDayScreen extends StatefulWidget {
   const SchoolDayScreen({
@@ -24,11 +25,13 @@ class SchoolDayScreen extends StatefulWidget {
     required this.session,
     required this.workspace,
     this.initialTab = SchoolDayTab.attendance,
+    this.onOpenAi,
   });
 
   final AppSession session;
   final SchoolWorkspace workspace;
   final SchoolDayTab initialTab;
+  final VoidCallback? onOpenAi;
 
   @override
   State<SchoolDayScreen> createState() => _SchoolDayScreenState();
@@ -65,6 +68,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           (SchoolDayTab.attendance, 'Attendance'),
           if (access.canViewFinance) (SchoolDayTab.finance, 'Finance'),
           if (access.canViewAcademics) (SchoolDayTab.academics, 'Academics'),
+          if (access.canViewAcademics) (SchoolDayTab.library, 'Maktaba'),
           if (access.canViewAcademics) (SchoolDayTab.timetable, 'Timetable'),
         ];
         final activeTab = allowedTabs.any((e) => e.$1 == _tab)
@@ -105,6 +109,10 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               SchoolDayTab.attendance => _buildAttendance(context, tokens),
               SchoolDayTab.finance => _buildFinance(context, tokens),
               SchoolDayTab.academics => _buildAcademics(context, tokens),
+              SchoolDayTab.library => MaktabaView(
+                  workspace: widget.workspace,
+                  onOpenAi: widget.onOpenAi,
+                ),
               SchoolDayTab.timetable => _buildTimetable(context, tokens),
             },
           ],
@@ -509,6 +517,191 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
     );
   }
 
+  void _openMarkEntrySheet(
+    BuildContext context,
+    String activeClass,
+    List<Learner> classLearners,
+  ) {
+    if (classLearners.isEmpty) return;
+    final tokens = ShuleTokens.of(context);
+    var selectedLearner = classLearners.first;
+    var selectedSubject = NectaGrading.subjects.first;
+    final initialScore =
+        widget.workspace.scoresFor(selectedLearner.id)[selectedSubject] ?? 72;
+    final scoreCtrl = TextEditingController(text: '$initialScore');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final parsed = int.tryParse(scoreCtrl.text.trim());
+          final validScore = parsed != null ? parsed.clamp(0, 100) : null;
+          final liveGrade =
+              validScore != null ? NectaGrading.gradeLetter(validScore) : '–';
+          return Container(
+            decoration: BoxDecoration(
+              color: tokens.canvas,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+              border: Border.all(color: tokens.border),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.md,
+              Space.lg,
+              MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: tokens.border,
+                        borderRadius: BorderRadius.circular(Corners.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.md),
+                  Text(
+                    'Enter $activeClass Marks',
+                    style: Theme.of(ctx).textTheme.headlineSmall,
+                  ),
+                  Text(
+                    '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} ${widget.workspace.activeAcademicYear} · Syncs live to Web & Mobile',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: Space.md),
+                  Text('Learner', style: Theme.of(ctx).textTheme.labelMedium),
+                  const SizedBox(height: Space.xs),
+                  SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: classLearners.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
+                      itemBuilder: (_, idx) {
+                        final l = classLearners[idx];
+                        return ChoicePill(
+                          label: l.name,
+                          compact: true,
+                          selected: selectedLearner.id == l.id,
+                          onSelected: () {
+                            final existing =
+                                widget.workspace.scoresFor(l.id)[selectedSubject];
+                            setModalState(() {
+                              selectedLearner = l;
+                              if (existing != null) {
+                                scoreCtrl.text = '$existing';
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: Space.md),
+                  Text('Subject', style: Theme.of(ctx).textTheme.labelMedium),
+                  const SizedBox(height: Space.xs),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      for (final subject in NectaGrading.subjects)
+                        ChoicePill(
+                          label: subject,
+                          compact: true,
+                          selected: selectedSubject == subject,
+                          onSelected: () {
+                            final existing = widget.workspace
+                                .scoresFor(selectedLearner.id)[subject];
+                            setModalState(() {
+                              selectedSubject = subject;
+                              if (existing != null) {
+                                scoreCtrl.text = '$existing';
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: scoreCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setModalState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Score (0 – 100)',
+                            suffixText: '%',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Space.md),
+                      Container(
+                        width: 64,
+                        height: 54,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: tokens.blueWash,
+                          borderRadius: BorderRadius.circular(Corners.field),
+                          border: Border.all(color: tokens.primary.withValues(alpha: 0.3)),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              liveGrade,
+                              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                                    color: tokens.blueInk,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            Text('NECTA', style: Theme.of(ctx).textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.md),
+                  FilledButton.icon(
+                    onPressed: validScore == null
+                        ? null
+                        : () {
+                            widget.workspace.updateScore(
+                              selectedLearner.id,
+                              selectedSubject,
+                              validScore,
+                            );
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Saved ${selectedLearner.name} · $selectedSubject $validScore% ($liveGrade)',
+                                ),
+                              ),
+                            );
+                          },
+                    icon: const Icon(Icons.save_rounded, size: 18),
+                    label: const Text('Save Score'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildAcademics(BuildContext context, ShuleTokens tokens) {
     final activeClass = _selectedClass == 'All' ? 'Form 4' : _selectedClass;
     final classLearners = widget.workspace.learners
@@ -520,45 +713,256 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             .average
             .compareTo(widget.workspace.resultFor(a.id).average),
       );
-    final divOne =
-        classLearners.where((l) => widget.workspace.resultFor(l.id).division == 'Division I').length;
-    final classAvg = classLearners.isEmpty
+    final divCounts = widget.workspace.divisionCountsFor(activeClass);
+    final divOne = divCounts['I'] ?? 0;
+    final passedCount = classLearners.length - (divCounts['0'] ?? 0);
+    final passRate = classLearners.isEmpty
         ? 0.0
-        : classLearners
-                .map((l) => widget.workspace.resultFor(l.id).average)
-                .reduce((a, b) => a + b) /
-            classLearners.length;
+        : (passedCount / classLearners.length) * 100;
+    final classGpa = widget.workspace.classGpaFor(activeClass);
+    final gpaLetter = classGpa <= 0
+        ? '–'
+        : classGpa <= 1.6
+            ? 'A'
+            : classGpa <= 2.6
+                ? 'B'
+                : classGpa <= 3.6
+                    ? 'C'
+                    : classGpa <= 4.6
+                        ? 'D'
+                        : 'F';
+    final session = widget.workspace.activeExamSession;
+    final statusLabel = switch (session.status) {
+      'published' => 'Published',
+      'locked' => 'Locked',
+      _ => 'Open Entry',
+    };
+    final statusColor = switch (session.status) {
+      'published' => tokens.success,
+      'locked' => tokens.warning,
+      _ => tokens.primary,
+    };
+    final canManageExam =
+        widget.workspace.isActualAdmin || widget.workspace.access.canManageStaff;
+    final canEnterMarks =
+        widget.workspace.access.canViewAcademics &&
+        (!widget.workspace.isActiveExamLocked || widget.workspace.isActualAdmin);
+    final subjectStats = widget.workspace.subjectPerformanceFor(activeClass);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _classBar(),
+        const SizedBox(height: Space.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final term in const ['Term 1', 'Term 2', 'Term 3']) ...[
+                ChoicePill(
+                  label: term,
+                  compact: true,
+                  selected: widget.workspace.activeTerm == term,
+                  onSelected: () => widget.workspace.setActiveExam(
+                    term: term,
+                    examType: widget.workspace.activeExamType,
+                  ),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
+              const SizedBox(width: Space.xs),
+              for (final exam in const ['Mid-Term', 'Terminal', 'Annual', 'Mock']) ...[
+                ChoicePill(
+                  label: exam,
+                  compact: true,
+                  selected: widget.workspace.activeExamType == exam,
+                  onSelected: () => widget.workspace.setActiveExam(
+                    term: widget.workspace.activeTerm,
+                    examType: exam,
+                  ),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(height: Space.md),
         ShuleGlassCard(
           glowCorner: true,
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: MetricBlock(
-                  value: '${classAvg.toStringAsFixed(1)}%',
-                  label: '$activeClass avg',
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} ${widget.workspace.activeAcademicYear}',
+                      style: Theme.of(context).textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  StatusPill(
+                    label: statusLabel,
+                    background: statusColor.withValues(alpha: 0.14),
+                    foreground: statusColor,
+                  ),
+                ],
               ),
-              Expanded(
-                child: MetricBlock(
-                  value: '$divOne',
-                  label: 'Division I',
-                ),
+              const SizedBox(height: Space.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: MetricBlock(
+                      value: classGpa > 0 ? classGpa.toStringAsFixed(4) : '0.0000',
+                      label: '$activeClass GPA',
+                      caption: 'Grade $gpaLetter · NECTA',
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      value: '$divOne',
+                      label: 'Division I',
+                      caption: 'of ${classLearners.length} candidates',
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      value: '${passRate.toStringAsFixed(1)}%',
+                      label: 'Pass rate',
+                      caption: 'Div I–IV',
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: MetricBlock(
-                  value: '${classLearners.length}',
-                  label: 'Candidates',
-                ),
+              const SizedBox(height: Space.sm),
+              Text(
+                'Divisions · I: ${divCounts['I']}  ·  II: ${divCounts['II']}  ·  III: ${divCounts['III']}  ·  IV: ${divCounts['IV']}  ·  0: ${divCounts['0']}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: tokens.inkMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+              ),
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.sm,
+                runSpacing: Space.sm,
+                children: [
+                  if (canEnterMarks)
+                    FilledButton.icon(
+                      onPressed: () =>
+                          _openMarkEntrySheet(context, activeClass, classLearners),
+                      icon: const Icon(Icons.edit_note_rounded, size: 18),
+                      label: const Text('Enter Marks'),
+                    ),
+                  if (canManageExam && session.status == 'open_entry')
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        widget.workspace.publishActiveExamSession();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Published ${widget.workspace.activeTerm} ${widget.workspace.activeExamType} results.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.publish_rounded, size: 18),
+                      label: const Text('Publish Results'),
+                    ),
+                  if (canManageExam && session.status == 'published')
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        widget.workspace.publishActiveExamSession(lock: true);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Exam session locked.')),
+                        );
+                      },
+                      icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                      label: const Text('Lock Marks'),
+                    ),
+                  if (canManageExam && session.status != 'open_entry')
+                    TextButton.icon(
+                      onPressed: () => widget.workspace.reopenActiveExamSession(),
+                      icon: const Icon(Icons.lock_open_rounded, size: 16),
+                      label: const Text('Reopen Entry'),
+                    ),
+                ],
               ),
             ],
           ),
         ),
+        if (subjectStats.isNotEmpty) ...[
+          const SizedBox(height: Space.md),
+          SectionHead(
+            title: 'Subject Performance',
+            trailing: '${subjectStats.length} subjects',
+          ),
+          const SizedBox(height: Space.sm),
+          SizedBox(
+            height: 98,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: subjectStats.length,
+              separatorBuilder: (_, __) => const SizedBox(width: Space.sm),
+              itemBuilder: (context, idx) {
+                final stat = subjectStats[idx];
+                return SizedBox(
+                  width: 168,
+                  child: ShuleGlassCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Space.md,
+                      vertical: Space.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          stat.subject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${stat.average.toStringAsFixed(1)}%',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: tokens.blueWash,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                stat.grade,
+                                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                      color: tokens.blueInk,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
         const SizedBox(height: Space.md),
         SectionHead(title: '$activeClass NECTA Ranking', trailing: 'Tap for report card'),
         const SizedBox(height: Space.sm),

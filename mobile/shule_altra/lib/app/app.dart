@@ -428,6 +428,19 @@ class _ShuleAppState extends State<ShuleApp> {
                   ),
                   const SizedBox(height: Space.xs),
                 ],
+                if (_workspace.access.canViewAcademics) ...[
+                  _QuickActionTile(
+                    icon: Icons.menu_book_rounded,
+                    title: 'Maktaba ya Shule',
+                    subtitle:
+                        '${_workspace.libraryItems.length} past papers, marking schemes & offline notes',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openSchoolDay(SchoolDayTab.library);
+                    },
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
                 if (role == 'HOSTEL') ...[
                   _QuickActionTile(
                     icon: Icons.bed_rounded,
@@ -974,16 +987,19 @@ class _AuthenticatedShell extends StatelessWidget {
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.academics,
+              onOpenAi: () => onSelectTab(2),
             ),
           1 => SchoolDayScreen(
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.attendance,
+              onOpenAi: () => onSelectTab(2),
             ),
           _ => SchoolDayScreen(
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.timetable,
+              onOpenAi: () => onSelectTab(2),
             ),
         },
       'TRANSPORT' => switch (tab) {
@@ -1034,6 +1050,7 @@ class _AuthenticatedShell extends StatelessWidget {
               session: session,
               workspace: workspace,
               initialTab: schoolDayTab,
+              onOpenAi: () => onSelectTab(2),
             ),
         },
     };

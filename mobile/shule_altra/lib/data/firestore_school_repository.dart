@@ -494,6 +494,125 @@ class FirestoreSchoolRepository implements SchoolRepository {
     });
   }
 
+  @override
+  Stream<List<ExamSession>> watchExamSessions() {
+    return _schoolRef
+        .collection('exam_sessions')
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+      _emitStatus(snap.metadata);
+      return snap.docs.map((doc) {
+        final data = doc.data();
+        final pub = _parseTimestamp(data['publishedAt']);
+        return ExamSession(
+          id: doc.id,
+          academicYear: _str(data['academicYear'], fallback: '2026'),
+          term: _str(data['term'], fallback: 'Term 2'),
+          examType: _str(data['examType'], fallback: 'Annual'),
+          status: _str(data['status'], fallback: 'open_entry'),
+          title: _str(data['title'], fallback: doc.id),
+          publishedBy: _str(data['publishedBy']),
+          publishedAtLabel: pub != null ? _formatDateLabel(pub) : '',
+        );
+      }).toList()
+        ..sort((a, b) => b.id.compareTo(a.id));
+    });
+  }
+
+  @override
+  Stream<List<LibraryItem>> watchLibraryItems() {
+    return _schoolRef
+        .collection('library_items')
+        .orderBy('createdAt', descending: true)
+        .limit(80)
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+      _emitStatus(snap.metadata);
+      return snap.docs.map((doc) {
+        final data = doc.data();
+        return LibraryItem(
+          id: doc.id,
+          title: _str(data['title'], fallback: 'Study resource'),
+          category: _str(data['category'], fallback: 'past_paper'),
+          examLevel: _str(data['examLevel'], fallback: 'CSEE'),
+          subject: _str(data['subject'], fallback: 'General'),
+          year: _int(data['year']) ?? DateTime.now().year,
+          fileKey: _str(data['fileKey']),
+          fileUrl: _str(data['fileUrl']),
+          fileSizeBytes: _int(data['fileSizeBytes']) ?? 0,
+          markingSchemeId: _str(data['markingSchemeId']),
+          summaryText: _str(data['summaryText']),
+          uploadedBy: _str(data['uploadedBy'], fallback: 'School Staff'),
+        );
+      }).toList();
+    });
+  }
+
+  @override
+  Future<void> saveExamSession(ExamSession session, {required String actorUid}) async {
+    final payload = <String, dynamic>{
+      'academicYear': session.academicYear,
+      'term': session.term,
+      'examType': session.examType,
+      'status': session.status,
+      'title': session.title,
+      'updatedByUid': actorUid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (session.status == 'published' || session.status == 'locked') {
+      payload['publishedBy'] = session.publishedBy.isNotEmpty
+          ? session.publishedBy
+          : (_actor?.fullName ?? 'Administrator');
+      payload['publishedAt'] = FieldValue.serverTimestamp();
+    }
+    await _schoolRef.collection('exam_sessions').doc(session.id).set(
+          payload,
+          SetOptions(merge: true),
+        );
+    _enqueueAudit(
+      action: session.status == 'published' ? 'publish' : 'update',
+      collection: 'exam_sessions',
+      documentId: session.id,
+      label: session.title,
+      changes: <Map<String, dynamic>>[
+        {'field': 'status', 'before': null, 'after': session.status},
+      ],
+      severity: 'info',
+      summary: 'Updated exam session ${session.title} to ${session.status}.',
+    );
+  }
+
+  @override
+  Future<void> addLibraryItem(LibraryItem item, {required String uploadedByUid}) async {
+    final docRef = _schoolRef.collection('library_items').doc(item.id);
+    await docRef.set(<String, dynamic>{
+      'title': item.title,
+      'category': item.category,
+      'examLevel': item.examLevel,
+      'subject': item.subject,
+      'year': item.year,
+      'fileKey': item.fileKey,
+      'fileUrl': item.fileUrl,
+      'fileSizeBytes': item.fileSizeBytes,
+      'markingSchemeId': item.markingSchemeId,
+      'summaryText': item.summaryText,
+      'uploadedBy': item.uploadedBy,
+      'uploadedByUid': uploadedByUid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    _enqueueAudit(
+      action: 'create',
+      collection: 'library_items',
+      documentId: item.id,
+      label: item.title,
+      changes: <Map<String, dynamic>>[
+        {'field': 'category', 'before': null, 'after': item.category},
+      ],
+      severity: 'info',
+      summary: 'Published ${item.title} (${item.examLevel} · ${item.subject}) to Maktaba.',
+    );
+  }
+
   /* ------------------------------------------------------------------------ */
   /*  Two-Way Atomic Writes (Website Schema Parity)                           */
   /* ------------------------------------------------------------------------ */

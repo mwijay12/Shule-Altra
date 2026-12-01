@@ -172,7 +172,7 @@ service cloud.firestore {
           && request.resource.data.score is number
           && request.resource.data.score >= 0 && request.resource.data.score <= 100
           && request.resource.data.term in ['Term 1', 'Term 2', 'Term 3']
-          && request.resource.data.examType in ['Mid-Term', 'Annual', 'Mock']
+          && request.resource.data.examType in ['Mid-Term', 'Terminal', 'Annual', 'Mock']
           && gradeId == 'entry|' + request.resource.data.studentId + '|' + request.resource.data.term + '|' + request.resource.data.examType + '|' + request.resource.data.subject + '|' + request.resource.data.academicYear
           && exists(/databases/$(database)/documents/schools/$(schoolId)/students/$(request.resource.data.studentId))
           && get(/databases/$(database)/documents/schools/$(schoolId)/students/$(request.resource.data.studentId)).data.class == request.resource.data.class
@@ -203,6 +203,92 @@ service cloud.firestore {
       match /academics/{docId} {
         allow read: if isStaff();
         allow write: if learning();
+      }
+      // Exam session lifecycle (draft -> open_entry -> published -> locked).
+      // Staff may read; only administrators may create or update; never deleted.
+      // Assumed model: academicYear (4-digit string), term, examType, status,
+      // title (1..120), optional publishedAt (timestamp|null), optional
+      // publishedBy (string|null, <=120), updatedByUid (auth uid), updatedAt (request.time).
+      function validExamSession(data) {
+        return data.keys().hasAll(['academicYear', 'term', 'examType', 'status', 'title', 'updatedAt', 'updatedByUid'])
+          && data.keys().hasOnly(['academicYear', 'term', 'examType', 'status', 'title', 'publishedAt', 'publishedBy', 'updatedAt', 'updatedByUid'])
+          && data.academicYear is string && data.academicYear.matches('^[0-9]{4}$')
+          && data.term in ['Term 1', 'Term 2', 'Term 3']
+          && data.examType in ['Mid-Term', 'Terminal', 'Annual', 'Mock']
+          && data.status in ['draft', 'open_entry', 'published', 'locked']
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+          && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
+          && (!('publishedBy' in data) || data.publishedBy == null || (data.publishedBy is string && data.publishedBy.size() <= 120))
+          && data.updatedByUid == request.auth.uid
+          && data.updatedAt == request.time;
+      }
+      match /exam_sessions/{sessionId} {
+        allow read: if isStaff();
+        allow create, update: if inRole(['ADMIN']) && validExamSession(request.resource.data);
+        allow delete: if false;
+      }
+      // Maktaba — past papers, marking schemes, notes, and timetables.
+      // Assumed model: title (2..160), category, examLevel, subject (1..80),
+      // year (int 2000..2100), fileKey (0..400), fileUrl (0..800),
+      // fileSizeBytes (int 0..52428800), markingSchemeId (0..120),
+      // summaryText (0..2000), uploadedBy (1..120), immutable uploadedByUid & createdAt.
+      function validLibraryItem(data) {
+        return data.keys().hasAll(['title', 'category', 'examLevel', 'subject', 'year', 'fileKey', 'fileUrl', 'fileSizeBytes', 'markingSchemeId', 'summaryText', 'uploadedBy', 'uploadedByUid', 'createdAt'])
+          && data.keys().hasOnly(['title', 'category', 'examLevel', 'subject', 'year', 'fileKey', 'fileUrl', 'fileSizeBytes', 'markingSchemeId', 'summaryText', 'uploadedBy', 'uploadedByUid', 'createdAt'])
+          && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+          && data.category in ['past_paper', 'marking_scheme', 'notes', 'timetable']
+          && data.examLevel in ['Form 1', 'Form 2', 'Form 3', 'Form 4', 'FTNA', 'CSEE', 'ACSEE', 'General']
+          && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+          && data.year is int && data.year >= 2000 && data.year <= 2100
+          && data.fileKey is string && data.fileKey.size() <= 400 && !data.fileKey.matches('.*\\.\\..*')
+          && data.fileUrl is string && data.fileUrl.size() <= 800
+          && (data.fileUrl == '' || data.fileUrl.matches('^https://.*') || data.fileUrl.matches('^http://.*') || data.fileUrl.matches('^/.*'))
+          && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 52428800
+          && data.markingSchemeId is string && data.markingSchemeId.size() <= 120
+          && data.summaryText is string && data.summaryText.size() <= 2000
+          && data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 120
+          && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+          && data.createdAt is timestamp;
+      }
+      match /library_items/{itemId} {
+        allow read: if isStaff();
+        allow create: if learning()
+          && validLibraryItem(request.resource.data)
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if (inRole(['ADMIN']) || (learning() && resource.data.uploadedByUid == request.auth.uid))
+          && validLibraryItem(request.resource.data)
+          && request.resource.data.uploadedByUid == resource.data.uploadedByUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if inRole(['ADMIN']);
+      }
+      // School's own historical NECTA centre statistics.
+      // Assumed model: centreNumber (1..32), examType (FTNA|CSEE|ACSEE|PSLE),
+      // year (int 2000..2100), gpa (number 1.0..5.0), candidates (int 0..10000),
+      // div1..div0 (ints 0..10000), nationalRank/regionalRank (ints 0..100000),
+      // updatedByUid (auth uid), updatedAt (request.time).
+      function validNectaHistory(data) {
+        return data.keys().hasAll(['centreNumber', 'examType', 'year', 'gpa', 'candidates', 'div1', 'div2', 'div3', 'div4', 'div0', 'nationalRank', 'regionalRank', 'updatedByUid', 'updatedAt'])
+          && data.keys().hasOnly(['centreNumber', 'examType', 'year', 'gpa', 'candidates', 'div1', 'div2', 'div3', 'div4', 'div0', 'nationalRank', 'regionalRank', 'updatedByUid', 'updatedAt'])
+          && data.centreNumber is string && data.centreNumber.size() >= 1 && data.centreNumber.size() <= 32
+          && data.examType in ['FTNA', 'CSEE', 'ACSEE', 'PSLE']
+          && data.year is int && data.year >= 2000 && data.year <= 2100
+          && data.gpa is number && data.gpa >= 1.0 && data.gpa <= 5.0
+          && data.candidates is int && data.candidates >= 0 && data.candidates <= 10000
+          && data.div1 is int && data.div1 >= 0 && data.div1 <= 10000
+          && data.div2 is int && data.div2 >= 0 && data.div2 <= 10000
+          && data.div3 is int && data.div3 >= 0 && data.div3 <= 10000
+          && data.div4 is int && data.div4 >= 0 && data.div4 <= 10000
+          && data.div0 is int && data.div0 >= 0 && data.div0 <= 10000
+          && data.nationalRank is int && data.nationalRank >= 0 && data.nationalRank <= 100000
+          && data.regionalRank is int && data.regionalRank >= 0 && data.regionalRank <= 100000
+          && data.updatedByUid == request.auth.uid
+          && data.updatedAt == request.time;
+      }
+      match /necta_history/{recordId} {
+        allow read: if isStaff();
+        allow create, update: if inRole(['ADMIN']) && validNectaHistory(request.resource.data);
+        allow delete: if inRole(['ADMIN']);
       }
 
       // ── money ────────────────────────────────────────────────────────────
@@ -345,7 +431,7 @@ service cloud.firestore {
 
       // ── anything else in a school is administrator-only ──────────────────
       match /{collection}/{docId} {
-        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && inRole(['ADMIN']);
+        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && inRole(['ADMIN']);
       }
     }
 
