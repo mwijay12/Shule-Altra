@@ -3251,3 +3251,562 @@ html[data-scroll-locked] .app-scroll {
     gap: 4px;
   }
 }
+
+/* ── quote: five questions, a year in writing ───────────────────────────────
+   A form on the left, a printable sheet on the right, the objections under it.
+   Nothing here is a card: sections are separated by hairlines, the only filled
+   surface is the primary action, and the sheet carries one rule per line so it
+   prints the way it reads on screen. */
+
+.sd-quote {
+  border-top: 1px solid var(--rule);
+  padding-block: clamp(3.4rem, 7vw, 6rem);
+}
+.sd-quote-head {
+  max-width: 66ch;
+}
+.sd-quote-lede {
+  margin: 14px 0 0;
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.66;
+  color: hsl(var(--foreground) / 0.66);
+}
+.sd-quote-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(1.4rem, 3.4vw, 2.8rem);
+  align-items: start;
+  margin-top: clamp(1.6rem, 3.4vw, 2.6rem);
+}
+.sd-quote-form {
+  display: grid;
+  gap: 0;
+}
+.sd-quote-set {
+  margin: 0;
+  padding: 16px 0 18px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.sd-quote-set:last-of-type {
+  border-bottom: 1px solid var(--rule);
+}
+.sd-quote-legend {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.62);
+}
+.sd-quote-index {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  font-size: 9px;
+  color: hsl(var(--foreground) / 0.7);
+}
+.sd-quote-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 1px;
+  margin-top: 12px;
+  background: hsl(var(--border) / 0.8);
+}
+.sd-quote-level {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 11px 12px;
+  background: hsl(var(--card) / 0.72);
+  cursor: pointer;
+  transition: background 0.25s var(--ease);
+}
+.sd-quote-level:hover {
+  background: hsl(var(--card) / 1);
+}
+.sd-quote-level[data-active="true"] {
+  background: hsl(var(--card) / 1);
+  box-shadow: inset 0 0 0 1px var(--mark);
+}
+.sd-quote-level input,
+.sd-quote-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.sd-quote-level:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.sd-quote-level-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sd-quote-level-classes {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: hsl(var(--foreground) / 0.6);
+}
+.sd-quote-level-flag {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border: 1px dashed hsl(var(--destructive) / 0.45);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--destructive));
+}
+.sd-quote-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.sd-quote-label {
+  display: grid;
+  gap: 3px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sd-quote-hint {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.48);
+  font-weight: 400;
+}
+.sd-quote-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: hsl(var(--card) / 0.72);
+}
+.sd-quote-step {
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground) / 0.74);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sd-quote-step:hover:not(:disabled) {
+  background: hsl(var(--foreground) / 0.06);
+  color: var(--mark);
+}
+.sd-quote-step:disabled {
+  color: hsl(var(--foreground) / 0.24);
+  cursor: not-allowed;
+}
+.sd-quote-step:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.sd-quote-input {
+  width: 92px;
+  border: 0;
+  border-inline: 1px solid var(--rule);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 14px;
+  text-align: center;
+  color: var(--foreground);
+  -moz-appearance: textfield;
+}
+.sd-quote-input::-webkit-outer-spin-button,
+.sd-quote-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.sd-quote-input:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.sd-quote-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sd-quote-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 12.5px;
+  color: hsl(var(--foreground) / 0.72);
+  cursor: pointer;
+}
+.sd-quote-chip[data-active="true"] {
+  border-color: var(--mark);
+  color: var(--mark);
+}
+.sd-quote-chip:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.sd-quote-submit {
+  justify-self: start;
+  margin-top: 18px;
+  border: 0;
+  cursor: pointer;
+}
+.sd-quote-aside {
+  margin: 10px 0 0;
+  max-width: 56ch;
+  font-size: 12px;
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.56);
+}
+.sd-quote-sheet {
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: hsl(var(--card) / 0.82);
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+}
+.sd-quote-sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ink);
+}
+.sd-quote-sheet-title {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.6);
+}
+.sd-quote-sheet-ref {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--foreground);
+}
+.sd-quote-sheet-meta {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+.sd-quote-sheet-meta div {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+}
+.sd-quote-sheet-meta dt {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.45);
+  padding-top: 2px;
+}
+.sd-quote-sheet-meta dd {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.78);
+}
+.sd-quote-lines {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.sd-quote-lines th,
+.sd-quote-lines td {
+  padding: 10px 0;
+  border-top: 1px solid hsl(var(--border) / 0.75);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.sd-quote-lines thead th {
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.45);
+}
+.sd-quote-lines td {
+  text-align: right;
+  white-space: nowrap;
+}
+.sd-quote-line-detail {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+.sd-quote-line-flag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 6px;
+  border: 1px dashed var(--rule);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.55);
+}
+.sd-quote-num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.sd-quote-total {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sd-quote-lines tfoot th,
+.sd-quote-lines tfoot td {
+  border-top: 1px solid var(--ink);
+  padding-top: 14px;
+  font-weight: 600;
+}
+.sd-quote-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border) / 0.75);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.55);
+}
+.sd-quote-warn {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid hsl(var(--destructive) / 0.8);
+  background: hsl(var(--destructive) / 0.05);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.74);
+}
+.sd-quote-sheet-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.52);
+}
+.sd-quote-faq {
+  margin-top: clamp(2rem, 4vw, 3.2rem);
+  padding-top: clamp(1.2rem, 2.4vw, 1.8rem);
+  border-top: 1px solid var(--rule);
+}
+.sd-quote-faq-title {
+  margin: 0 0 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.55);
+}
+.sd-quote-faq dl {
+  margin: 0;
+  display: grid;
+  max-width: 92ch;
+}
+.sd-quote-faq dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 22ch) minmax(0, 1fr);
+  gap: 18px;
+  padding: 12px 0;
+  border-top: 1px solid hsl(var(--border) / 0.6);
+}
+.sd-quote-faq dl > div:last-child {
+  border-bottom: 1px solid hsl(var(--border) / 0.6);
+}
+.sd-quote-faq dt {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.82);
+}
+.sd-quote-faq dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: hsl(var(--foreground) / 0.64);
+}
+.sd-quote-plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: clamp(1.6rem, 3vw, 2.4rem) 0 0;
+  background: hsl(var(--border) / 0.8);
+}
+.sd-quote-plan {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 180px;
+  padding: 12px 14px;
+  background: hsl(var(--card) / 0.72);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.58);
+}
+.sd-quote-plan b {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.72);
+  font-weight: 500;
+}
+.sd-quote-plan[data-active="true"] {
+  background: hsl(var(--card) / 1);
+  box-shadow: inset 0 0 0 1px var(--mark);
+}
+.sd-quote-plan[data-active="true"] b {
+  color: var(--mark);
+}
+.sd-quote-plans-note {
+  margin-top: 12px;
+}
+@media (max-width: 980px) {
+  .sd-quote-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .sd-quote-faq dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .sd-quote-sheet-meta div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Printing the quotation: the sheet alone, with the form and the objections
+   gone. A head teacher prints this and puts it in front of the board. */
+@media print {
+  .landing .sd-header,
+  .landing .sd-clock,
+  .landing .sd-skip,
+  .landing .sd-quote-form,
+  .landing .sd-quote-faq,
+  .landing .sd-quote-plans,
+  .landing .sd-quote-plans-note,
+  .landing .sd-quote-head .sd-quote-lede {
+    display: none !important;
+  }
+  .landing main > *:not(.sd-quote) {
+    display: none !important;
+  }
+  .landing .sd-quote {
+    border: 0;
+    padding: 0;
+  }
+  .landing .sd-quote-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+  }
+  .landing .sd-quote-sheet {
+    border: 0;
+    background: #fff;
+    padding: 0;
+    color: #000;
+  }
+  .landing .sd-quote-sheet-title,
+  .landing .sd-quote-sheet-ref,
+  .landing .sd-quote-sheet-meta dt,
+  .landing .sd-quote-sheet-meta dd,
+  .landing .sd-quote-lines th,
+  .landing .sd-quote-lines td,
+  .landing .sd-quote-sheet-note,
+  .landing .sd-quote-warn,
+  .landing .sd-quote-sheet-foot {
+    color: #000 !important;
+  }
+  .landing .sd-quote-line-detail {
+    color: #333 !important;
+  }
+}
+
+/* The school's ledger sits under our price, never inside it. */
+.sd-quote-context {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed hsl(var(--border) / 0.9);
+}
+.sd-quote-context-title {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.45);
+}
+.sd-quote-context dl {
+  margin: 8px 0 0;
+  display: grid;
+}
+.sd-quote-context dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-top: 1px solid hsl(var(--border) / 0.55);
+  font-size: 12px;
+}
+.sd-quote-context dt {
+  display: grid;
+  gap: 2px;
+  color: hsl(var(--foreground) / 0.72);
+}
+.sd-quote-context dt span {
+  font-size: 11px;
+  line-height: 1.45;
+  color: hsl(var(--foreground) / 0.5);
+}
+.sd-quote-context dt em {
+  justify-self: start;
+  margin-top: 3px;
+  padding: 1px 5px;
+  border: 1px dashed var(--rule);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground) / 0.55);
+}
+.sd-quote-context dd {
+  margin: 0;
+  white-space: nowrap;
+  color: hsl(var(--foreground) / 0.8);
+}
+.sd-quote-context p {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.5);
+}

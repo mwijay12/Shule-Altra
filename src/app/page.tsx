@@ -24,6 +24,7 @@ import { Hero } from "@/components/landing/hero"
 import { Timetable } from "@/components/landing/timetable"
 import { DayStory } from "@/components/landing/day-story"
 import { CoverageMatrix } from "@/components/landing/coverage"
+import { QuoteSurface } from "@/components/landing/quote"
 import { DocCards } from "@/components/landing/doc-cards"
 import { SchoolLife } from "@/components/landing/school-life"
 import { Interlude } from "@/components/landing/interlude"
@@ -430,6 +431,8 @@ function Landing() {
         </section>
 
         <CoverageMatrix />
+
+        <QuoteSurface />
 
         <section className="sd-section" id="documents" data-period="14:00 · Period six">
           <header className="sd-head">

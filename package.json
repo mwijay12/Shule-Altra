@@ -38,6 +38,7 @@
     "demo:smoke:artefacts": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/day-artefacts.tsx",
     "demo:smoke:coverage": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/coverage.ts",
     "demo:smoke:close": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/landing-close.tsx",
+    "demo:smoke:quote": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/quote.tsx",
     "voice-bar:render": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/voice-bar-render.ts",
     "demo:smoke:brand": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/brand.tsx",
     "firebase:seed": "tsx --tsconfig tsconfig.smoke.json scripts/firebase/seed-firestore.ts",
