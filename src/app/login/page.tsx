@@ -78,7 +78,7 @@ export default function LoginPage() {
             Shule Altra
           </span>
         </div>
-        <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-200 backdrop-blur-md">
+        <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-100">
           Staff Portal
         </span>
       </header>
@@ -108,7 +108,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="h-13 w-full rounded-2xl border border-white/10 bg-[#121726]/90 pl-11 pr-4 text-sm font-medium text-white placeholder:text-slate-400 backdrop-blur-md transition focus:border-sky-400/70 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+              className="h-13 w-full rounded-2xl border border-white/10 bg-[#121726] pl-11 pr-4 text-sm font-medium text-white placeholder:text-slate-400 transition focus:border-sky-400/70 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
             />
           </div>
 
@@ -122,7 +122,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="h-13 w-full rounded-2xl border border-white/10 bg-[#121726]/90 pl-11 pr-4 text-sm font-medium text-white placeholder:text-slate-400 backdrop-blur-md transition focus:border-sky-400/70 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+              className="h-13 w-full rounded-2xl border border-white/10 bg-[#121726] pl-11 pr-4 text-sm font-medium text-white placeholder:text-slate-400 transition focus:border-sky-400/70 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
             />
           </div>
 
@@ -158,7 +158,7 @@ export default function LoginPage() {
               type="button"
               onClick={handleGoogleLogin}
               disabled={loading || googleLoading}
-              className="flex h-13 w-full items-center justify-center gap-3 rounded-full border border-white/10 bg-[#1A1F2E]/90 px-6 text-[14px] font-semibold text-slate-100 backdrop-blur-md transition hover:bg-[#22283B] active:scale-[0.99] disabled:opacity-60"
+              className="flex h-13 w-full items-center justify-center gap-3 rounded-full border border-white/10 bg-[#1A1F2E] px-6 text-[14px] font-semibold text-slate-100 transition hover:bg-[#22283B] active:scale-[0.99] disabled:opacity-60"
             >
               {googleLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
