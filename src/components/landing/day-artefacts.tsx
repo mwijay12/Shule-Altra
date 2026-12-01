@@ -107,7 +107,7 @@ export function MarksArtefact() {
     { subject: "Biology", score: 77, grade: "A", points: 1 },
     { subject: "Geography", score: 74, grade: "B", points: 2 },
     { subject: "English", score: 72, grade: "B", points: 2 },
-    { subject: "Basic Mathematics", score: 66, grade: "B", points: 2 },
+    { subject: "Mathematics", score: 66, grade: "B", points: 2 },
     { subject: "Chemistry", score: 70, grade: "B", points: 2 },
   ]
   const points = rows.reduce((sum, row) => sum + row.points, 0)
