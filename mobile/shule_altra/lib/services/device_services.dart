@@ -40,8 +40,9 @@ bool get _isMobilePlatform =>
 abstract final class ShulePdfService {
   /// Synchronised automatically by [SchoolWorkspace] so printed PDFs reflect
   /// either the live Firestore school identity or the 5-Min White-Label Pitch
-  /// Studio name/motto/location.
+  /// Studio name/motto/location/logo.
   static SchoolIdentity activeIdentity = SchoolIdentity.fallback;
+  static Uint8List? activeLogoBytes;
 
   // Exact RGB values verified from website's `fee-ledger-2026-11-29.pdf`
   static final PdfColor _navy = PdfColor.fromHex('#0A2F6C'); // (0.039, 0.186, 0.423)
@@ -192,7 +193,26 @@ abstract final class ShulePdfService {
           child: pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              _vectorCrest(width: 42, height: 48),
+              if (activeLogoBytes != null && activeLogoBytes!.isNotEmpty)
+                pw.Container(
+                  width: 46,
+                  height: 46,
+                  padding: const pw.EdgeInsets.all(2),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.ClipRRect(
+                    horizontalRadius: 6,
+                    verticalRadius: 6,
+                    child: pw.Image(
+                      pw.MemoryImage(activeLogoBytes!),
+                      fit: pw.BoxFit.cover,
+                    ),
+                  ),
+                )
+              else
+                _vectorCrest(width: 42, height: 48),
               pw.SizedBox(width: 16),
               pw.Expanded(
                 flex: 6,

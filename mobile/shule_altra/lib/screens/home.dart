@@ -687,7 +687,7 @@ class HomeScreen extends StatelessWidget {
                     doodle: Doodle.reportCard,
                     icon: Icons.analytics_outlined,
                     title: 'Analytics',
-                    caption: 'By-class balances & trends',
+                    caption: 'Role-scoped live metrics',
                     onTap: () => _push(context, AnalyticsScreen(workspace: workspace)),
                   ),
                   FeatureTile(
@@ -699,9 +699,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                   FeatureTile(
                     doodle: Doodle.receipt,
-                    icon: Icons.restaurant_rounded,
-                    title: 'Canteen POS',
-                    caption: 'Student cards & baskets',
+                    icon: Icons.soup_kitchen_rounded,
+                    title: 'Food & Kitchen',
+                    caption: 'Rice, gas/mkaa, suppliers & meals',
                     onTap: () => _push(context, CanteenScreen(workspace: workspace)),
                   ),
                   FeatureTile(
@@ -717,13 +717,6 @@ class HomeScreen extends StatelessWidget {
                     title: 'Hostels & Fleet',
                     caption: '5 wings · 5 bus routes · 16 staff',
                     onTap: () => _push(context, CampusScreen(workspace: workspace)),
-                  ),
-                  FeatureTile(
-                    doodle: Doodle.sparkles,
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Shule Guide',
-                    caption: 'Ask live school register',
-                    onTap: () => _push(context, ShuleGuideScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.reportCard,

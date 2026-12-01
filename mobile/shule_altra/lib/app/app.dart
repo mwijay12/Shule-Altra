@@ -969,12 +969,12 @@ class _AuthenticatedShell extends StatelessWidget {
           ],
         'CANTEEN' => const [
             ShuleDockItem(
-              label: 'POS',
-              icon: Icons.restaurant_outlined,
-              activeIcon: Icons.restaurant_rounded,
+              label: 'Food',
+              icon: Icons.soup_kitchen_outlined,
+              activeIcon: Icons.soup_kitchen_rounded,
             ),
             ShuleDockItem(
-              label: 'Cards',
+              label: 'Diners',
               icon: Icons.badge_outlined,
               activeIcon: Icons.badge_rounded,
             ),
@@ -1015,11 +1015,22 @@ class _AuthenticatedShell extends StatelessWidget {
           ],
       };
 
-  Widget _pageFor(String role) {
+  Widget _pageFor(BuildContext context, String role) {
     if (tab == 2) {
       return AiAssistantScreen(
         workspace: workspace,
         embedded: true,
+        onOpenSchoolDay: onOpenSchoolDay,
+        onOpenFood: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => CanteenScreen(workspace: workspace),
+          ),
+        ),
+        onOpenAnalytics: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => AnalyticsScreen(workspace: workspace),
+          ),
+        ),
       );
     }
     if (tab == 4) {
@@ -1153,7 +1164,7 @@ class _AuthenticatedShell extends StatelessWidget {
       builder: (context, _) {
         final role = workspace.activeStaff.role;
         final destinations = _destinationsFor(role);
-        final page = _pageFor(role);
+        final page = _pageFor(context, role);
 
         final body = Column(
           children: [

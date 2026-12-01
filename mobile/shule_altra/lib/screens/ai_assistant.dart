@@ -9,18 +9,26 @@ import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
+import '../format.dart';
 import '../services/n8n_ai_service.dart';
+import 'school_day.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({
     super.key,
     required this.workspace,
     this.embedded = false,
+    this.onOpenSchoolDay,
+    this.onOpenFood,
+    this.onOpenAnalytics,
     N8nAiService? service,
   }) : _service = service;
 
   final SchoolWorkspace workspace;
   final bool embedded;
+  final ValueChanged<SchoolDayTab>? onOpenSchoolDay;
+  final VoidCallback? onOpenFood;
+  final VoidCallback? onOpenAnalytics;
   final N8nAiService? _service;
 
   @override
@@ -79,12 +87,183 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     super.dispose();
   }
 
+  /// Executes safe, RBAC-scoped live school commands directly inside the app
+  /// (replacing the legacy offline Shule Guide screen). Returns a reply bubble
+  /// when a direct command matched, or null to forward to EC2 n8n with live
+  /// school snapshot context.
+  _ChatBubbleItem? _tryExecuteCommand(String raw) {
+    final lower = raw.toLowerCase();
+    final w = widget.workspace;
+    final access = w.access;
+
+    // 1. Mark attendance command ("mark form 4 present", "weka form 3 present")
+    if ((lower.contains('mark') || lower.contains('weka')) && lower.contains('present')) {
+      final cls = lower.contains('form 4')
+          ? 'Form 4'
+          : lower.contains('form 3')
+              ? 'Form 3'
+              : lower.contains('form 2')
+                  ? 'Form 2'
+                  : lower.contains('form 1')
+                      ? 'Form 1'
+                      : 'All';
+      w.markClassPresent(cls);
+      return _ChatBubbleItem.assistant(
+        'Done. Marked all $cls learners Present for today. School presence is now ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.absentCount} absent).',
+        meta: 'Live School Command · Executed',
+        actionLabel: 'Open Roll Call',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
+      );
+    }
+
+    // 2. Absent learners check ("absent today", "watoro", "who is absent")
+    if (lower.contains('absent') || lower.contains('watoro') || lower.contains('hawajafika')) {
+      final absent = w.learners.where((l) => w.attendanceFor(l.id) == 'Absent').toList();
+      final names = absent.isEmpty
+          ? 'None — 100% present!'
+          : absent.take(8).map((l) => '${l.name} (${l.className})').join(', ');
+      return _ChatBubbleItem.assistant(
+        'Attendance today at ${w.identity.shortName}: ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.lateCount} late, ${absent.length} absent).\nAbsent: $names',
+        meta: 'Live Register Snapshot',
+        actionLabel: 'Open Roll Call',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
+      );
+    }
+
+    // 3. Food, Kitchen, Gas, Mkaa & Suppliers live status
+    if (lower.contains('food') ||
+        lower.contains('kitchen') ||
+        lower.contains('chakula') ||
+        lower.contains('mchele') ||
+        lower.contains('gas') ||
+        lower.contains('mkaa') ||
+        lower.contains('supplier')) {
+      if (!access.canViewCanteen && !access.canViewFinance) {
+        return _ChatBubbleItem.assistant(
+          'Food & Kitchen store logs are restricted to Food & Kitchen, Bursar, and Admin desks.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final lowList = w.foodStock
+          .where((s) => s.isLowStock)
+          .map((s) => '${s.name}: ${s.quantity.toStringAsFixed(0)} ${s.unit}')
+          .join(', ');
+      return _ChatBubbleItem.assistant(
+        'Food & Kitchen Store (${w.foodStock.length} staples tracked):\nLow stock alerts (${w.lowFoodStockCount}): ${lowList.isEmpty ? 'All staples healthy' : lowList}.\nSupplier deliveries total: ${formatTzs(w.totalFoodSpendTzs)} (Pending invoices: ${formatTzs(w.pendingFoodInvoicesTzs)}).',
+        meta: 'Live Kitchen Store Snapshot',
+        actionLabel: 'Open Food & Kitchen',
+        onAction: widget.onOpenFood,
+      );
+    }
+
+    // 4. Open / inspect NECTA GPA & Matokeo
+    if ((lower.contains('open') || lower.contains('fungua') || lower.contains('show')) &&
+        (lower.contains('matokeo') || lower.contains('academic') || lower.contains('gpa') || lower.contains('necta'))) {
+      if (!access.canViewAcademics) {
+        return _ChatBubbleItem.assistant(
+          'NECTA results are restricted to Academic and Admin staff.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final gpa = w.classGpaFor('Form 4');
+      final divs = w.divisionCountsFor('Form 4');
+      return _ChatBubbleItem.assistant(
+        '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\nForm 4 NECTA GPA is ${gpa.toStringAsFixed(4)} — Div I: ${divs['I']}, Div II: ${divs['II']}, Div III: ${divs['III']}, Div IV: ${divs['IV']}, Div 0: ${divs['0']}.',
+        meta: 'Live Matokeo Snapshot',
+        actionLabel: 'Open Academics',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
+      );
+    }
+
+    // 5. Publish exam results (Admin only)
+    if (lower.contains('publish') && (lower.contains('exam') || lower.contains('result') || lower.contains('matokeo'))) {
+      if (!w.isActualAdmin && !access.canManageStaff) {
+        return _ChatBubbleItem.assistant(
+          'Only the School Administrator can publish exam results.',
+          meta: 'RBAC Guard',
+        );
+      }
+      w.publishActiveExamSession();
+      return _ChatBubbleItem.assistant(
+        'Published ${w.activeTerm} ${w.activeExamType} ${w.activeAcademicYear} results across Web & Mobile.',
+        meta: 'Live School Command · Executed',
+        actionLabel: 'View Matokeo',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
+      );
+    }
+
+    // 6. Open Maktaba / Past papers
+    if ((lower.contains('open') || lower.contains('fungua')) &&
+        (lower.contains('maktaba') || lower.contains('paper') || lower.contains('library'))) {
+      return _ChatBubbleItem.assistant(
+        'Maktaba ya Shule currently holds ${w.libraryItems.length} synced past papers, marking schemes, and revision notes on Cloudinary.',
+        meta: 'Live Maktaba Command',
+        actionLabel: 'Open Maktaba',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
+      );
+    }
+
+    // 7. Open Teacher Duties / Clubs / TOD
+    if ((lower.contains('open') || lower.contains('fungua')) &&
+        (lower.contains('dut') || lower.contains('club') || lower.contains('tod'))) {
+      return _ChatBubbleItem.assistant(
+        'Teacher Duties desk has ${w.clubs.length} active clubs and ${w.todLogs.length} Teacher on Duty (TOD) log entries.',
+        meta: 'Live School Command',
+        actionLabel: 'Open Duties & Clubs',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.duties),
+      );
+    }
+
+    // 8. Fee balances summary (strictly Finance / Admin roles)
+    if ((lower.contains('balance') || lower.contains('ada') || lower.contains('fee') || lower.contains('deni')) &&
+        (lower.contains('show') || lower.contains('summary') || lower.contains('owe') || lower.contains('open') || lower.contains('kiasi'))) {
+      if (!access.canViewFinance) {
+        return _ChatBubbleItem.assistant(
+          'Tuition balances and ClickPesa ledgers are restricted to Bursar and Admin desks.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final top = w.topFollowUpQueue.take(3).map((l) => '${l.name} (${formatTzs(l.balance)})').join(', ');
+      return _ChatBubbleItem.assistant(
+        'Fee collection stands at ${w.feeCollectionRate.toStringAsFixed(1)}% (${formatTzs(w.totalCollectedFees)} collected, ${formatTzs(w.totalOutstandingFees)} outstanding across ${w.learnersWithBalanceCount} learners).\nTop balances: $top.',
+        meta: 'Live Finance Snapshot',
+        actionLabel: 'Open Finance',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.finance),
+      );
+    }
+
+    // 9. Open Role-Scoped Analytics
+    if ((lower.contains('open') || lower.contains('fungua')) && lower.contains('analytics')) {
+      return _ChatBubbleItem.assistant(
+        'Opening live analytics scoped specifically to ${w.activeStaff.label}.',
+        meta: 'Live School Command',
+        actionLabel: 'Open Analytics',
+        onAction: widget.onOpenAnalytics,
+      );
+    }
+
+    return null;
+  }
+
   Future<void> _send(String rawText) async {
     final trimmed = rawText.trim();
     if (trimmed.isEmpty || _sending) return;
 
     ShuleHaptics.light();
     _controller.clear();
+
+    final localCommand = _tryExecuteCommand(trimmed);
+    if (localCommand != null) {
+      setState(() {
+        _lastError = null;
+        _lastFailedPrompt = null;
+        _items.add(_ChatBubbleItem.user(trimmed));
+        _items.add(localCommand);
+      });
+      _scrollToBottom();
+      return;
+    }
+
     setState(() {
       _lastError = null;
       _lastFailedPrompt = null;
@@ -115,6 +294,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       history: history,
       studyLevel: _studyLevel,
       paperContext: paperSummary,
+      schoolContext: widget.workspace.buildAiSchoolContext(),
     );
 
     if (!mounted) return;
@@ -326,9 +506,36 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                     ),
                                     const SizedBox(height: Space.sm),
                                     Text(
-                                      'Protected against prompt injection and jailbreaking. Ask in English or Kiswahili for parent notices, attendance follow-ups, lesson outlines, or school reports.',
+                                      'Connected directly to ${widget.workspace.identity.shortName} live data & commands (replacing Shule Guide). Ask in English or Kiswahili or run instant commands like "Mark Form 4 present", "Who is absent today?", or "Kitchen stock status".',
                                       style:
                                           Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                    const SizedBox(height: Space.sm),
+                                    Wrap(
+                                      spacing: Space.xs,
+                                      runSpacing: Space.xs,
+                                      children: [
+                                        ActionChip(
+                                          label: const Text('Absent Today'),
+                                          onPressed: () => _send('Who is absent today?'),
+                                        ),
+                                        if (widget.workspace.access.canViewAcademics)
+                                          ActionChip(
+                                            label: const Text('Show Form 4 GPA'),
+                                            onPressed: () => _send('Show Form 4 NECTA GPA'),
+                                          ),
+                                        if (widget.workspace.access.canViewCanteen ||
+                                            widget.workspace.access.canViewFinance)
+                                          ActionChip(
+                                            label: const Text('Kitchen Stock'),
+                                            onPressed: () => _send('Food and kitchen stock status'),
+                                          ),
+                                        if (widget.workspace.access.canViewFinance)
+                                          ActionChip(
+                                            label: const Text('Fee Balances'),
+                                            onPressed: () => _send('Show fee balances summary'),
+                                          ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -525,17 +732,26 @@ class _ChatBubbleItem {
     required this.text,
     this.meta = '',
     this.category = '',
+    this.actionLabel,
+    this.onAction,
   });
 
   factory _ChatBubbleItem.user(String text) =>
       _ChatBubbleItem._(isUser: true, blocked: false, text: text);
 
-  factory _ChatBubbleItem.assistant(String text, {String meta = ''}) =>
+  factory _ChatBubbleItem.assistant(
+    String text, {
+    String meta = '',
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) =>
       _ChatBubbleItem._(
         isUser: false,
         blocked: false,
         text: text,
         meta: meta,
+        actionLabel: actionLabel,
+        onAction: onAction,
       );
 
   factory _ChatBubbleItem.blocked(String text, {String category = ''}) =>
@@ -551,6 +767,8 @@ class _ChatBubbleItem {
   final String text;
   final String meta;
   final String category;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 }
 
 class _ChatBubbleCard extends StatelessWidget {
@@ -637,6 +855,17 @@ class _ChatBubbleCard extends StatelessWidget {
             item.text,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (item.actionLabel != null && item.onAction != null) ...[
+            const SizedBox(height: Space.sm),
+            FilledButton.tonalIcon(
+              onPressed: item.onAction,
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.bolt_rounded, size: 16),
+              label: Text(item.actionLabel!),
+            ),
+          ],
           if (item.meta.isNotEmpty) ...[
             const SizedBox(height: Space.xs),
             Text(

@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
+import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
@@ -385,23 +386,8 @@ class AnalyticsScreen extends StatelessWidget {
     final body = ListenableBuilder(
       listenable: workspace,
       builder: (context, _) {
-        final byClass = workspace.outstandingByClass;
-        final maxClass = byClass.values.fold<double>(1, (m, v) => v > m ? v : m);
+        final role = workspace.activeStaff.role;
         final total = workspace.learners.length;
-        final divCounts = <String, int>{
-          'Division I': 0,
-          'Division II': 0,
-          'Division III': 0,
-          'Division IV': 0,
-          'Division 0': 0,
-        };
-        for (final l in workspace.learners) {
-          final div = workspace.resultFor(l.id).division;
-          if (divCounts.containsKey(div)) {
-            divCounts[div] = divCounts[div]! + 1;
-          }
-        }
-        final maxDiv = divCounts.values.fold<int>(1, (m, v) => v > m ? v : m);
 
         return ListView(
           padding: EdgeInsets.fromLTRB(
@@ -413,7 +399,7 @@ class AnalyticsScreen extends StatelessWidget {
           children: [
             if (embedded) ...[
               BrandBar(
-                subtitle: '${SchoolProfile.schoolName.toUpperCase()} · ANALYTICS',
+                subtitle: '${workspace.identity.name.toUpperCase()} · ANALYTICS',
                 trailing: StatusPill(
                   label: workspace.activeStaff.label,
                   background: tokens.blueWash,
@@ -422,173 +408,11 @@ class AnalyticsScreen extends StatelessWidget {
               ),
               const SizedBox(height: Space.lg),
             ],
-            // Animated dual radial donut rings
-            ShuleGlassCard(
-              glowCorner: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const StatusPill(label: 'LIVE PULSE · SHULE ALTRA 2026', uppercase: true),
-                  const SizedBox(height: Space.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AnimatedRingMeter(
-                          fraction: workspace.feeCollectionRate / 100.0,
-                          label: 'Fee Collection',
-                          caption: formatCompactTzs(workspace.totalCollectedFees),
-                          color: tokens.primary,
-                        ),
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: AnimatedRingMeter(
-                          fraction: workspace.attendanceRate / 100.0,
-                          label: 'Presence',
-                          caption: '${workspace.absentCount} absent today',
-                          color: tokens.success,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-            // Animated 7D / 30D / 90D / TERM fee collections chart
-            AnimatedFeeTrendCard(workspace: workspace),
-            const SizedBox(height: Space.lg),
-            const SectionHead(title: 'Outstanding by class', trailing: 'Animated'),
-            const SizedBox(height: Space.sm),
-            ShuleGlassCard(
-              child: Column(
-                children: [
-                  for (var i = 0; i < byClass.entries.length; i++) ...[
-                    Builder(
-                      builder: (context) {
-                        final entry = byClass.entries.elementAt(i);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: Space.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      entry.key,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.titleSmall,
-                                    ),
-                                  ),
-                                  const SizedBox(width: Space.sm),
-                                  Text(
-                                    formatTzs(entry.value),
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          color: tokens.blueInk,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              AnimatedStatBar(
-                                fraction: entry.value / maxClass,
-                                color: tokens.primary,
-                                delayMs: i * 65,
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-            const SectionHead(title: 'Register composition', trailing: 'Form 1–4'),
-            const SizedBox(height: Space.sm),
-            ShuleGlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: Space.md,
-                    runSpacing: Space.xs,
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      Text('Boarders · ${workspace.boarderCount}', style: Theme.of(context).textTheme.titleSmall),
-                      Text('Day scholars · ${workspace.dayScholarCount}', style: Theme.of(context).textTheme.titleSmall),
-                    ],
-                  ),
-                  const SizedBox(height: Space.sm),
-                  AnimatedStatBar(
-                    fraction: total == 0 ? 0 : workspace.boarderCount / total,
-                    color: tokens.primary,
-                    height: 12,
-                  ),
-                ],
-              ),
-            ),
-            if (workspace.access.canViewAcademics) ...[
-              const SizedBox(height: Space.lg),
-              SectionHead(title: 'NECTA CSEE divisions', trailing: '$total learners'),
-              const SizedBox(height: Space.sm),
-              ShuleGlassCard(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < divCounts.entries.length; i++) ...[
-                      Builder(
-                        builder: (context) {
-                          final entry = divCounts.entries.elementAt(i);
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        entry.key,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.bodyMedium,
-                                      ),
-                                    ),
-                                    const SizedBox(width: Space.sm),
-                                    Text(
-                                      '${entry.value} students',
-                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                            color: tokens.blueInk,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                AnimatedStatBar(
-                                  fraction: entry.value / maxDiv,
-                                  color: i == 0
-                                      ? tokens.success
-                                      : i <= 2
-                                          ? tokens.primary
-                                          : tokens.warning,
-                                  height: 8,
-                                  delayMs: i * 50,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            if (role == 'TEACHER') ..._buildTeacherAnalytics(context, tokens, total)
+            else if (role == 'HOSTEL') ..._buildHostelAnalytics(context, tokens)
+            else if (role == 'TRANSPORT') ..._buildTransportAnalytics(context, tokens)
+            else if (role == 'CANTEEN') ..._buildFoodAnalytics(context, tokens)
+            else ..._buildFinanceAndExecutiveAnalytics(context, tokens, total),
           ],
         );
       },
@@ -597,8 +421,597 @@ class AnalyticsScreen extends StatelessWidget {
     if (embedded) return body;
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Analytics & Forecasts')),
+      appBar: AppBar(title: Text('${workspace.activeStaff.label} Analytics')),
       body: ShuleBackdrop(child: body),
+    );
+  }
+
+  List<Widget> _buildTeacherAnalytics(
+    BuildContext context,
+    ShuleTokens tokens,
+    int total,
+  ) {
+    final form4Learners =
+        workspace.learners.where((l) => l.className == 'Form 4').toList();
+    final f4Divs = workspace.divisionCountsFor('Form 4');
+    final f4Pass = form4Learners.isEmpty
+        ? 0.0
+        : (form4Learners.length - (f4Divs['0'] ?? 0)) / form4Learners.length;
+    final subjects = workspace.subjectPerformanceFor('Form 4');
+
+    return [
+      ShuleArtSurface(
+        motif: CardArtMotif.ribbon,
+        child: ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const StatusPill(label: 'ACADEMIC ANALYTICS · TEACHER SCOPE', uppercase: true),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: f4Pass,
+                      label: 'Form 4 Pass',
+                      caption: 'GPA ${workspace.classGpaFor('Form 4').toStringAsFixed(2)}',
+                      color: tokens.primary,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: workspace.attendanceRate / 100.0,
+                      label: 'Presence',
+                      caption: '${workspace.absentCount} absent today',
+                      color: tokens.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      const SectionHead(title: 'Class NECTA GPA (Form 1–4)', trailing: 'Lower is stronger'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            for (final cls in const ['Form 4', 'Form 3', 'Form 2', 'Form 1']) ...[
+              Builder(builder: (ctx) {
+                final gpa = workspace.classGpaFor(cls);
+                final strength = ((5.0 - gpa) / 4.0).clamp(0.08, 1.0);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(cls, style: Theme.of(ctx).textTheme.titleSmall)),
+                          Text(
+                            'GPA ${gpa.toStringAsFixed(4)}',
+                            style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                                  color: tokens.blueInk,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      AnimatedStatBar(fraction: strength, color: tokens.primary),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+      if (subjects.isNotEmpty) ...[
+        const SizedBox(height: Space.lg),
+        SectionHead(title: 'Form 4 Subject Means', trailing: '${subjects.length} subjects'),
+        const SizedBox(height: Space.sm),
+        ShuleGlassCard(
+          child: Column(
+            children: [
+              for (final s in subjects.take(8)) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(s.subject, style: Theme.of(context).textTheme.bodyMedium)),
+                          Text(
+                            '${s.average.toStringAsFixed(1)}% (${s.grade})',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: tokens.blueInk,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      AnimatedStatBar(fraction: s.average / 100.0, color: tokens.primary, height: 8),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: Space.lg),
+      SectionHead(title: 'School NECTA Divisions', trailing: '$total learners'),
+      const SizedBox(height: Space.sm),
+      _buildNectaDivisionsCard(context, tokens),
+    ];
+  }
+
+  List<Widget> _buildHostelAnalytics(BuildContext context, ShuleTokens tokens) {
+    final boarders = workspace.learners.where((l) => l.type == 'Boarder').toList();
+    final present = boarders.where((l) => workspace.attendanceFor(l.id) != 'Absent').length;
+    final totalBeds = workspace.hostels.fold<int>(0, (s, h) => s + h.capacity);
+    final occ = totalBeds == 0 ? 0.0 : boarders.length / totalBeds;
+    final pres = boarders.isEmpty ? 0.0 : present / boarders.length;
+
+    return [
+      ShuleArtSurface(
+        motif: CardArtMotif.orbits,
+        child: ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const StatusPill(label: 'BOARDING ANALYTICS · HOSTEL SCOPE', uppercase: true),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: occ,
+                      label: 'Bed Occupancy',
+                      caption: '${boarders.length}/$totalBeds beds',
+                      color: tokens.primary,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: pres,
+                      label: 'Boarder Roll Call',
+                      caption: '${boarders.length - present} absent',
+                      color: tokens.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      SectionHead(title: 'Wing Utilization', trailing: '${workspace.hostels.length} wings'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            for (final h in workspace.hostels) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(h.name, style: Theme.of(context).textTheme.titleSmall)),
+                        Text(
+                          '${workspace.hostelOccupancy(h.name)}/${h.capacity}',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: tokens.blueInk,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    AnimatedStatBar(
+                      fraction: h.capacity == 0 ? 0 : workspace.hostelOccupancy(h.name) / h.capacity,
+                      color: tokens.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildTransportAnalytics(BuildContext context, ShuleTokens tokens) {
+    final riders = workspace.learners.where((l) => l.type != 'Boarder').toList();
+    final boarded = riders.where((l) => workspace.busBoardingFor(l.id) == 'Boarded').length;
+    final activeRoutes = workspace.routes.where((r) => r.status == 'Active').length;
+    final boardedFrac = riders.isEmpty ? 0.0 : boarded / riders.length;
+    final routeFrac = workspace.routes.isEmpty ? 0.0 : activeRoutes / workspace.routes.length;
+
+    return [
+      ShuleArtSurface(
+        motif: CardArtMotif.bars,
+        child: ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const StatusPill(label: 'FLEET ANALYTICS · TRANSPORT SCOPE', uppercase: true),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: boardedFrac,
+                      label: 'Riders Boarded',
+                      caption: '$boarded of ${riders.length}',
+                      color: tokens.primary,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: routeFrac,
+                      label: 'Active Corridors',
+                      caption: '$activeRoutes of ${workspace.routes.length}',
+                      color: tokens.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      SectionHead(title: 'Corridor Load', trailing: '${workspace.routes.length} buses'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            for (final r in workspace.routes) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(r.name, style: Theme.of(context).textTheme.titleSmall)),
+                        Text(
+                          '${workspace.routeRiders(r.name)} riders · ${workspace.routeTripStatusFor(r.name)}',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: tokens.blueInk,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    AnimatedStatBar(
+                      fraction: (workspace.routeRiders(r.name) / 24.0).clamp(0.0, 1.0),
+                      color: tokens.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildFoodAnalytics(BuildContext context, ShuleTokens tokens) {
+    final stock = workspace.foodStock;
+    final healthyCount = stock.where((s) => !s.isLowStock).length;
+    final healthFrac = stock.isEmpty ? 1.0 : healthyCount / stock.length;
+    final mealCoverage = workspace.mealLogs.isEmpty
+        ? 0.95
+        : (workspace.mealLogs.first.servedCount /
+                math.max(1, workspace.mealLogs.first.expectedCount))
+            .clamp(0.0, 1.0);
+
+    return [
+      ShuleArtSurface(
+        motif: CardArtMotif.ribbon,
+        child: ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const StatusPill(label: 'FOOD & KITCHEN ANALYTICS', uppercase: true),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: healthFrac,
+                      label: 'Store Health',
+                      caption: '${workspace.lowFoodStockCount} low stock',
+                      color: workspace.lowFoodStockCount > 0 ? tokens.warning : tokens.success,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: mealCoverage,
+                      label: 'Meal Coverage',
+                      caption: '${workspace.mealLogs.length} meals logged',
+                      color: tokens.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.md),
+              FactRow(
+                label: 'Supplier deliveries total',
+                value: formatTzs(workspace.totalFoodSpendTzs),
+              ),
+              FactRow(
+                label: 'Pending supplier invoices',
+                value: formatTzs(workspace.pendingFoodInvoicesTzs),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      SectionHead(title: 'Dry Store & Fuel Levels', trailing: '${stock.length} staples'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            for (final item in stock) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        Text(
+                          '${item.quantity.toStringAsFixed(0)} ${item.unit}',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: item.isLowStock ? tokens.danger : tokens.blueInk,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    AnimatedStatBar(
+                      fraction: (item.quantity / (item.reorderThreshold * 3)).clamp(0.08, 1.0),
+                      color: item.isLowStock ? tokens.danger : tokens.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildFinanceAndExecutiveAnalytics(
+    BuildContext context,
+    ShuleTokens tokens,
+    int total,
+  ) {
+    final byClass = workspace.outstandingByClass;
+    final maxClass = byClass.values.fold<double>(1, (m, v) => v > m ? v : m);
+
+    return [
+      ShuleArtSurface(
+        motif: CardArtMotif.ribbon,
+        child: ShuleGlassCard(
+          glowCorner: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              StatusPill(
+                label: workspace.activeStaff.role == 'BURSAR'
+                    ? 'FINANCE PULSE · BURSAR SCOPE'
+                    : 'LIVE EXECUTIVE PULSE · ${workspace.identity.shortName.toUpperCase()}',
+                uppercase: true,
+              ),
+              const SizedBox(height: Space.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: workspace.feeCollectionRate / 100.0,
+                      label: 'Fee Collection',
+                      caption: formatCompactTzs(workspace.totalCollectedFees),
+                      color: tokens.primary,
+                    ),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: AnimatedRingMeter(
+                      fraction: workspace.attendanceRate / 100.0,
+                      label: 'Presence',
+                      caption: '${workspace.absentCount} absent today',
+                      color: tokens.success,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      AnimatedFeeTrendCard(workspace: workspace),
+      const SizedBox(height: Space.lg),
+      const SectionHead(title: 'Outstanding by class', trailing: 'Animated'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            for (var i = 0; i < byClass.entries.length; i++) ...[
+              Builder(
+                builder: (context) {
+                  final entry = byClass.entries.elementAt(i);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: Space.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            const SizedBox(width: Space.sm),
+                            Text(
+                              formatTzs(entry.value),
+                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: tokens.blueInk,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        AnimatedStatBar(
+                          fraction: entry.value / maxClass,
+                          color: tokens.primary,
+                          delayMs: i * 65,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: Space.lg),
+      const SectionHead(title: 'Food & Supplier Spend', trailing: 'Kitchen ledger'),
+      const SizedBox(height: Space.sm),
+      ShuleGlassCard(
+        child: Column(
+          children: [
+            FactRow(
+              label: 'Food & fuel deliveries',
+              value: formatTzs(workspace.totalFoodSpendTzs),
+            ),
+            FactRow(
+              label: 'Pending supplier invoices',
+              value: formatTzs(workspace.pendingFoodInvoicesTzs),
+            ),
+            FactRow(
+              label: 'Low kitchen stock alerts',
+              value: '${workspace.lowFoodStockCount} items',
+            ),
+          ],
+        ),
+      ),
+      if (workspace.access.canViewAcademics) ...[
+        const SizedBox(height: Space.lg),
+        SectionHead(title: 'NECTA CSEE divisions', trailing: '$total learners'),
+        const SizedBox(height: Space.sm),
+        _buildNectaDivisionsCard(context, tokens),
+      ],
+    ];
+  }
+
+  Widget _buildNectaDivisionsCard(BuildContext context, ShuleTokens tokens) {
+    final divCounts = <String, int>{
+      'Division I': 0,
+      'Division II': 0,
+      'Division III': 0,
+      'Division IV': 0,
+      'Division 0': 0,
+    };
+    for (final l in workspace.learners) {
+      final div = workspace.resultFor(l.id).division;
+      if (divCounts.containsKey(div)) {
+        divCounts[div] = divCounts[div]! + 1;
+      }
+    }
+    final maxDiv = divCounts.values.fold<int>(1, (m, v) => v > m ? v : m);
+
+    return ShuleGlassCard(
+      child: Column(
+        children: [
+          for (var i = 0; i < divCounts.entries.length; i++) ...[
+            Builder(
+              builder: (context) {
+                final entry = divCounts.entries.elementAt(i);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              entry.key,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          Text(
+                            '${entry.value} students',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: tokens.blueInk,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      AnimatedStatBar(
+                        fraction: entry.value / maxDiv,
+                        color: i == 0
+                            ? tokens.success
+                            : i <= 2
+                                ? tokens.primary
+                                : tokens.warning,
+                        height: 8,
+                        delayMs: i * 50,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -778,6 +1191,132 @@ class TransportHubView extends StatelessWidget {
   final SchoolWorkspace workspace;
   final VoidCallback onOpenRiders;
 
+  void _openRouteChecklist(BuildContext context, TransportRoute route) {
+    final tokens = ShuleTokens.of(context);
+    final routeRiders = workspace.learners
+        .where((l) => l.type != 'Boarder' && workspace.extraFor(l.id).route == route.name)
+        .toList();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ListenableBuilder(
+        listenable: workspace,
+        builder: (ctx, _) => Container(
+          height: MediaQuery.sizeOf(ctx).height * 0.78,
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.border,
+                    borderRadius: BorderRadius.circular(Corners.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              Text(route.name, style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(
+                '${route.vehicle} · Driver: ${route.driver} (${route.phone}) · Departs ${route.departureTime}',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.sm),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final st in const [
+                      'At School',
+                      'Morning Pickup',
+                      'Evening Drop-off',
+                      'Delayed',
+                    ]) ...[
+                      ChoicePill(
+                        label: st,
+                        compact: true,
+                        selected: workspace.routeTripStatusFor(route.name) == st,
+                        onSelected: () => workspace.setRouteTripStatus(route.name, st),
+                      ),
+                      const SizedBox(width: Space.xs),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              SectionHead(
+                title: 'Simple Boarding Checklist',
+                trailing: '${routeRiders.length} riders',
+              ),
+              const SizedBox(height: Space.xs),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: routeRiders.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: Space.xs),
+                  itemBuilder: (_, idx) {
+                    final r = routeRiders[idx];
+                    final status = workspace.busBoardingFor(r.id);
+                    return ShuleGlassCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Space.md,
+                        vertical: Space.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  r.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(ctx).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  '${r.className} · Guardian: ${r.guardianPhone}',
+                                  style: Theme.of(ctx).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          for (final opt in const [
+                            ('Boarded', 'In'),
+                            ('Dropped', 'Out'),
+                            ('Absent', 'Abs'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: ChoicePill(
+                                label: opt.$2,
+                                compact: true,
+                                selected: status == opt.$1,
+                                onSelected: () => workspace.setBusBoarding(r.id, opt.$1),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
@@ -790,7 +1329,7 @@ class TransportHubView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             BrandBar(
-              subtitle: '${SchoolProfile.schoolName.toUpperCase()} · TRANSPORT',
+              subtitle: '${workspace.identity.name.toUpperCase()} · TRANSPORT',
               trailing: StatusPill(
                 label: workspace.activeStaff.label,
                 background: tokens.blueWash,
@@ -799,10 +1338,10 @@ class TransportHubView extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             BrandPanel(
-              eyebrow: 'CAMPUS FLEET · ${SchoolProfile.termLabel.toUpperCase()}',
-              title: 'School Bus Routes & Riders',
+              eyebrow: 'CAMPUS FLEET · SIMPLE & PRACTICAL',
+              title: 'Bus Corridors & Boarding Lists',
               body:
-                  '${riders.length} day scholars assigned across ${routeList.length} school bus corridors.',
+                  '${riders.length} day riders across ${routeList.length} corridors. Tap any route for morning pickup / evening drop-off checklist and guardian phone contacts.',
               actionLabel: 'View ${riders.length} Riders',
               onAction: onOpenRiders,
             ),
@@ -812,7 +1351,7 @@ class TransportHubView extends StatelessWidget {
                 Expanded(
                   child: SectionHead(
                     title: '${routeList.length} Bus corridors',
-                    trailing: 'Live manifest',
+                    trailing: 'Tap for checklist',
                   ),
                 ),
                 TextButton.icon(
@@ -836,9 +1375,10 @@ class TransportHubView extends StatelessWidget {
                 builder: (context) {
                   final route = routeList[i];
                   final count = workspace.routeRiders(route.name);
+                  final trip = workspace.routeTripStatusFor(route.name);
                   return ShuleGlassCard(
                     padding: const EdgeInsets.all(Space.md),
-                    onTap: onOpenRiders,
+                    onTap: () => _openRouteChecklist(context, route),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -852,7 +1392,7 @@ class TransportHubView extends StatelessWidget {
                                 children: [
                                   Text(route.name, style: Theme.of(context).textTheme.titleSmall),
                                   Text(
-                                    '${route.vehicle} · Departs ${route.departureTime} · ${route.driver}',
+                                    '${route.vehicle} · ${route.departureTime} · ${route.driver}',
                                     style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
@@ -862,6 +1402,32 @@ class TransportHubView extends StatelessWidget {
                               label: '$count riders',
                               background: tokens.blueWash,
                               foreground: tokens.blueInk,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.xs),
+                        Row(
+                          children: [
+                            StatusPill(
+                              label: trip,
+                              background: trip == 'Delayed'
+                                  ? tokens.warning.withValues(alpha: 0.16)
+                                  : tokens.success.withValues(alpha: 0.14),
+                              foreground: trip == 'Delayed' ? tokens.warning : tokens.success,
+                            ),
+                            const SizedBox(width: Space.xs),
+                            Expanded(
+                              child: Text(
+                                route.phone,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                            Text(
+                              'Checklist →',
+                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: tokens.blueInk,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                           ],
                         ),
@@ -1036,7 +1602,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  5. Canteen POS (`/dashboard/canteen`) — Embedded or Pushed                */
+/*  5. Food, Kitchen, Suppliers & Optional Tuckshop Hub                       */
 /* -------------------------------------------------------------------------- */
 
 class CanteenScreen extends StatefulWidget {
@@ -1054,7 +1620,300 @@ class CanteenScreen extends StatefulWidget {
 }
 
 class _CanteenScreenState extends State<CanteenScreen> {
+  String _tab = 'store'; // 'store' | 'suppliers' | 'meals'
   String? _selectedLearnerId;
+
+  void _openIssueStockSheet(BuildContext context, FoodStockItem item) {
+    final tokens = ShuleTokens.of(context);
+    final qtyCtrl = TextEditingController(text: item.unit == 'Cylinders' ? '1' : '15');
+    var mealLabel = 'Lunch';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Issue ${item.name}', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(
+                'Available in store: ${item.quantity.toStringAsFixed(1)} ${item.unit}',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.xs,
+                children: [
+                  for (final m in const ['Breakfast', 'Lunch', 'Dinner', 'General'])
+                    ChoicePill(
+                      label: m,
+                      compact: true,
+                      selected: mealLabel == m,
+                      onSelected: () => setModalState(() => mealLabel = m),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: 'Quantity issued (${item.unit})'),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  final amt = double.tryParse(qtyCtrl.text.trim()) ?? 0;
+                  if (amt <= 0) return;
+                  widget.workspace.issueFoodStock(
+                    stockId: item.id,
+                    amount: amt,
+                    mealLabel: mealLabel,
+                  );
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Issued $amt ${item.unit} of ${item.name} ($mealLabel).')),
+                  );
+                },
+                icon: const Icon(Icons.outbox_rounded, size: 18),
+                label: const Text('Issue to Kitchen'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openRecordDeliverySheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final supplierCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(text: '+255 7');
+    final itemCtrl = TextEditingController(text: 'Mchele (Grade 1 Rice)');
+    final qtyCtrl = TextEditingController(text: '100');
+    final costCtrl = TextEditingController(text: '260000');
+    var unit = 'kg';
+    var status = 'Paid';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Record Supplier Delivery', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  'Automatically adds received quantity into School Kitchen Store.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                TextField(
+                  controller: supplierCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Supplier Name',
+                    hintText: 'e.g. Kariakoo Grain Traders / Taifa Gas',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Supplier Phone'),
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: itemCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Food / Fuel Item',
+                    hintText: 'Mchele, Maharage, Gesi (LPG), Mkaa, Mafuta…',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  children: [
+                    for (final u in const ['kg', 'Litres', 'Cylinders', 'Bags'])
+                      ChoicePill(
+                        label: u,
+                        compact: true,
+                        selected: unit == u,
+                        onSelected: () => setModalState(() => unit = u),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: qtyCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(labelText: 'Qty ($unit)'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: costCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Total Cost (TZS)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  children: [
+                    for (final st in const ['Paid', 'Pending Invoice'])
+                      ChoicePill(
+                        label: st,
+                        compact: true,
+                        selected: status == st,
+                        onSelected: () => setModalState(() => status = st),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    final qty = double.tryParse(qtyCtrl.text.trim()) ?? 0;
+                    final cost = double.tryParse(costCtrl.text.trim()) ?? 0;
+                    if (supplierCtrl.text.trim().isEmpty || qty <= 0) return;
+                    widget.workspace.recordFoodDelivery(
+                      supplierName: supplierCtrl.text,
+                      supplierPhone: phoneCtrl.text,
+                      itemName: itemCtrl.text,
+                      quantity: qty,
+                      unit: unit,
+                      totalCostTzs: cost,
+                      status: status,
+                      category: (unit == 'Cylinders' || unit == 'Bags') ? 'Fuel' : 'Grain',
+                    );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Received $qty $unit ${itemCtrl.text.trim()} from ${supplierCtrl.text.trim()}.',
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.local_shipping_rounded, size: 18),
+                  label: const Text('Receive Into Store'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openMealLogSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    var meal = 'Dinner';
+    final menuCtrl = TextEditingController(text: 'Ugali Maharage & Mboga za Majani');
+    final countCtrl = TextEditingController(text: '${widget.workspace.boarderCount}');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Log School Meal Service', style: Theme.of(ctx).textTheme.headlineSmall),
+              const SizedBox(height: Space.sm),
+              Wrap(
+                spacing: Space.xs,
+                children: [
+                  for (final m in const ['Breakfast', 'Lunch', 'Dinner'])
+                    ChoicePill(
+                      label: m,
+                      compact: true,
+                      selected: meal == m,
+                      onSelected: () => setModalState(() => meal = m),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: menuCtrl,
+                decoration: const InputDecoration(labelText: 'Menu served'),
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: countCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Plates served'),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  final served = int.tryParse(countCtrl.text.trim()) ?? 0;
+                  widget.workspace.recordMealService(
+                    meal: meal,
+                    menu: menuCtrl.text,
+                    servedCount: served,
+                  );
+                  Navigator.pop(ctx);
+                },
+                icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                label: const Text('Save Meal Log'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1063,11 +1922,14 @@ class _CanteenScreenState extends State<CanteenScreen> {
       listenable: widget.workspace,
       builder: (context, _) {
         final sampleLearners = widget.workspace.learners.take(20).toList();
-        final activeId = _selectedLearnerId ?? sampleLearners.first.id;
-        final activeLearner = widget.workspace.learners.firstWhere(
-          (l) => l.id == activeId,
-          orElse: () => sampleLearners.first,
-        );
+        final activeId = _selectedLearnerId ??
+            (sampleLearners.isNotEmpty ? sampleLearners.first.id : '');
+        final activeLearner = sampleLearners.isNotEmpty
+            ? widget.workspace.learners.firstWhere(
+                (l) => l.id == activeId,
+                orElse: () => sampleLearners.first,
+              )
+            : null;
         final totalSales = widget.workspace.canteenSales
             .fold<double>(0, (sum, s) => sum + s.amount);
 
@@ -1081,7 +1943,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
           children: [
             if (widget.embedded) ...[
               BrandBar(
-                subtitle: '${SchoolProfile.schoolName.toUpperCase()} · CANTEEN POS',
+                subtitle: '${widget.workspace.identity.name.toUpperCase()} · FOOD & KITCHEN',
                 trailing: StatusPill(
                   label: widget.workspace.activeStaff.label,
                   background: tokens.blueWash,
@@ -1090,106 +1952,288 @@ class _CanteenScreenState extends State<CanteenScreen> {
               ),
               const SizedBox(height: Space.lg),
             ],
-            ShuleGlassCard(
-              glowCorner: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: MetricBlock(
-                          value: formatTzs(totalSales),
-                          label: 'Canteen sales',
-                        ),
-                      ),
-                      MetricBlock(
-                        value: '${widget.workspace.canteenSales.length}',
-                        label: 'Baskets',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Space.md),
-                  DropdownButtonFormField<String>(
-                    value: activeLearner.id,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Select student card'),
-                    items: sampleLearners
-                        .map(
-                          (l) => DropdownMenuItem(
-                            value: l.id,
-                            child: Text('${l.name} (${l.id})', overflow: TextOverflow.ellipsis),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _selectedLearnerId = v),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-            const SectionHead(title: 'Tap item to charge card', trailing: '8 items'),
-            const SizedBox(height: Space.sm),
-            Wrap(
-              spacing: Space.sm,
-              runSpacing: Space.sm,
-              children: [
-                for (final item in SchoolProfile.canteenMenu)
-                  ActionChip(
-                    backgroundColor: tokens.blueWash,
-                    side: BorderSide(color: tokens.border),
-                    avatar: Icon(Icons.restaurant_rounded, size: 16, color: tokens.blueInk),
-                    label: Text(
-                      '${item.item} · ${formatTzs(item.amount)}',
-                      style: TextStyle(color: tokens.blueInk, fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () {
-                      widget.workspace.recordCanteenSale(
-                        learner: activeLearner,
-                        menuItem: item,
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Charged ${item.item} to ${activeLearner.name}.'),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: Space.lg),
-            SectionHead(
-              title: 'Recent canteen sales',
-              trailing: '${widget.workspace.canteenSales.length} receipts',
-            ),
-            const SizedBox(height: Space.sm),
-            for (final sale in widget.workspace.canteenSales.take(15)) ...[
-              ShuleGlassCard(
-                padding: const EdgeInsets.all(Space.md),
-                child: Row(
+            ShuleArtSurface(
+              motif: CardArtMotif.bars,
+              child: ShuleGlassCard(
+                glowCorner: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const ShuleGlyph(icon: Icons.fastfood_rounded, size: 38),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(sale.studentName, style: Theme.of(context).textTheme.titleSmall),
-                          Text('${sale.item} · ${sale.timeLabel}', style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      formatTzs(sale.amount),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: tokens.blueInk,
-                            fontWeight: FontWeight.w800,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: MetricBlock(
+                            value: '${widget.workspace.foodStock.length}',
+                            label: 'Store staples',
+                            caption: '${widget.workspace.lowFoodStockCount} low stock',
                           ),
+                        ),
+                        Expanded(
+                          child: MetricBlock(
+                            value: formatCompactTzs(widget.workspace.totalFoodSpendTzs),
+                            label: 'Supplier spend',
+                            caption: '${widget.workspace.foodDeliveries.length} deliveries',
+                          ),
+                        ),
+                        Expanded(
+                          child: MetricBlock(
+                            value: '${widget.workspace.learners.length}',
+                            label: 'Daily diners',
+                            caption: '${widget.workspace.boarderCount} boarders',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Space.md),
+                    Wrap(
+                      spacing: Space.xs,
+                      runSpacing: Space.xs,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: () => _openRecordDeliverySheet(context),
+                          icon: const Icon(Icons.local_shipping_rounded, size: 18),
+                          label: const Text('Record Delivery'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => _openMealLogSheet(context),
+                          icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                          label: const Text('Log Meal'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: Space.md),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final entry in const [
+                    ('store', 'Store & Fuel'),
+                    ('suppliers', 'Suppliers'),
+                    ('meals', 'Meals & Tuckshop'),
+                  ]) ...[
+                    ChoicePill(
+                      label: entry.$2,
+                      selected: _tab == entry.$1,
+                      onSelected: () => setState(() => _tab = entry.$1),
+                    ),
+                    const SizedBox(width: Space.xs),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            if (_tab == 'store') ...[
+              SectionHead(
+                title: 'Dry Store, Gas & Mkaa',
+                trailing: '${widget.workspace.lowFoodStockCount} low stock',
+              ),
               const SizedBox(height: Space.sm),
+              for (final item in widget.workspace.foodStock) ...[
+                ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          ShuleGlyph(
+                            icon: item.category == 'Fuel'
+                                ? Icons.local_fire_department_rounded
+                                : Icons.inventory_2_rounded,
+                            size: 40,
+                          ),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.name, style: Theme.of(context).textTheme.titleSmall),
+                                Text(
+                                  '${item.category} · Min ${item.reorderThreshold.toStringAsFixed(0)} ${item.unit} · ${item.lastUpdated}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '${item.quantity.toStringAsFixed(0)} ${item.unit}',
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      color: item.isLowStock ? tokens.danger : tokens.blueInk,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                              if (item.isLowStock)
+                                Text(
+                                  'LOW STOCK',
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                        color: tokens.danger,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.sm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AnimatedStatBar(
+                              fraction: (item.quantity / (item.reorderThreshold * 3)).clamp(0.08, 1.0),
+                              color: item.isLowStock ? tokens.danger : tokens.primary,
+                              height: 7,
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          TextButton(
+                            onPressed: () => _openIssueStockSheet(context, item),
+                            child: const Text('Issue (-)'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+              ],
+            ] else if (_tab == 'suppliers') ...[
+              SectionHead(
+                title: 'Food & Fuel Suppliers',
+                trailing: '${widget.workspace.foodDeliveries.length} deliveries',
+              ),
+              const SizedBox(height: Space.sm),
+              for (final del in widget.workspace.foodDeliveries) ...[
+                ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const ShuleGlyph(icon: Icons.local_shipping_outlined, size: 40),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(del.supplierName, style: Theme.of(context).textTheme.titleSmall),
+                                Text(
+                                  '${del.quantity.toStringAsFixed(0)} ${del.unit} ${del.itemName} · ${del.dateLabel}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                Text(
+                                  del.supplierPhone,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            formatTzs(del.totalCostTzs),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  color: tokens.blueInk,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Row(
+                        children: [
+                          StatusPill(
+                            label: del.status,
+                            background: del.status == 'Paid'
+                                ? tokens.success.withValues(alpha: 0.14)
+                                : tokens.warning.withValues(alpha: 0.16),
+                            foreground: del.status == 'Paid' ? tokens.success : tokens.warning,
+                          ),
+                          const Spacer(),
+                          if (del.status != 'Paid')
+                            TextButton(
+                              onPressed: () => widget.workspace.markDeliveryPaid(del.id),
+                              child: const Text('Mark Paid'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+              ],
+            ] else ...[
+              SectionHead(
+                title: 'Daily School Meals Served',
+                trailing: '${widget.workspace.mealLogs.length} today',
+              ),
+              const SizedBox(height: Space.sm),
+              for (final meal in widget.workspace.mealLogs) ...[
+                ShuleGlassCard(
+                  padding: const EdgeInsets.all(Space.md),
+                  child: Row(
+                    children: [
+                      const ShuleGlyph(icon: Icons.soup_kitchen_rounded, size: 38),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${meal.meal} · ${meal.menu}', style: Theme.of(context).textTheme.titleSmall),
+                            Text('${meal.dateLabel} · ${meal.recordedBy}', style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: '${meal.servedCount}/${meal.expectedCount}',
+                        background: tokens.blueWash,
+                        foreground: tokens.blueInk,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+              ],
+              if (activeLearner != null) ...[
+                const SizedBox(height: Space.md),
+                SectionHead(
+                  title: 'Optional Student Tuckshop POS',
+                  trailing: formatTzs(totalSales),
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    for (final item in SchoolProfile.canteenMenu.take(6))
+                      ActionChip(
+                        backgroundColor: tokens.blueWash,
+                        side: BorderSide(color: tokens.border),
+                        avatar: Icon(Icons.restaurant_rounded, size: 16, color: tokens.blueInk),
+                        label: Text(
+                          '${item.item} · ${formatTzs(item.amount)}',
+                          style: TextStyle(color: tokens.blueInk, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () {
+                          widget.workspace.recordCanteenSale(
+                            learner: activeLearner,
+                            menuItem: item,
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Charged ${item.item} to ${activeLearner.name}.'),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ],
           ],
         );
@@ -1199,7 +2243,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
     if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Canteen Cards & Baskets')),
+      appBar: AppBar(title: const Text('Food, Kitchen & Suppliers')),
       body: ShuleBackdrop(child: body),
     );
   }

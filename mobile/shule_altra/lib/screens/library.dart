@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -334,13 +335,17 @@ class _MaktabaViewState extends State<MaktabaView> {
 
   void _openAddResourceSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final allowedSubjects = widget.workspace.allowedTeacherSubjects.toList();
+    final isAcademic = widget.workspace.isAcademicMaster;
     final titleCtrl = TextEditingController();
-    final subjectCtrl = TextEditingController(text: 'Physics');
+    var selectedSubject =
+        allowedSubjects.isNotEmpty ? allowedSubjects.first : 'Physics';
     final yearCtrl = TextEditingController(text: '2026');
     final urlCtrl = TextEditingController();
     final summaryCtrl = TextEditingController();
     var category = 'past_paper';
     var examLevel = 'CSEE';
+    Uint8List? attachedScanBytes;
 
     showModalBottomSheet<void>(
       context: context,
@@ -376,9 +381,11 @@ class _MaktabaViewState extends State<MaktabaView> {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('Add Maktaba Resource', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text('Add Past Exam / Study File', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Publish a NECTA past paper, marking scheme, or revision note for school staff.',
+                  isAcademic
+                      ? 'Academic Master / Admin access: upload papers for any subject.'
+                      : 'Subject Teacher scope: upload past exams & notes for your assigned subjects.',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -386,8 +393,25 @@ class _MaktabaViewState extends State<MaktabaView> {
                   controller: titleCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Resource title',
-                    hintText: 'e.g. CSEE 2025: Chemistry Paper 1',
+                    hintText: 'e.g. CSEE 2025: Physics Paper 1',
                   ),
+                ),
+                const SizedBox(height: Space.sm),
+                Text('Subject (${isAcademic ? 'All' : 'Assigned Only'})',
+                    style: Theme.of(ctx).textTheme.labelMedium),
+                const SizedBox(height: Space.xs),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final s in (isAcademic ? NectaGrading.subjects : allowedSubjects))
+                      ChoicePill(
+                        label: s,
+                        compact: true,
+                        selected: selectedSubject == s,
+                        onSelected: () => setModalState(() => selectedSubject = s),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: Space.sm),
                 Text('Exam Level', style: Theme.of(ctx).textTheme.labelMedium),
@@ -430,18 +454,33 @@ class _MaktabaViewState extends State<MaktabaView> {
                 Row(
                   children: [
                     Expanded(
-                      flex: 2,
                       child: TextField(
-                        controller: subjectCtrl,
-                        decoration: const InputDecoration(labelText: 'Subject'),
+                        controller: yearCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Exam Year'),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(
-                      child: TextField(
-                        controller: yearCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Year'),
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ShuleMediaService.pickPhoto(fromCamera: false);
+                          if (picked != null) {
+                            setModalState(() => attachedScanBytes = picked);
+                          }
+                        },
+                        icon: Icon(
+                          attachedScanBytes != null
+                              ? Icons.check_circle_rounded
+                              : Icons.photo_library_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          attachedScanBytes != null
+                              ? 'Scan Attached (${(attachedScanBytes!.length / 1024).round()} KB)'
+                              : 'Attach Photo / Scan',
+                        ),
                       ),
                     ),
                   ],
@@ -450,8 +489,8 @@ class _MaktabaViewState extends State<MaktabaView> {
                 TextField(
                   controller: urlCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'PDF URL (optional)',
-                    hintText: 'https://... (or upload full PDF via Web)',
+                    labelText: 'PDF / Cloudinary URL (optional)',
+                    hintText: 'https://res.cloudinary.com/...',
                   ),
                 ),
                 const SizedBox(height: Space.sm),
@@ -467,10 +506,9 @@ class _MaktabaViewState extends State<MaktabaView> {
                 FilledButton.icon(
                   onPressed: () {
                     final title = titleCtrl.text.trim();
-                    final subject = subjectCtrl.text.trim();
-                    if (title.length < 3 || subject.isEmpty) {
+                    if (title.length < 3) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Enter a resource title and subject.')),
+                        const SnackBar(content: Text('Enter a resource title.')),
                       );
                       return;
                     }
@@ -484,17 +522,17 @@ class _MaktabaViewState extends State<MaktabaView> {
                       title: title,
                       category: category,
                       examLevel: examLevel,
-                      subject: subject,
+                      subject: selectedSubject,
                       year: year.clamp(1990, 2035),
                       fileUrl: safeUrl,
-                      fileSizeBytes: 320000,
+                      fileSizeBytes: attachedScanBytes?.length ?? 320000,
                       summaryText: summaryCtrl.text.trim(),
                       uploadedBy: widget.workspace.activeStaff.fullName,
                     );
                     widget.workspace.addLibraryResource(item);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Published "$title" to Maktaba.')),
+                      SnackBar(content: Text('Published "$title" ($selectedSubject) to Maktaba.')),
                     );
                   },
                   icon: const Icon(Icons.upload_file_rounded, size: 18),

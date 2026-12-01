@@ -3,6 +3,8 @@
 /// full website module launchers.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../app/locale_controller.dart';
@@ -102,118 +104,157 @@ class _MoreScreenState extends State<MoreScreen> {
     final districtCtrl = TextEditingController(text: id.district);
     final regionCtrl = TextEditingController(text: id.region);
     final centerCtrl = TextEditingController(text: id.centerId);
+    Uint8List? pickedLogo = widget.workspace.customLogoBytes;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: tokens.canvas,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
-          border: Border.all(color: tokens.border),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          Space.lg,
-          Space.md,
-          Space.lg,
-          MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: tokens.border,
-                    borderRadius: BorderRadius.circular(Corners.pill),
-                  ),
-                ),
-              ),
-              const SizedBox(height: Space.md),
-              Text('5-Min White-Label Pitch Studio', style: Theme.of(ctx).textTheme.headlineSmall),
-              Text(
-                'Preview any school name on this phone and on printed PDF Report Cards & Fee Receipts (local session only — zero database edits).',
-                style: Theme.of(ctx).textTheme.bodySmall,
-              ),
-              const SizedBox(height: Space.md),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'School Name',
-                  hintText: 'e.g. St. Francis Secondary School',
-                ),
-              ),
-              const SizedBox(height: Space.sm),
-              TextField(
-                controller: mottoCtrl,
-                decoration: const InputDecoration(labelText: 'School Motto'),
-              ),
-              const SizedBox(height: Space.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: districtCtrl,
-                      decoration: const InputDecoration(labelText: 'District'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.border,
+                      borderRadius: BorderRadius.circular(Corners.pill),
                     ),
                   ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: regionCtrl,
-                      decoration: const InputDecoration(labelText: 'Region'),
+                ),
+                const SizedBox(height: Space.md),
+                Text('5-Min White-Label Pitch Studio', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  'Preview any school name AND logo on this phone and on printed PDF Report Cards & Fee Receipts (local session only — zero database edits).',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: pickedLogo != null && pickedLogo!.isNotEmpty
+                            ? Image.memory(pickedLogo!, fit: BoxFit.cover)
+                            : const ShuleLogoMark(size: 56, radius: 13),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
-              TextField(
-                controller: centerCtrl,
-                decoration: const InputDecoration(labelText: 'NECTA Center / Reg ID'),
-              ),
-              const SizedBox(height: Space.md),
-              Wrap(
-                spacing: Space.sm,
-                runSpacing: Space.sm,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () {
-                      widget.workspace.customizePitchIdentity(
-                        name: nameCtrl.text,
-                        motto: mottoCtrl.text,
-                        district: districtCtrl.text,
-                        region: regionCtrl.text,
-                        centerId: centerCtrl.text,
-                      );
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Applied "${nameCtrl.text.trim()}" to Home, Headers & PDF Report Cards.',
-                          ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final bytes = await ShuleMediaService.pickPhoto(fromCamera: false);
+                          if (bytes != null) {
+                            setModalState(() => pickedLogo = bytes);
+                          }
+                        },
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: Text(
+                          pickedLogo != null ? 'Change School Logo' : 'Pick School Logo (Gallery)',
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                    label: const Text('Apply to App & PDFs'),
-                  ),
-                  if (widget.workspace.isPitchCustomized)
-                    OutlinedButton(
-                      onPressed: () {
-                        widget.workspace.resetPitchIdentity();
-                        Navigator.pop(ctx);
-                      },
-                      child: const Text('Reset to Shule Altra'),
+                      ),
                     ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'School Name',
+                    hintText: 'e.g. St. Francis Secondary School',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: mottoCtrl,
+                  decoration: const InputDecoration(labelText: 'School Motto'),
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: districtCtrl,
+                        decoration: const InputDecoration(labelText: 'District'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: regionCtrl,
+                        decoration: const InputDecoration(labelText: 'Region'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: centerCtrl,
+                  decoration: const InputDecoration(labelText: 'NECTA Center / Reg ID'),
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () {
+                        widget.workspace.customizePitchIdentity(
+                          name: nameCtrl.text,
+                          motto: mottoCtrl.text,
+                          district: districtCtrl.text,
+                          region: regionCtrl.text,
+                          centerId: centerCtrl.text,
+                          logoBytes: pickedLogo,
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Applied "${nameCtrl.text.trim()}" & logo to App + Printed PDFs.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                      label: const Text('Apply Name & Logo'),
+                    ),
+                    if (widget.workspace.isPitchCustomized)
+                      OutlinedButton(
+                        onPressed: () {
+                          widget.workspace.resetPitchIdentity();
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Reset to Shule Altra'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -508,8 +549,8 @@ class _MoreScreenState extends State<MoreScreen> {
             if (widget.workspace.access.canViewAnalytics) ...[
               _ModuleRow(
                 icon: Icons.analytics_outlined,
-                title: 'Analytics & Forecasts',
-                subtitle: 'Collection rings, 7D–TERM trend chart & class breakdown',
+                title: 'Role Analytics & Forecasts',
+                subtitle: 'Live metrics tailored to ${staff.label}',
                 onTap: () => _push(AnalyticsScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -525,9 +566,9 @@ class _MoreScreenState extends State<MoreScreen> {
             ],
             if (widget.workspace.access.canViewCanteen) ...[
               _ModuleRow(
-                icon: Icons.restaurant_rounded,
-                title: 'Canteen Cards & Baskets',
-                subtitle: 'POS checkout & recent canteen sales',
+                icon: Icons.soup_kitchen_rounded,
+                title: 'Food, Kitchen & Suppliers',
+                subtitle: 'Rice/beans store, gas & mkaa, suppliers, meals & tuckshop',
                 onTap: () => _push(CanteenScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -541,13 +582,6 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
               const SizedBox(height: Space.sm),
             ],
-            _ModuleRow(
-              icon: Icons.auto_awesome_rounded,
-              title: 'Shule Guide',
-              subtitle: 'Ask live questions about your authorised workspace',
-              onTap: () => _push(ShuleGuideScreen(workspace: widget.workspace)),
-            ),
-            const SizedBox(height: Space.sm),
             _ModuleRow(
               icon: Icons.print_rounded,
               title: 'Printing & Official PDFs',

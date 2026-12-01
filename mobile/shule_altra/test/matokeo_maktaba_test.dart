@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,7 +7,9 @@ import 'package:shule_altra_mobile/app/session.dart';
 import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/data/sample_gateway.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
+import 'package:shule_altra_mobile/design/widgets.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
+import 'package:shule_altra_mobile/screens/modules.dart';
 import 'package:shule_altra_mobile/screens/school_day.dart';
 import 'package:shule_altra_mobile/services/device_services.dart';
 
@@ -203,6 +207,96 @@ void main() {
       expect(find.text('Subject Teacher Loads'), findsOneWidget);
       expect(find.text('Clubs & Co-Curricular Patron'), findsOneWidget);
       expect(find.text('Science & Robotics Club'), findsOneWidget);
+    });
+  });
+
+  group('Food & Kitchen, Logo Branding, Subject Scope, Transport & AI Commands', () {
+    test('enforces Subject Teacher scope vs Academic Master & bulk score import', () {
+      final ws = SchoolWorkspace();
+      final teacher = SchoolProfile.demoRoles.firstWhere((r) => r.role == 'TEACHER');
+      ws.setActiveStaff(teacher);
+
+      expect(ws.isAcademicMaster, isFalse);
+      expect(ws.canEditSubjectFor('Form 4', 'Physics'), isTrue);
+      expect(ws.canEditSubjectFor('Form 4', 'History'), isFalse);
+
+      final form4 = ws.learners.where((l) => l.className == 'Form 4').take(3).toList();
+      final blocked = ws.bulkUpdateScores(
+        subject: 'History',
+        scoresByLearnerId: {for (final l in form4) l.id: 88},
+      );
+      expect(blocked, 0);
+
+      final saved = ws.bulkUpdateScores(
+        subject: 'Physics',
+        scoresByLearnerId: {for (final l in form4) l.id: 89},
+      );
+      expect(saved, 3);
+      expect(ws.scoresFor(form4.first.id)['Physics'], 89);
+
+      ws.setTeacherAcademicMasterMode(true);
+      expect(ws.canEditSubjectFor('Form 4', 'History'), isTrue);
+    });
+
+    test('tracks Food & Kitchen dry store, gas/mkaa, suppliers, meals & logo sync', () {
+      final ws = SchoolWorkspace();
+      final rice = ws.foodStock.firstWhere((s) => s.id == 'stk-rice');
+      final initialQty = rice.quantity;
+      ws.issueFoodStock(stockId: rice.id, amount: 20, mealLabel: 'Lunch');
+      expect(ws.foodStock.firstWhere((s) => s.id == 'stk-rice').quantity, initialQty - 20);
+
+      ws.recordFoodDelivery(
+        supplierName: 'Kariakoo Millers',
+        supplierPhone: '+255 712 000 111',
+        itemName: 'Mchele',
+        quantity: 100,
+        unit: 'kg',
+        totalCostTzs: 250000,
+        status: 'Pending Invoice',
+      );
+      expect(ws.foodStock.firstWhere((s) => s.id == 'stk-rice').quantity, initialQty + 80);
+
+      final dummyLogo = Uint8List.fromList(<int>[137, 80, 78, 71]);
+      ws.customizePitchIdentity(name: 'Marian Girls High', logoBytes: dummyLogo);
+      expect(ShulePdfService.activeLogoBytes, dummyLogo);
+      expect(ShuleLogoMark.customLogoBytes, dummyLogo);
+      ws.resetPitchIdentity();
+      expect(ShulePdfService.activeLogoBytes, isNull);
+      expect(ShuleLogoMark.customLogoBytes, isNull);
+
+      ws.addTimetableLesson(
+        'Monday',
+        (time: '15:00', subject: 'Physics Lab', teacher: 'MWL. NEEMA'),
+      );
+      expect(ws.lessonsForDay('Monday').last.subject, 'Physics Lab');
+    });
+
+    testWidgets('AI executes live school commands and Role Analytics adapts per role', (tester) async {
+      final ws = SchoolWorkspace();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: AiAssistantScreen(workspace: ws, embedded: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Kitchen Stock'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Food & Kitchen Store'), findsOneWidget);
+
+      // Role-scoped analytics for Teacher must NOT show Tuition / Fee Collection
+      final teacher = SchoolProfile.demoRoles.firstWhere((r) => r.role == 'TEACHER');
+      ws.setActiveStaff(teacher);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: AnalyticsScreen(workspace: ws),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ACADEMIC ANALYTICS · TEACHER SCOPE'), findsOneWidget);
+      expect(find.text('Fee Collection'), findsNothing);
     });
   });
 }

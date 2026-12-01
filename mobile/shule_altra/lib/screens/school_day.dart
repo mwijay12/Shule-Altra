@@ -44,11 +44,23 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   String _selectedClass = 'Form 4';
   String _selectedDay = 'Monday';
   String _ledgerFilter = 'All';
+  String _attendanceQuery = '';
+  String _attendanceStream = 'All';
+  String _attendanceStatusFilter = 'All';
+  String _attendanceSession = 'Morning 07:30';
+  bool _myTimetableOnly = false;
+  final TextEditingController _attendanceSearchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _tab = widget.initialTab;
+  }
+
+  @override
+  void dispose() {
+    _attendanceSearchCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -177,85 +189,186 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
 
   Widget _buildAttendance(BuildContext context, ShuleTokens tokens) {
     final activeClass = _selectedClass;
-    final classLearners = activeClass == 'All'
-        ? widget.workspace.learners
-        : widget.workspace.learners.where((l) => l.className == activeClass).toList();
+    final classLearners = (activeClass == 'All'
+            ? widget.workspace.learners
+            : widget.workspace.learners.where((l) => l.className == activeClass))
+        .where((l) {
+      if (_attendanceStream != 'All' && l.stream != _attendanceStream) {
+        return false;
+      }
+      if (_attendanceStatusFilter != 'All' &&
+          widget.workspace.attendanceFor(l.id) != _attendanceStatusFilter) {
+        return false;
+      }
+      if (_attendanceQuery.isNotEmpty) {
+        final q = _attendanceQuery.toLowerCase();
+        if (!l.name.toLowerCase().contains(q) && !l.id.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShuleGlassCard(
-          glowCorner: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${widget.workspace.attendanceRate.toStringAsFixed(1)}%',
-                      label: 'Presence',
-                    ),
+        ShuleArtSurface(
+          motif: CardArtMotif.orbits,
+          child: ShuleGlassCard(
+            glowCorner: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final sess in const [
+                        'Morning 07:30',
+                        'Afternoon 14:00',
+                        'Evening Prep',
+                      ]) ...[
+                        ChoicePill(
+                          label: sess,
+                          compact: true,
+                          selected: _attendanceSession == sess,
+                          onSelected: () => setState(() => _attendanceSession = sess),
+                        ),
+                        const SizedBox(width: Space.xs),
+                      ],
+                    ],
                   ),
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${widget.workspace.presentCount}',
-                      label: 'Present',
-                    ),
-                  ),
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${widget.workspace.absentCount}',
-                      label: 'Absent',
-                      caption: '${widget.workspace.lateCount} late',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: Space.md),
-              Wrap(
-                spacing: Space.sm,
-                runSpacing: Space.sm,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () {
-                      widget.workspace.markClassPresent(activeClass);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Marked all $activeClass learners present.')),
-                      );
-                    },
-                    icon: const Icon(Icons.done_all_rounded, size: 18),
-                    label: Text('Mark $activeClass present'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => ShulePdfService.printDocument(
-                      name: 'Attendance_${activeClass.replaceAll(' ', '_')}.pdf',
-                      build: () => ShulePdfService.buildClassRegisterPdf(
-                        title: '$activeClass Attendance Sheet',
-                        learners: classLearners,
-                        attendanceOf: widget.workspace.attendanceFor,
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: MetricBlock(
+                        value: '${widget.workspace.attendanceRate.toStringAsFixed(1)}%',
+                        label: 'Presence',
                       ),
                     ),
-                    icon: const Icon(Icons.print_rounded, size: 18),
-                    label: const Text('Print sheet'),
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: MetricBlock(
+                        value: '${widget.workspace.presentCount}',
+                        label: 'Present',
+                      ),
+                    ),
+                    Expanded(
+                      child: MetricBlock(
+                        value: '${widget.workspace.absentCount}',
+                        label: 'Absent',
+                        caption: '${widget.workspace.lateCount} late',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.sm,
+                  runSpacing: Space.sm,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () {
+                        widget.workspace.markClassPresent(activeClass);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Marked all $activeClass learners present ($_attendanceSession).',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.done_all_rounded, size: 18),
+                      label: Text('Mark $activeClass present'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => ShulePdfService.printDocument(
+                        name: 'Attendance_${activeClass.replaceAll(' ', '_')}.pdf',
+                        build: () => ShulePdfService.buildClassRegisterPdf(
+                          title: '$activeClass Attendance ($_attendanceSession)',
+                          learners: classLearners,
+                          attendanceOf: widget.workspace.attendanceFor,
+                        ),
+                      ),
+                      icon: const Icon(Icons.print_rounded, size: 18),
+                      label: const Text('Print sheet'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        TextField(
+          controller: _attendanceSearchCtrl,
+          onChanged: (v) => setState(() => _attendanceQuery = v.trim()),
+          decoration: InputDecoration(
+            hintText: 'Search learner name or admission ID (500+ ready)…',
+            prefixIcon: Icon(Icons.search_rounded, color: tokens.inkMuted),
+            suffixIcon: _attendanceQuery.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Clear',
+                    onPressed: () {
+                      _attendanceSearchCtrl.clear();
+                      setState(() => _attendanceQuery = '');
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  )
+                : null,
+          ),
+        ),
+        const SizedBox(height: Space.sm),
+        _classBar(includeAll: true),
+        const SizedBox(height: Space.xs),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final st in const ['All', 'A', 'B']) ...[
+                ChoicePill(
+                  label: st == 'All' ? 'All Streams' : 'Stream $st',
+                  compact: true,
+                  selected: _attendanceStream == st,
+                  onSelected: () => setState(() => _attendanceStream = st),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
+              const SizedBox(width: Space.xs),
+              for (final status in const ['All', 'Absent', 'Late', 'Present']) ...[
+                ChoicePill(
+                  label: status == 'All' ? 'All Status' : status,
+                  compact: true,
+                  selected: _attendanceStatusFilter == status,
+                  onSelected: () => setState(() => _attendanceStatusFilter = status),
+                ),
+                const SizedBox(width: Space.xs),
+              ],
             ],
           ),
         ),
         const SizedBox(height: Space.md),
-        _classBar(includeAll: true),
-        const SizedBox(height: Space.md),
-        SectionHead(title: '$activeClass Roll Call', trailing: '${classLearners.length} learners'),
+        SectionHead(
+          title: '$activeClass Roll Call',
+          trailing: '${classLearners.length} learners',
+        ),
         const SizedBox(height: Space.sm),
-        for (final learner in classLearners) ...[
-          _AttendanceTile(
-            learner: learner,
-            status: widget.workspace.attendanceFor(learner.id),
-            onStatus: (next) => widget.workspace.setAttendance(learner.id, next),
-          ),
-          const SizedBox(height: Space.sm),
-        ],
+        if (classLearners.isEmpty)
+          ShuleGlassCard(
+            child: Text(
+              'No learners match this roll call filter.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          )
+        else
+          for (final learner in classLearners) ...[
+            _AttendanceTile(
+              learner: learner,
+              status: widget.workspace.attendanceFor(learner.id),
+              onStatus: (next) => widget.workspace.setAttendance(learner.id, next),
+            ),
+            const SizedBox(height: Space.sm),
+          ],
       ],
     );
   }
@@ -549,6 +662,37 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
     );
   }
 
+  /// Parses pasted Excel / CSV / TSV rows (`ALT-2026-001, 78` or `FARAJA SHAYO\t84`)
+  /// against [classLearners] so teachers can import 500+ marks in one tap.
+  Map<String, int> _parseSpreadsheetMarks(String raw, List<Learner> classLearners) {
+    final byId = <String, Learner>{
+      for (final l in classLearners) l.id.toUpperCase(): l,
+    };
+    final result = <String, int>{};
+    for (final line in raw.split(RegExp(r'\r?\n'))) {
+      final clean = line.trim();
+      if (clean.isEmpty) continue;
+      final parts = clean.split(RegExp(r'[,;\t]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      if (parts.length < 2) continue;
+      final scoreVal = int.tryParse(parts.last.replaceAll('%', '').trim());
+      if (scoreVal == null) continue;
+      final key = parts.first.toUpperCase();
+      Learner? matched = byId[key];
+      if (matched == null) {
+        for (final l in classLearners) {
+          if (l.name.toUpperCase().contains(key) || l.id.toUpperCase() == key) {
+            matched = l;
+            break;
+          }
+        }
+      }
+      if (matched != null) {
+        result[matched.id] = scoreVal.clamp(0, 100);
+      }
+    }
+    return result;
+  }
+
   void _openMarkEntrySheet(
     BuildContext context,
     String activeClass,
@@ -557,14 +701,30 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   }) {
     if (classLearners.isEmpty) return;
     final tokens = ShuleTokens.of(context);
-    var selectedLearner = classLearners.first;
-    var selectedSubject =
-        (initialSubject != null && NectaGrading.subjects.contains(initialSubject))
-            ? initialSubject
-            : NectaGrading.subjects.first;
-    final initialScore =
-        widget.workspace.scoresFor(selectedLearner.id)[selectedSubject] ?? 72;
-    final scoreCtrl = TextEditingController(text: '$initialScore');
+    final allowedSubjects = widget.workspace.allowedTeacherSubjects;
+    final defaultSubject = (initialSubject != null &&
+            NectaGrading.subjects.contains(initialSubject) &&
+            allowedSubjects.contains(initialSubject))
+        ? initialSubject
+        : (allowedSubjects.isNotEmpty ? allowedSubjects.first : NectaGrading.subjects.first);
+
+    var selectedSubject = defaultSubject;
+    var mode = 'roster'; // 'roster' | 'excel'
+    var streamFilter = 'All';
+    var search = '';
+    final searchCtrl = TextEditingController();
+    final csvCtrl = TextEditingController();
+    final pendingEdits = <String, int>{};
+    final rowControllers = <String, TextEditingController>{};
+
+    TextEditingController controllerFor(String learnerId, String subject) {
+      final key = '$learnerId|$subject';
+      return rowControllers.putIfAbsent(key, () {
+        final existing = pendingEdits[learnerId] ??
+            widget.workspace.scoresFor(learnerId)[subject];
+        return TextEditingController(text: existing != null ? '$existing' : '');
+      });
+    }
 
     showModalBottomSheet<void>(
       context: context,
@@ -573,11 +733,24 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final parsed = int.tryParse(scoreCtrl.text.trim());
-          final validScore = parsed != null ? parsed.clamp(0, 100) : null;
-          final liveGrade =
-              validScore != null ? NectaGrading.gradeLetter(validScore) : '–';
+          final isAcademic = widget.workspace.isAcademicMaster;
+          final filteredLearners = classLearners.where((l) {
+            if (streamFilter != 'All' && l.stream != streamFilter) return false;
+            if (search.isNotEmpty) {
+              final q = search.toLowerCase();
+              if (!l.name.toLowerCase().contains(q) &&
+                  !l.id.toLowerCase().contains(q)) {
+                return false;
+              }
+            }
+            return true;
+          }).toList();
+          final parsedCsv = mode == 'excel'
+              ? _parseSpreadsheetMarks(csvCtrl.text, classLearners)
+              : const <String, int>{};
+
           return Container(
+            height: MediaQuery.sizeOf(ctx).height * 0.88,
             decoration: BoxDecoration(
               color: tokens.canvas,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
@@ -587,150 +760,320 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               Space.lg,
               Space.md,
               Space.lg,
-              MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+              MediaQuery.of(ctx).viewInsets.bottom + Space.md,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: tokens.border,
-                        borderRadius: BorderRadius.circular(Corners.pill),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.border,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$activeClass Gradebook (${classLearners.length})',
+                            style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          Text(
+                            '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Academic Master (All Subjects)' : 'Subject Teacher Scope'}',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: Space.md),
-                  Text(
-                    'Enter $activeClass Marks',
-                    style: Theme.of(ctx).textTheme.headlineSmall,
-                  ),
-                  Text(
-                    '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} ${widget.workspace.activeAcademicYear} · Syncs live to Web & Mobile',
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: Space.md),
-                  Text('Learner', style: Theme.of(ctx).textTheme.labelMedium),
-                  const SizedBox(height: Space.xs),
-                  SizedBox(
-                    height: 40,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: classLearners.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
-                      itemBuilder: (_, idx) {
-                        final l = classLearners[idx];
-                        return ChoicePill(
-                          label: l.name,
-                          compact: true,
-                          selected: selectedLearner.id == l.id,
-                          onSelected: () {
-                            final existing =
-                                widget.workspace.scoresFor(l.id)[selectedSubject];
-                            setModalState(() {
-                              selectedLearner = l;
-                              if (existing != null) {
-                                scoreCtrl.text = '$existing';
-                              }
-                            });
-                          },
-                        );
-                      },
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded),
                     ),
-                  ),
-                  const SizedBox(height: Space.md),
-                  Text('Subject', style: Theme.of(ctx).textTheme.labelMedium),
-                  const SizedBox(height: Space.xs),
-                  Wrap(
-                    spacing: Space.xs,
-                    runSpacing: Space.xs,
-                    children: [
-                      for (final subject in NectaGrading.subjects)
-                        ChoicePill(
-                          label: subject,
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                // Mode switch: Fast Vertical 500+ Roster vs Excel/CSV Paste
+                Row(
+                  children: [
+                    ChoicePill(
+                      label: 'Roster List (Swipe)',
+                      compact: true,
+                      selected: mode == 'roster',
+                      onSelected: () => setModalState(() => mode = 'roster'),
+                    ),
+                    const SizedBox(width: Space.xs),
+                    ChoicePill(
+                      label: 'Excel / CSV Import',
+                      compact: true,
+                      selected: mode == 'excel',
+                      onSelected: () => setModalState(() => mode = 'excel'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                // Subject selector respecting Subject Teacher vs Academic Master permissions
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: NectaGrading.subjects.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
+                    itemBuilder: (_, idx) {
+                      final subj = NectaGrading.subjects[idx];
+                      final allowed = widget.workspace.canEditSubjectFor(activeClass, subj);
+                      return Opacity(
+                        opacity: allowed ? 1.0 : 0.45,
+                        child: ChoicePill(
+                          label: allowed ? subj : '$subj (Locked)',
                           compact: true,
-                          selected: selectedSubject == subject,
+                          selected: selectedSubject == subj,
                           onSelected: () {
-                            final existing = widget.workspace
-                                .scoresFor(selectedLearner.id)[subject];
+                            if (!allowed) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Only $subj subject teacher or Academic Master can edit $subj marks.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             setModalState(() {
-                              selectedSubject = subject;
-                              if (existing != null) {
-                                scoreCtrl.text = '$existing';
-                              }
+                              selectedSubject = subj;
+                              pendingEdits.clear();
+                              rowControllers.clear();
                             });
                           },
                         ),
-                    ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: Space.md),
+                ),
+                const SizedBox(height: Space.sm),
+                if (mode == 'roster') ...[
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
-                          controller: scoreCtrl,
-                          keyboardType: TextInputType.number,
-                          onChanged: (_) => setModalState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Score (0 – 100)',
-                            suffixText: '%',
+                          controller: searchCtrl,
+                          onChanged: (v) => setModalState(() => search = v.trim()),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Search learner or ALT-2026-…',
+                            prefixIcon: Icon(Icons.search_rounded, size: 18, color: tokens.inkMuted),
                           ),
                         ),
                       ),
-                      const SizedBox(width: Space.md),
-                      Container(
-                        width: 64,
-                        height: 54,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: tokens.blueWash,
-                          borderRadius: BorderRadius.circular(Corners.field),
-                          border: Border.all(color: tokens.primary.withValues(alpha: 0.3)),
+                      const SizedBox(width: Space.xs),
+                      for (final st in const ['All', 'A', 'B']) ...[
+                        ChoicePill(
+                          label: st,
+                          compact: true,
+                          selected: streamFilter == st,
+                          onSelected: () => setModalState(() => streamFilter = st),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              liveGrade,
-                              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                                    color: tokens.blueInk,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                            Text('NECTA', style: Theme.of(ctx).textTheme.labelSmall),
-                          ],
-                        ),
-                      ),
+                        if (st != 'B') const SizedBox(width: 4),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: Space.md),
+                  const SizedBox(height: Space.sm),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filteredLearners.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 6),
+                      itemBuilder: (_, idx) {
+                        final learner = filteredLearners[idx];
+                        final ctrl = controllerFor(learner.id, selectedSubject);
+                        final val = int.tryParse(ctrl.text.trim());
+                        final valid = val?.clamp(0, 100);
+                        final grade = valid != null ? NectaGrading.gradeLetter(valid) : '–';
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.md,
+                            vertical: Space.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.surface,
+                            borderRadius: BorderRadius.circular(Corners.field),
+                            border: Border.all(
+                              color: pendingEdits.containsKey(learner.id)
+                                  ? tokens.primary
+                                  : tokens.border,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      learner.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(ctx).textTheme.titleSmall,
+                                    ),
+                                    Text(
+                                      '${learner.id} · Stream ${learner.stream}',
+                                      style: Theme.of(ctx).textTheme.labelSmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: Space.sm),
+                              SizedBox(
+                                width: 66,
+                                child: TextField(
+                                  controller: ctrl,
+                                  keyboardType: TextInputType.number,
+                                  textAlign: TextAlign.center,
+                                  onChanged: (raw) {
+                                    final parsed = int.tryParse(raw.trim());
+                                    setModalState(() {
+                                      if (parsed != null) {
+                                        pendingEdits[learner.id] = parsed.clamp(0, 100);
+                                      }
+                                    });
+                                  },
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    hintText: '0-100',
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: Space.xs),
+                              Container(
+                                width: 32,
+                                height: 32,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: tokens.blueWash,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  grade,
+                                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                                        color: tokens.blueInk,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
                   FilledButton.icon(
-                    onPressed: validScore == null
+                    onPressed: pendingEdits.isEmpty
                         ? null
                         : () {
-                            widget.workspace.updateScore(
-                              selectedLearner.id,
-                              selectedSubject,
-                              validScore,
+                            final saved = widget.workspace.bulkUpdateScores(
+                              subject: selectedSubject,
+                              scoresByLearnerId: pendingEdits,
                             );
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Saved ${selectedLearner.name} · $selectedSubject $validScore% ($liveGrade)',
+                                  'Saved $saved $selectedSubject marks ($activeClass) — synced live!',
                                 ),
                               ),
                             );
                           },
                     icon: const Icon(Icons.save_rounded, size: 18),
-                    label: const Text('Save Score'),
+                    label: Text(
+                      pendingEdits.isEmpty
+                          ? 'Edit scores above to save'
+                          : 'Save ${pendingEdits.length} $selectedSubject Marks',
+                    ),
+                  ),
+                ] else ...[
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Paste columns directly from Excel or Google Sheets (Admission ID or Student Name, followed by Score 0–100):',
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: Space.xs),
+                          TextField(
+                            controller: csvCtrl,
+                            maxLines: 8,
+                            onChanged: (_) => setModalState(() {}),
+                            decoration: InputDecoration(
+                              hintText:
+                                  '${classLearners.first.id}, 82\n${classLearners.length > 1 ? classLearners[1].id : 'ALT-2026-002'}, 74',
+                            ),
+                          ),
+                          const SizedBox(height: Space.sm),
+                          ShuleGlassCard(
+                            padding: const EdgeInsets.all(Space.md),
+                            child: Row(
+                              children: [
+                                Icon(Icons.table_chart_outlined, color: tokens.primary),
+                                const SizedBox(width: Space.sm),
+                                Expanded(
+                                  child: Text(
+                                    parsedCsv.isEmpty
+                                        ? 'Paste Excel/CSV lines above to preview matched learners.'
+                                        : '${parsedCsv.length} learners matched for $selectedSubject ($activeClass). Ready to import.',
+                                    style: Theme.of(ctx).textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  FilledButton.icon(
+                    onPressed: parsedCsv.isEmpty
+                        ? null
+                        : () {
+                            final saved = widget.workspace.bulkUpdateScores(
+                              subject: selectedSubject,
+                              scoresByLearnerId: parsedCsv,
+                            );
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Imported $saved $selectedSubject marks from Excel/CSV!',
+                                ),
+                              ),
+                            );
+                          },
+                    icon: const Icon(Icons.upload_rounded, size: 18),
+                    label: Text(
+                      parsedCsv.isEmpty
+                          ? 'Import Excel / CSV Marks'
+                          : 'Import ${parsedCsv.length} Matched Marks',
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
           );
         },
@@ -894,7 +1237,18 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                       onPressed: () =>
                           _openMarkEntrySheet(context, activeClass, classLearners),
                       icon: const Icon(Icons.edit_note_rounded, size: 18),
-                      label: const Text('Enter Marks'),
+                      label: const Text('Enter / Import Marks'),
+                    ),
+                  if (widget.workspace.activeStaff.role == 'TEACHER')
+                    ChoicePill(
+                      label: widget.workspace.isAcademicMaster
+                          ? 'Academic Master (All)'
+                          : 'Subject Teacher (Mine)',
+                      compact: true,
+                      selected: widget.workspace.isAcademicMaster,
+                      onSelected: () => widget.workspace.setTeacherAcademicMasterMode(
+                        !widget.workspace.isAcademicMaster,
+                      ),
                     ),
                   if (canManageExam && session.status == 'open_entry')
                     OutlinedButton.icon(
@@ -1079,15 +1433,121 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
     );
   }
 
+  void _openAddLessonSheet(BuildContext context, String activeClass) {
+    final tokens = ShuleTokens.of(context);
+    final timeCtrl = TextEditingController(text: '14:20');
+    final teacherCtrl = TextEditingController(text: widget.workspace.activeStaff.fullName);
+    var subject = NectaGrading.subjects.first;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: tokens.border,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                Text('Add Timetable Period', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  '$activeClass · $_selectedDay',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final s in NectaGrading.subjects)
+                      ChoicePill(
+                        label: s,
+                        compact: true,
+                        selected: subject == s,
+                        onSelected: () => setModalState(() => subject = s),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: timeCtrl,
+                  decoration: const InputDecoration(labelText: 'Period Time (e.g. 14:20)'),
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: teacherCtrl,
+                  decoration: const InputDecoration(labelText: 'Subject Teacher'),
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    if (timeCtrl.text.trim().isEmpty) return;
+                    widget.workspace.addTimetableLesson(
+                      _selectedDay,
+                      (
+                        time: timeCtrl.text.trim(),
+                        subject: subject,
+                        teacher: teacherCtrl.text.trim().isNotEmpty
+                            ? teacherCtrl.text.trim()
+                            : widget.workspace.activeStaff.fullName,
+                      ),
+                    );
+                    Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Add to Timetable'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTimetable(BuildContext context, ShuleTokens tokens) {
     final activeClass = _selectedClass == 'All' ? 'Form 4' : _selectedClass;
-    final lessons = sampleTimetable[_selectedDay] ?? const [];
+    final allLessons = widget.workspace.lessonsForDay(_selectedDay);
+    final allowedSubjects = widget.workspace.allowedTeacherSubjects;
+    final lessons = _myTimetableOnly
+        ? allLessons.where((l) => allowedSubjects.any((s) => l.subject.contains(s))).toList()
+        : allLessons;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(child: _classBar()),
+            IconButton(
+              tooltip: 'Add period',
+              onPressed: () => _openAddLessonSheet(context, activeClass),
+              icon: Icon(Icons.add_circle_outline_rounded, color: tokens.blueInk),
+            ),
             IconButton(
               tooltip: 'Print class timetable PDF',
               onPressed: () => ShulePdfService.printDocument(
@@ -1114,6 +1574,13 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                 ),
                 const SizedBox(width: Space.xs),
               ],
+              const SizedBox(width: Space.xs),
+              ChoicePill(
+                label: 'My Subjects',
+                compact: true,
+                selected: _myTimetableOnly,
+                onSelected: () => setState(() => _myTimetableOnly = !_myTimetableOnly),
+              ),
             ],
           ),
         ),

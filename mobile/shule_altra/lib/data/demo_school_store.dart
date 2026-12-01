@@ -14,11 +14,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../design/widgets.dart';
 import '../services/device_services.dart';
 import '../services/n8n_ai_service.dart';
 import 'demo_account.g.dart';
 import 'demo_credentials.dart';
 import 'learner.dart';
+import 'sample_timetable.dart';
 import 'school_repository.dart';
 
 enum SyncStatus { demo, synced, syncing, offline, error }
@@ -287,14 +289,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: true,
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Hostel wings, boarders, roll call & emergency guardian contacts only',
+            summary: 'Hostel wings, boarders, roll call & boarding analytics only',
           ),
         'TRANSPORT' => const RoleAccess(
             role: 'TRANSPORT',
@@ -305,14 +307,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: false,
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Bus corridors, day riders, pickup contacts & manifests only',
+            summary: 'Bus corridors, boarding checklists, manifests & route analytics only',
           ),
         'TEACHER' => const RoleAccess(
             role: 'TEACHER',
@@ -323,14 +325,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: true,
             canPrintReportCards: true,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'NECTA academics, attendance, timetable & report cards only',
+            summary: 'NECTA academics, duties, attendance, timetable & academic analytics only',
           ),
         'BURSAR' => const RoleAccess(
             role: 'BURSAR',
@@ -366,7 +368,7 @@ class RoleAccess {
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Canteen POS checkout, student meal cards & daily basket sales only',
+            summary: 'School food store, cooking gas/mkaa, suppliers, meals & tuckshop only',
           ),
         _ => const RoleAccess(
             role: 'ADMIN',
@@ -821,6 +823,100 @@ class LearnerConductNote {
   final String timeLabel;
 }
 
+@immutable
+class FoodStockItem {
+  const FoodStockItem({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.quantity,
+    required this.unit,
+    required this.reorderThreshold,
+    required this.unitCostTzs,
+    required this.lastUpdated,
+  });
+
+  final String id;
+  final String name;
+  final String category; // 'Grain' | 'Fuel' | 'Oil & Spices' | 'Produce'
+  final double quantity;
+  final String unit; // 'kg' | 'Litres' | 'Cylinders' | 'Bags'
+  final double reorderThreshold;
+  final double unitCostTzs;
+  final String lastUpdated;
+
+  bool get isLowStock => quantity <= reorderThreshold;
+
+  FoodStockItem copyWith({double? quantity, String? lastUpdated}) => FoodStockItem(
+        id: id,
+        name: name,
+        category: category,
+        quantity: quantity ?? this.quantity,
+        unit: unit,
+        reorderThreshold: reorderThreshold,
+        unitCostTzs: unitCostTzs,
+        lastUpdated: lastUpdated ?? this.lastUpdated,
+      );
+}
+
+@immutable
+class FoodSupplierDelivery {
+  const FoodSupplierDelivery({
+    required this.id,
+    required this.supplierName,
+    required this.supplierPhone,
+    required this.itemName,
+    required this.quantity,
+    required this.unit,
+    required this.totalCostTzs,
+    required this.status,
+    required this.dateLabel,
+  });
+
+  final String id;
+  final String supplierName;
+  final String supplierPhone;
+  final String itemName;
+  final double quantity;
+  final String unit;
+  final double totalCostTzs;
+  final String status; // 'Paid' | 'Pending Invoice'
+  final String dateLabel;
+
+  FoodSupplierDelivery copyWith({String? status}) => FoodSupplierDelivery(
+        id: id,
+        supplierName: supplierName,
+        supplierPhone: supplierPhone,
+        itemName: itemName,
+        quantity: quantity,
+        unit: unit,
+        totalCostTzs: totalCostTzs,
+        status: status ?? this.status,
+        dateLabel: dateLabel,
+      );
+}
+
+@immutable
+class MealServiceLog {
+  const MealServiceLog({
+    required this.id,
+    required this.meal,
+    required this.menu,
+    required this.servedCount,
+    required this.expectedCount,
+    required this.dateLabel,
+    required this.recordedBy,
+  });
+
+  final String id;
+  final String meal; // 'Breakfast' | 'Lunch' | 'Dinner'
+  final String menu;
+  final int servedCount;
+  final int expectedCount;
+  final String dateLabel;
+  final String recordedBy;
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -950,10 +1046,10 @@ abstract final class SchoolProfile {
       email: 'canteen@shule.pro',
       fullName: 'MARIAM HASSAN',
       role: 'CANTEEN',
-      label: 'Canteen',
-      title: 'Canteen Manager',
-      department: 'Catering & POS',
-      scope: 'Student cards · Baskets · Daily sales',
+      label: 'Food & Kitchen',
+      title: 'Food & Kitchen Manager',
+      department: 'Food, Store & Catering',
+      scope: 'Dry store · Gas & Mkaa · Suppliers · Meals',
     ),
   ];
 
@@ -1061,6 +1157,12 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<TodLogEntry> _todLogs = <TodLogEntry>[];
   final List<LearnerConductNote> _conductNotes = <LearnerConductNote>[];
   final Map<String, String> _classTeacherRemarks = <String, String>{};
+  final List<FoodStockItem> _foodStock = <FoodStockItem>[];
+  final List<FoodSupplierDelivery> _foodDeliveries = <FoodSupplierDelivery>[];
+  final List<MealServiceLog> _mealLogs = <MealServiceLog>[];
+  final Map<String, String> _busBoarding = <String, String>{};
+  final Map<String, String> _routeTripStatus = <String, String>{};
+  final Map<String, List<SampleLesson>> _timetableByDay = <String, List<SampleLesson>>{};
   LibraryItem? _aiPaperContext;
   String _activeTerm = 'Term 2';
   String _activeExamType = 'Annual';
@@ -1069,6 +1171,8 @@ class SchoolWorkspace extends ChangeNotifier {
   String _sandboxVisitorName = '';
   String _sandboxVisitorEmail = '';
   bool _isPitchCustomized = false;
+  Uint8List? _customLogoBytes;
+  bool _teacherIsAcademicMaster = false;
 
   SchoolRepository? _liveRepo;
   SyncStatus _syncStatus = SyncStatus.demo;
@@ -1120,11 +1224,43 @@ class SchoolWorkspace extends ChangeNotifier {
   List<SchoolClub> get clubs => List.unmodifiable(_clubs);
   List<TodLogEntry> get todLogs => List.unmodifiable(_todLogs);
   List<LearnerConductNote> get conductNotes => List.unmodifiable(_conductNotes);
+  List<FoodStockItem> get foodStock => List.unmodifiable(_foodStock);
+  List<FoodSupplierDelivery> get foodDeliveries => List.unmodifiable(_foodDeliveries);
+  List<MealServiceLog> get mealLogs => List.unmodifiable(_mealLogs);
+  int get lowFoodStockCount => _foodStock.where((s) => s.isLowStock).length;
+  double get totalFoodSpendTzs =>
+      _foodDeliveries.fold<double>(0, (sum, d) => sum + d.totalCostTzs);
+  double get pendingFoodInvoicesTzs => _foodDeliveries
+      .where((d) => d.status != 'Paid')
+      .fold<double>(0, (sum, d) => sum + d.totalCostTzs);
   LibraryItem? get aiPaperContext => _aiPaperContext;
   bool get isSandboxTester => _isSandboxTester;
   String get sandboxVisitorName => _sandboxVisitorName;
   String get sandboxVisitorEmail => _sandboxVisitorEmail;
   bool get isPitchCustomized => _isPitchCustomized;
+  Uint8List? get customLogoBytes => _customLogoBytes;
+  bool get isAcademicMaster =>
+      _activeStaff.role == 'ADMIN' || _teacherIsAcademicMaster;
+
+  void setTeacherAcademicMasterMode(bool value) {
+    if (_teacherIsAcademicMaster == value) return;
+    _teacherIsAcademicMaster = value;
+    notifyListeners();
+  }
+
+  /// Subject teachers can only edit marks & attach past exams for their own
+  /// assigned subjects unless they are Admin or toggled as Academic Master.
+  bool canEditSubjectFor(String className, String subject) {
+    if (isAcademicMaster) return true;
+    if (!access.canViewAcademics) return false;
+    final assigned = teacherDutyProfile.assignedSubjects;
+    return assigned.any((s) => s.subject == subject);
+  }
+
+  Set<String> get allowedTeacherSubjects {
+    if (isAcademicMaster) return NectaGrading.subjects.toSet();
+    return teacherDutyProfile.assignedSubjects.map((s) => s.subject).toSet();
+  }
 
   TeacherDutyProfile get teacherDutyProfile {
     if (_activeStaff.role == 'TEACHER') {
@@ -1506,6 +1642,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _teachingAssignments.clear();
     _identity = SchoolIdentity.fallback;
     ShulePdfService.activeIdentity = _identity;
+    _customLogoBytes = null;
+    ShulePdfService.activeLogoBytes = null;
+    ShuleLogoMark.customLogoBytes = null;
     _isSandboxTester = false;
     _sandboxVisitorName = '';
     _sandboxVisitorEmail = '';
@@ -1548,6 +1687,12 @@ class SchoolWorkspace extends ChangeNotifier {
     _todLogs.clear();
     _conductNotes.clear();
     _classTeacherRemarks.clear();
+    _foodStock.clear();
+    _foodDeliveries.clear();
+    _mealLogs.clear();
+    _busBoarding.clear();
+    _routeTripStatus.clear();
+    _timetableByDay.clear();
     _aiPaperContext = null;
     _seenAnnouncementIds.clear();
     _announcementsInitialized = false;
@@ -2084,8 +2229,8 @@ class SchoolWorkspace extends ChangeNotifier {
     }
   }
 
-  /// 5-Minute White-Label Pitch Studio: swaps school branding locally on the
-  /// device (including printed PDF Report Cards & Fee Receipts!) without
+  /// 5-Minute White-Label Pitch Studio: swaps school branding & logo locally on
+  /// the device (including printed PDF Report Cards & Fee Receipts!) without
   /// touching live Firestore data.
   void customizePitchIdentity({
     required String name,
@@ -2093,6 +2238,7 @@ class SchoolWorkspace extends ChangeNotifier {
     String? district,
     String? region,
     String? centerId,
+    Uint8List? logoBytes,
   }) {
     final cleanName = name.trim();
     if (cleanName.isEmpty) return;
@@ -2107,18 +2253,225 @@ class SchoolWorkspace extends ChangeNotifier {
       contactPhone: _identity.contactPhone,
       centerId: (centerId != null && centerId.trim().isNotEmpty) ? centerId.trim() : _identity.centerId,
     );
+    if (logoBytes != null && logoBytes.isNotEmpty) {
+      _customLogoBytes = logoBytes;
+      ShulePdfService.activeLogoBytes = logoBytes;
+      ShuleLogoMark.customLogoBytes = logoBytes;
+    }
     ShulePdfService.activeIdentity = _identity;
     _isPitchCustomized = true;
     _logAudit('White-Label Pitch Preview', '${_identity.shortName} (${_identity.locationLabel})');
     notifyListeners();
   }
 
-  /// Restores default Shule Altra identity after a white-label pitch demo.
+  /// Restores default Shule Altra identity & logo after a white-label pitch demo.
   void resetPitchIdentity() {
     _identity = SchoolIdentity.fallback;
     ShulePdfService.activeIdentity = _identity;
+    _customLogoBytes = null;
+    ShulePdfService.activeLogoBytes = null;
+    ShuleLogoMark.customLogoBytes = null;
     _isPitchCustomized = false;
     notifyListeners();
+  }
+
+  /// Batch-saves marks across many learners (500+ roster scroll or Excel/CSV import).
+  int bulkUpdateScores({
+    required String subject,
+    required Map<String, int> scoresByLearnerId,
+  }) {
+    if (isActiveExamLocked && !isActualAdmin) return 0;
+    var updated = 0;
+    for (final entry in scoresByLearnerId.entries) {
+      final idx = _learners.indexWhere((l) => l.id == entry.key);
+      if (idx == -1) continue;
+      final student = _learners[idx];
+      if (!canEditSubjectFor(student.className, subject)) continue;
+      final clamped = entry.value.clamp(0, 100);
+      final current = Map<String, int>.from(_scores[student.id] ?? const <String, int>{});
+      current[subject] = clamped;
+      _scores[student.id] = current;
+      updated++;
+      _runLiveWrite(
+        (repo) => repo.recordGrade(
+          studentId: student.id,
+          studentName: student.name,
+          className: student.className,
+          subject: subject,
+          score: clamped,
+          term: _activeTerm,
+          examType: _activeExamType,
+          academicYear: _activeAcademicYear,
+          recordedBy: _activeStaff.fullName,
+          recordedByUid: _activeStaff.uid,
+        ),
+      );
+    }
+    if (updated > 0) {
+      _logAudit('Bulk-imported $subject marks', '$updated learners ($_activeTerm · $_activeExamType)');
+      notifyListeners();
+    }
+    return updated;
+  }
+
+  /// Simple practical Transport boarding checklist (no complex GPS tracking).
+  String busBoardingFor(String learnerId) => _busBoarding[learnerId] ?? 'Boarded';
+
+  void setBusBoarding(String learnerId, String status) {
+    _busBoarding[learnerId] = status;
+    _logAudit('Bus boarding status ($status)', learnerId);
+    notifyListeners();
+  }
+
+  String routeTripStatusFor(String routeName) =>
+      _routeTripStatus[routeName] ?? 'At School';
+
+  void setRouteTripStatus(String routeName, String status) {
+    _routeTripStatus[routeName] = status;
+    _logAudit('Updated bus route status', '$routeName -> $status');
+    notifyListeners();
+  }
+
+  /// Food & Kitchen store, fuel (Gas/Mkaa), suppliers, and daily meals logic.
+  void issueFoodStock({
+    required String stockId,
+    required double amount,
+    required String mealLabel,
+  }) {
+    final idx = _foodStock.indexWhere((s) => s.id == stockId);
+    if (idx == -1 || amount <= 0) return;
+    final item = _foodStock[idx];
+    final nextQty = (item.quantity - amount).clamp(0.0, double.infinity);
+    _foodStock[idx] = item.copyWith(quantity: nextQty, lastUpdated: 'Just now');
+    _logAudit('Issued kitchen stock', '${amount.toStringAsFixed(1)} ${item.unit} ${item.name} ($mealLabel)');
+    notifyListeners();
+  }
+
+  void recordFoodDelivery({
+    required String supplierName,
+    required String supplierPhone,
+    required String itemName,
+    required double quantity,
+    required String unit,
+    required double totalCostTzs,
+    String status = 'Paid',
+    String category = 'Grain',
+  }) {
+    if (supplierName.trim().isEmpty || itemName.trim().isEmpty || quantity <= 0) return;
+    _foodDeliveries.insert(
+      0,
+      FoodSupplierDelivery(
+        id: 'del-${DateTime.now().millisecondsSinceEpoch}',
+        supplierName: supplierName.trim(),
+        supplierPhone: supplierPhone.trim(),
+        itemName: itemName.trim(),
+        quantity: quantity,
+        unit: unit,
+        totalCostTzs: totalCostTzs,
+        status: status,
+        dateLabel: 'Today',
+      ),
+    );
+    final matchIdx = _foodStock.indexWhere(
+      (s) => s.name.toLowerCase().contains(itemName.trim().toLowerCase()) ||
+          itemName.trim().toLowerCase().contains(s.name.split(' ').first.toLowerCase()),
+    );
+    if (matchIdx != -1) {
+      final existing = _foodStock[matchIdx];
+      _foodStock[matchIdx] = existing.copyWith(
+        quantity: existing.quantity + quantity,
+        lastUpdated: 'Today',
+      );
+    } else {
+      _foodStock.insert(
+        0,
+        FoodStockItem(
+          id: 'stk-${DateTime.now().millisecondsSinceEpoch}',
+          name: itemName.trim(),
+          category: category,
+          quantity: quantity,
+          unit: unit,
+          reorderThreshold: (quantity * 0.25).clamp(1.0, 100.0),
+          unitCostTzs: quantity > 0 ? totalCostTzs / quantity : totalCostTzs,
+          lastUpdated: 'Today',
+        ),
+      );
+    }
+    _logAudit('Recorded food supplier delivery', '$supplierName · ${quantity.toStringAsFixed(0)} $unit $itemName');
+    notifyListeners();
+  }
+
+  void markDeliveryPaid(String deliveryId) {
+    final idx = _foodDeliveries.indexWhere((d) => d.id == deliveryId);
+    if (idx == -1) return;
+    _foodDeliveries[idx] = _foodDeliveries[idx].copyWith(status: 'Paid');
+    _logAudit('Settled food supplier invoice', _foodDeliveries[idx].supplierName);
+    notifyListeners();
+  }
+
+  void recordMealService({
+    required String meal,
+    required String menu,
+    required int servedCount,
+    int? expectedCount,
+  }) {
+    _mealLogs.insert(
+      0,
+      MealServiceLog(
+        id: 'meal-${DateTime.now().millisecondsSinceEpoch}',
+        meal: meal,
+        menu: menu.trim().isNotEmpty ? menu.trim() : 'Standard school meal',
+        servedCount: servedCount,
+        expectedCount: expectedCount ?? _learners.length,
+        dateLabel: 'Today',
+        recordedBy: _activeStaff.fullName,
+      ),
+    );
+    _logAudit('Recorded meal service', '$meal · $servedCount plates ($menu)');
+    notifyListeners();
+  }
+
+  /// Timetable lessons (seeded from sampleTimetable + editable per school).
+  List<SampleLesson> lessonsForDay(String day) {
+    final list = _timetableByDay[day];
+    if (list != null) return List.unmodifiable(list);
+    return sampleTimetable[day] ?? const <SampleLesson>[];
+  }
+
+  void addTimetableLesson(String day, SampleLesson slot) {
+    final current = List<SampleLesson>.of(lessonsForDay(day));
+    current.add(slot);
+    _timetableByDay[day] = current;
+    _logAudit('Added timetable slot', '$day · ${slot.time} ${slot.subject} (${slot.teacher})');
+    notifyListeners();
+  }
+
+  /// Builds a concise, RBAC-safe live operational snapshot fed directly into
+  /// Shule Altra AI (replacing the old separate Shule Guide screen).
+  String buildAiSchoolContext() {
+    final buf = StringBuffer()
+      ..writeln('School: ${_identity.shortName} (${_identity.locationLabel}, Centre ${_identity.centerId})')
+      ..writeln('Staff Role: ${_activeStaff.label} (${_activeStaff.role} · ${_activeStaff.department})')
+      ..writeln('Register: ${_learners.length} learners ($boarderCount boarders, $dayScholarCount day). Attendance today: ${attendanceRate.toStringAsFixed(1)}% ($presentCount present, $lateCount late, $absentCount absent).');
+    if (access.canViewAcademics) {
+      final f4Gpa = classGpaFor('Form 4');
+      final f4Divs = divisionCountsFor('Form 4');
+      buf.writeln('Academics ($_activeTerm $_activeExamType $_activeAcademicYear · ${activeExamSession.status}): Form 4 GPA ${f4Gpa.toStringAsFixed(4)}, Div I=${f4Divs['I']}, II=${f4Divs['II']}, III=${f4Divs['III']}, IV=${f4Divs['IV']}, 0=${f4Divs['0']}. Maktaba resources: ${_libraryItems.length}. Clubs: ${_clubs.length}. TOD logs: ${_todLogs.length}.');
+    }
+    if (access.canViewFinance) {
+      buf.writeln('Finance: Collected TZS ${totalCollectedFees.round()}, Outstanding TZS ${totalOutstandingFees.round()} (${feeCollectionRate.toStringAsFixed(1)}%), $learnersWithBalanceCount learners with balance, $pendingReceiptCount pending receipts, $disputedReceiptCount disputed.');
+    }
+    if (access.canViewCanteen) {
+      final lowItems = _foodStock.where((s) => s.isLowStock).map((s) => '${s.name} (${s.quantity.toStringAsFixed(0)} ${s.unit})').join(', ');
+      buf.writeln('Food & Kitchen: ${_foodStock.length} staples tracked, $lowFoodStockCount low-stock alerts${lowItems.isNotEmpty ? ' ($lowItems)' : ''}, Food supplier spend TZS ${totalFoodSpendTzs.round()}, Pending invoices TZS ${pendingFoodInvoicesTzs.round()}.');
+    }
+    if (access.canViewHostels) {
+      buf.writeln('Hostels: ${_hostels.length} wings housing $boarderCount boarders.');
+    }
+    if (access.canViewTransport) {
+      buf.writeln('Transport: ${_routes.length} bus corridors serving $dayScholarCount day riders.');
+    }
+    return buf.toString().trim();
   }
 
   /// Class Teacher Report Card remark for a learner.
@@ -3095,5 +3448,147 @@ class SchoolWorkspace extends ChangeNotifier {
         ),
       ]);
     }
+
+    // Seed realistic Tanzania Day & Boarding School Food, Kitchen & Fuel Store
+    _foodStock.addAll(const <FoodStockItem>[
+      FoodStockItem(
+        id: 'stk-rice',
+        name: 'Mchele (Grade 1 Rice)',
+        category: 'Grain',
+        quantity: 420,
+        unit: 'kg',
+        reorderThreshold: 150,
+        unitCostTzs: 2600,
+        lastUpdated: 'Today · 07:30',
+      ),
+      FoodStockItem(
+        id: 'stk-beans',
+        name: 'Maharage (Yellow Beans)',
+        category: 'Grain',
+        quantity: 185,
+        unit: 'kg',
+        reorderThreshold: 100,
+        unitCostTzs: 3100,
+        lastUpdated: 'Today · 07:30',
+      ),
+      FoodStockItem(
+        id: 'stk-sembe',
+        name: 'Unga wa Sembe (Maize Flour)',
+        category: 'Grain',
+        quantity: 310,
+        unit: 'kg',
+        reorderThreshold: 150,
+        unitCostTzs: 1650,
+        lastUpdated: 'Yesterday',
+      ),
+      FoodStockItem(
+        id: 'stk-oil',
+        name: 'Mafuta ya Kupikia (Cooking Oil)',
+        category: 'Oil & Spices',
+        quantity: 36,
+        unit: 'Litres',
+        reorderThreshold: 40,
+        unitCostTzs: 5400,
+        lastUpdated: 'Today · 10:00',
+      ),
+      FoodStockItem(
+        id: 'stk-gas',
+        name: 'Gesi ya Kupikia (LPG 38kg)',
+        category: 'Fuel',
+        quantity: 2,
+        unit: 'Cylinders',
+        reorderThreshold: 3,
+        unitCostTzs: 118000,
+        lastUpdated: 'Today · 06:45',
+      ),
+      FoodStockItem(
+        id: 'stk-mkaa',
+        name: 'Mkaa / Briquettes (Kitchen Fuel)',
+        category: 'Fuel',
+        quantity: 14,
+        unit: 'Bags',
+        reorderThreshold: 6,
+        unitCostTzs: 48000,
+        lastUpdated: '2 days ago',
+      ),
+      FoodStockItem(
+        id: 'stk-sugar',
+        name: 'Sukari (Brown Sugar)',
+        category: 'Oil & Spices',
+        quantity: 65,
+        unit: 'kg',
+        reorderThreshold: 40,
+        unitCostTzs: 3000,
+        lastUpdated: 'Yesterday',
+      ),
+    ]);
+
+    _foodDeliveries.addAll(const <FoodSupplierDelivery>[
+      FoodSupplierDelivery(
+        id: 'del-1',
+        supplierName: 'Kariakoo Grain & Cereals Ltd',
+        supplierPhone: '+255 713 442 890',
+        itemName: 'Mchele (Grade 1 Rice)',
+        quantity: 500,
+        unit: 'kg',
+        totalCostTzs: 1300000,
+        status: 'Paid',
+        dateLabel: '3 days ago',
+      ),
+      FoodSupplierDelivery(
+        id: 'del-2',
+        supplierName: 'Taifa Gas Commercial Dar',
+        supplierPhone: '+255 754 800 312',
+        itemName: 'Gesi ya Kupikia (LPG 38kg)',
+        quantity: 4,
+        unit: 'Cylinders',
+        totalCostTzs: 472000,
+        status: 'Pending Invoice',
+        dateLabel: 'Yesterday',
+      ),
+      FoodSupplierDelivery(
+        id: 'del-3',
+        supplierName: 'Morogoro Agro Beans Supply',
+        supplierPhone: '+255 786 221 904',
+        itemName: 'Maharage (Yellow Beans)',
+        quantity: 250,
+        unit: 'kg',
+        totalCostTzs: 775000,
+        status: 'Paid',
+        dateLabel: '5 days ago',
+      ),
+      FoodSupplierDelivery(
+        id: 'del-4',
+        supplierName: 'Kibaha Clean Briquettes & Mkaa',
+        supplierPhone: '+255 719 338 511',
+        itemName: 'Mkaa / Briquettes (Kitchen Fuel)',
+        quantity: 20,
+        unit: 'Bags',
+        totalCostTzs: 960000,
+        status: 'Pending Invoice',
+        dateLabel: '4 days ago',
+      ),
+    ]);
+
+    _mealLogs.addAll(<MealServiceLog>[
+      MealServiceLog(
+        id: 'meal-1',
+        meal: 'Breakfast',
+        menu: 'Uji wa Lishe / Chai ya Maziwa & Mandazi',
+        servedCount: boarderCount,
+        expectedCount: boarderCount,
+        dateLabel: 'Today · 07:10',
+        recordedBy: 'MARIAM HASSAN',
+      ),
+      MealServiceLog(
+        id: 'meal-2',
+        meal: 'Lunch',
+        menu: 'Wali Maharage, Mboga za Majani & Matunda',
+        servedCount: _learners.length - absentCount,
+        expectedCount: _learners.length,
+        dateLabel: 'Today · 13:15',
+        recordedBy: 'MARIAM HASSAN',
+      ),
+    ]);
   }
 }

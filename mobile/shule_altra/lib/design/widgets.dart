@@ -5,6 +5,8 @@
 /// themes and stops moving when the OS asks it to.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'doodles.dart';
@@ -279,6 +281,9 @@ class _AnimatedShieldPainter extends CustomPainter {
 class ShuleLogoMark extends StatelessWidget {
   const ShuleLogoMark({super.key, this.size = 40, this.radius});
 
+  /// Optional white-label school logo bytes set by the 5-Min Pitch Studio.
+  static Uint8List? customLogoBytes;
+
   final double size;
   final double? radius;
 
@@ -286,6 +291,7 @@ class ShuleLogoMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
     final corner = radius ?? (size * 0.28).clamp(10.0, 26.0);
+    final custom = customLogoBytes;
     return Container(
       width: size,
       height: size,
@@ -295,16 +301,23 @@ class ShuleLogoMark extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(corner),
-        child: Image.asset(
-          'assets/images/shule_icon.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => CustomPaint(
-            size: Size.square(size),
-            painter: const _ShuleShieldFallbackPainter(),
-          ),
-        ),
+        child: custom != null && custom.isNotEmpty
+            ? Image.memory(
+                custom,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+              )
+            : Image.asset(
+                'assets/images/shule_icon.png',
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => CustomPaint(
+                  size: Size.square(size),
+                  painter: const _ShuleShieldFallbackPainter(),
+                ),
+              ),
       ),
     );
   }
