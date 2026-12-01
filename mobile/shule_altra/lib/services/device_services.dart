@@ -1243,6 +1243,210 @@ abstract final class ShulePdfService {
     return doc.save();
   }
 
+  /// Official 4-Department End-of-Term / Form 4 Student Clearance Certificate PDF.
+  static Future<Uint8List> buildClearanceCertificatePdf({
+    required Learner learner,
+    required StudentClearanceStatus clearance,
+  }) async {
+    final doc = pw.Document();
+    final ref = _docStamp();
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _fullBleedLetterhead(
+              title: 'STUDENT CLEARANCE FORM',
+              reference: ref,
+              subtitle: 'End-of-Term / Graduation Departmental Clearance',
+            ),
+            pw.Expanded(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 20, _pageMarginH, 20),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      _ascii('${learner.name}  |  ${learner.id}  |  ${learner.className} Stream ${learner.stream} (${learner.type})'),
+                      style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _navy),
+                    ),
+                    pw.SizedBox(height: 6),
+                    pw.Text(
+                      _ascii('Overall Clearance Status: ${clearance.allCleared ? 'CLEARED FOR RELEASE / GRADUATION' : 'PENDING DEPARTMENTAL OBLIGATIONS'}'),
+                      style: pw.TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: pw.FontWeight.bold,
+                        color: clearance.allCleared ? _success : _danger,
+                      ),
+                    ),
+                    pw.SizedBox(height: 16),
+                    pw.TableHelper.fromTextArray(
+                      headerStyle: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+                      headerDecoration: pw.BoxDecoration(color: _navy),
+                      cellStyle: const pw.TextStyle(fontSize: 8.5),
+                      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                      headers: const ['Department', 'Status', 'Verification Notes', 'Sign / Stamp'],
+                      data: [
+                        [
+                          '1. Bursar & Accounts',
+                          clearance.feesCleared ? 'CLEARED' : 'PENDING',
+                          _ascii(clearance.feesCleared ? 'Zero balance (TZS 0)' : 'Balance: ${formatTzs(clearance.feeBalance)}'),
+                          '______________',
+                        ],
+                        [
+                          '2. School Library (TIE)',
+                          clearance.libraryCleared ? 'CLEARED' : 'PENDING',
+                          _ascii(clearance.libraryCleared
+                              ? 'All textbooks returned'
+                              : '${clearance.unreturnedBookCount} unreturned book(s), fines ${formatTzs(clearance.bookFineTzs)}'),
+                          '______________',
+                        ],
+                        [
+                          '3. Gate & Hostel Desk',
+                          clearance.gateCleared ? 'CLEARED' : 'OUT AT GATE',
+                          clearance.gateCleared ? 'No open gate pass' : 'Active gate pass still open',
+                          '______________',
+                        ],
+                        [
+                          '4. Discipline & Conduct',
+                          clearance.conductCleared ? 'CLEARED' : 'REVIEW',
+                          _ascii('Conduct score: ${clearance.conductPoints}/100'),
+                          '______________',
+                        ],
+                      ],
+                    ),
+                    pw.Spacer(),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('____________________________', style: const pw.TextStyle(fontSize: 9)),
+                            pw.Text('Class Teacher / Academic Master', style: pw.TextStyle(fontSize: 8, color: _muted)),
+                          ],
+                        ),
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('____________________________', style: const pw.TextStyle(fontSize: 9)),
+                            pw.Text('Head Master Signature & Stamp', style: pw.TextStyle(fontSize: 8, color: _muted)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            pw.Container(
+              height: 30,
+              color: _soft,
+              padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+              alignment: pw.Alignment.centerLeft,
+              child: pw.Text(
+                _ascii('${activeIdentity.shortName} · Official Clearance Record · Issued ${_shortDate()} · Powered by Shule Altra'),
+                style: pw.TextStyle(fontSize: 7.5, color: _muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return doc.save();
+  }
+
+  /// Official School Food Store, Gas/Mkaa Rations & Suppliers Ledger PDF.
+  static Future<Uint8List> buildFoodKitchenReportPdf({
+    required SchoolWorkspace workspace,
+  }) async {
+    final doc = pw.Document();
+    final ref = _docStamp();
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _fullBleedLetterhead(
+              title: 'FOOD & KITCHEN STORE REPORT',
+              reference: ref,
+              subtitle: 'Dry Store Stock, Fuel (Gas/Mkaa), Rations & Suppliers',
+            ),
+            pw.Expanded(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.fromLTRB(_pageMarginH, 16, _pageMarginH, 16),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      _ascii('Diners: ${workspace.learners.length} (${workspace.boarderCount} boarders)  |  Total Supplier Spend: ${formatTzs(workspace.totalFoodSpendTzs)}  |  Pending Invoices: ${formatTzs(workspace.pendingFoodInvoicesTzs)}'),
+                      style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _navy),
+                    ),
+                    pw.SizedBox(height: 12),
+                    pw.TableHelper.fromTextArray(
+                      headerStyle: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold),
+                      headerDecoration: pw.BoxDecoration(color: _navy),
+                      cellStyle: const pw.TextStyle(fontSize: 8),
+                      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                      headers: const ['Staple / Fuel', 'Category', 'On Hand', 'Est. Days Left', 'Status'],
+                      data: [
+                        for (final s in workspace.foodStock)
+                          [
+                            _ascii(s.name),
+                            s.category,
+                            '${s.quantity.toStringAsFixed(0)} ${s.unit}',
+                            '~${workspace.daysRemainingFor(s)} days',
+                            s.isLowStock ? 'LOW STOCK' : 'Healthy',
+                          ],
+                      ],
+                    ),
+                    pw.SizedBox(height: 14),
+                    pw.Text(
+                      'Recent Supplier Deliveries',
+                      style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: _navy),
+                    ),
+                    pw.SizedBox(height: 6),
+                    pw.TableHelper.fromTextArray(
+                      headerStyle: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold),
+                      headerDecoration: pw.BoxDecoration(color: _primary),
+                      cellStyle: const pw.TextStyle(fontSize: 8),
+                      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                      headers: const ['Supplier', 'Item & Qty', 'Cost (TZS)', 'Status'],
+                      data: [
+                        for (final d in workspace.foodDeliveries.take(6))
+                          [
+                            _ascii(d.supplierName),
+                            _ascii('${d.quantity.toStringAsFixed(0)} ${d.unit} ${d.itemName}'),
+                            _ascii(formatTzs(d.totalCostTzs)),
+                            d.status,
+                          ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            pw.Container(
+              height: 30,
+              color: _soft,
+              padding: const pw.EdgeInsets.symmetric(horizontal: _pageMarginH),
+              alignment: pw.Alignment.centerLeft,
+              child: pw.Text(
+                _ascii('${activeIdentity.shortName} · Food & Kitchen Audit · ${_shortDate()} · Powered by Shule Altra'),
+                style: pw.TextStyle(fontSize: 7.5, color: _muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return doc.save();
+  }
+
   /// Opens the native Android print preview / Save-as-PDF sheet.
   static Future<bool> printDocument({
     required String name,

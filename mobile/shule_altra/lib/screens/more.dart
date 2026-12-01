@@ -17,6 +17,7 @@ import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../services/device_services.dart';
 import 'campus.dart';
+import 'campus_care.dart';
 import 'modules.dart';
 import 'reports.dart';
 
@@ -568,17 +569,29 @@ class _MoreScreenState extends State<MoreScreen> {
               _ModuleRow(
                 icon: Icons.soup_kitchen_rounded,
                 title: 'Food, Kitchen & Suppliers',
-                subtitle: 'Rice/beans store, gas & mkaa, suppliers, meals & tuckshop',
+                subtitle: 'Dry store rations, weekly menu, gas/mkaa, suppliers & audit PDF',
                 onTap: () => _push(CanteenScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
             ],
             if (widget.workspace.access.canViewInventory) ...[
               _ModuleRow(
-                icon: Icons.inventory_2_outlined,
-                title: 'Inventory & Assets',
-                subtitle: '${widget.workspace.assets.length} tracked institutional assets',
+                icon: Icons.build_circle_outlined,
+                title: 'Facilities & Maintenance',
+                subtitle:
+                    '${widget.workspace.facilities.length} rooms & labs · ${widget.workspace.openMaintenanceCount} open faults · ${widget.workspace.assets.length} assets',
                 onTap: () => _push(InventoryScreen(workspace: widget.workspace)),
+              ),
+              const SizedBox(height: Space.sm),
+            ],
+            if (widget.workspace.access.canViewHostels ||
+                widget.workspace.access.canViewAcademics) ...[
+              _ModuleRow(
+                icon: Icons.local_hospital_outlined,
+                title: 'Sick Bay & Gate Pass',
+                subtitle:
+                    'Zahanati (${widget.workspace.activeSickBayCount} resting) · Exeat (${widget.workspace.activeGateOutCount} checked out)',
+                onTap: () => _push(CampusCareScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
             ],

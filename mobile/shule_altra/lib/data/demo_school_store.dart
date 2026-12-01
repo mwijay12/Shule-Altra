@@ -917,6 +917,309 @@ class MealServiceLog {
   final String recordedBy;
 }
 
+@immutable
+class FoodIssueRecord {
+  const FoodIssueRecord({
+    required this.id,
+    required this.stockId,
+    required this.itemName,
+    required this.amount,
+    required this.unit,
+    required this.mealLabel,
+    required this.issuedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String stockId;
+  final String itemName;
+  final double amount;
+  final String unit;
+  final String mealLabel;
+  final String issuedBy;
+  final String timeLabel;
+}
+
+@immutable
+class WeeklyMenuDay {
+  const WeeklyMenuDay({
+    required this.day,
+    required this.breakfast,
+    required this.lunch,
+    required this.dinner,
+  });
+
+  final String day;
+  final String breakfast;
+  final String lunch;
+  final String dinner;
+
+  WeeklyMenuDay copyWith({String? breakfast, String? lunch, String? dinner}) =>
+      WeeklyMenuDay(
+        day: day,
+        breakfast: breakfast ?? this.breakfast,
+        lunch: lunch ?? this.lunch,
+        dinner: dinner ?? this.dinner,
+      );
+}
+
+@immutable
+class PhysicalBook {
+  const PhysicalBook({
+    required this.id,
+    required this.title,
+    required this.subject,
+    required this.formLevel,
+    required this.code,
+    required this.shelf,
+    required this.totalCopies,
+    required this.availableCopies,
+    required this.replacementCostTzs,
+  });
+
+  final String id;
+  final String title;
+  final String subject;
+  final String formLevel;
+  final String code;
+  final String shelf;
+  final int totalCopies;
+  final int availableCopies;
+  final double replacementCostTzs;
+
+  int get borrowedCopies => (totalCopies - availableCopies).clamp(0, totalCopies);
+
+  PhysicalBook copyWith({int? totalCopies, int? availableCopies}) => PhysicalBook(
+        id: id,
+        title: title,
+        subject: subject,
+        formLevel: formLevel,
+        code: code,
+        shelf: shelf,
+        totalCopies: totalCopies ?? this.totalCopies,
+        availableCopies: availableCopies ?? this.availableCopies,
+        replacementCostTzs: replacementCostTzs,
+      );
+}
+
+@immutable
+class BookLoan {
+  const BookLoan({
+    required this.id,
+    required this.bookId,
+    required this.bookTitle,
+    required this.copyCode,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.dueDateLabel,
+    required this.status,
+    required this.fineTzs,
+    required this.issuedBy,
+  });
+
+  final String id;
+  final String bookId;
+  final String bookTitle;
+  final String copyCode;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String dueDateLabel;
+  final String status; // 'Borrowed' | 'Returned' | 'Lost'
+  final double fineTzs;
+  final String issuedBy;
+
+  BookLoan copyWith({String? status, double? fineTzs}) => BookLoan(
+        id: id,
+        bookId: bookId,
+        bookTitle: bookTitle,
+        copyCode: copyCode,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        dueDateLabel: dueDateLabel,
+        status: status ?? this.status,
+        fineTzs: fineTzs ?? this.fineTzs,
+        issuedBy: issuedBy,
+      );
+}
+
+@immutable
+class CampusFacility {
+  const CampusFacility({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.capacity,
+    required this.status,
+    this.nextBooking = '',
+  });
+
+  final String id;
+  final String name;
+  final String type; // 'Lab' | 'Classroom' | 'Dormitory' | 'Hall' | 'Utility'
+  final int capacity;
+  final String status; // 'Ready' | 'Needs Repair' | 'Under Maintenance'
+  final String nextBooking;
+
+  CampusFacility copyWith({String? status, String? nextBooking}) => CampusFacility(
+        id: id,
+        name: name,
+        type: type,
+        capacity: capacity,
+        status: status ?? this.status,
+        nextBooking: nextBooking ?? this.nextBooking,
+      );
+}
+
+@immutable
+class MaintenanceTicket {
+  const MaintenanceTicket({
+    required this.id,
+    required this.facilityName,
+    required this.issue,
+    required this.priority,
+    required this.assignedFundi,
+    required this.estimatedCostTzs,
+    required this.status,
+    required this.reportedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String facilityName;
+  final String issue;
+  final String priority; // 'Urgent' | 'Normal'
+  final String assignedFundi;
+  final double estimatedCostTzs;
+  final String status; // 'Open' | 'In Progress' | 'Fixed'
+  final String reportedBy;
+  final String timeLabel;
+
+  MaintenanceTicket copyWith({String? status}) => MaintenanceTicket(
+        id: id,
+        facilityName: facilityName,
+        issue: issue,
+        priority: priority,
+        assignedFundi: assignedFundi,
+        estimatedCostTzs: estimatedCostTzs,
+        status: status ?? this.status,
+        reportedBy: reportedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class SickBayVisit {
+  const SickBayVisit({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.symptoms,
+    required this.treatment,
+    required this.disposition,
+    required this.parentNotified,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String symptoms;
+  final String treatment;
+  final String disposition; // 'Resting' | 'Returned to Class' | 'Hospital Referral'
+  final bool parentNotified;
+  final String recordedBy;
+  final String timeLabel;
+
+  SickBayVisit copyWith({String? disposition, bool? parentNotified}) => SickBayVisit(
+        id: id,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        symptoms: symptoms,
+        treatment: treatment,
+        disposition: disposition ?? this.disposition,
+        parentNotified: parentNotified ?? this.parentNotified,
+        recordedBy: recordedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class GatePassRecord {
+  const GatePassRecord({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.reason,
+    required this.escortName,
+    required this.escortPhone,
+    required this.status,
+    required this.approvedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String reason;
+  final String escortName;
+  final String escortPhone;
+  final String status; // 'Approved' | 'Checked Out' | 'Returned'
+  final String approvedBy;
+  final String timeLabel;
+
+  GatePassRecord copyWith({String? status}) => GatePassRecord(
+        id: id,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        reason: reason,
+        escortName: escortName,
+        escortPhone: escortPhone,
+        status: status ?? this.status,
+        approvedBy: approvedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class StudentClearanceStatus {
+  const StudentClearanceStatus({
+    required this.feesCleared,
+    required this.libraryCleared,
+    required this.gateCleared,
+    required this.conductCleared,
+    required this.feeBalance,
+    required this.unreturnedBookCount,
+    required this.bookFineTzs,
+    required this.conductPoints,
+  });
+
+  final bool feesCleared;
+  final bool libraryCleared;
+  final bool gateCleared;
+  final bool conductCleared;
+  final double feeBalance;
+  final int unreturnedBookCount;
+  final double bookFineTzs;
+  final int conductPoints;
+
+  bool get allCleared => feesCleared && libraryCleared && gateCleared && conductCleared;
+  int get clearedCount =>
+      (feesCleared ? 1 : 0) +
+      (libraryCleared ? 1 : 0) +
+      (gateCleared ? 1 : 0) +
+      (conductCleared ? 1 : 0);
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -1160,6 +1463,14 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<FoodStockItem> _foodStock = <FoodStockItem>[];
   final List<FoodSupplierDelivery> _foodDeliveries = <FoodSupplierDelivery>[];
   final List<MealServiceLog> _mealLogs = <MealServiceLog>[];
+  final List<FoodIssueRecord> _foodIssues = <FoodIssueRecord>[];
+  final List<WeeklyMenuDay> _weeklyMenu = <WeeklyMenuDay>[];
+  final List<PhysicalBook> _physicalBooks = <PhysicalBook>[];
+  final List<BookLoan> _bookLoans = <BookLoan>[];
+  final List<CampusFacility> _facilities = <CampusFacility>[];
+  final List<MaintenanceTicket> _maintenanceTickets = <MaintenanceTicket>[];
+  final List<SickBayVisit> _sickBayVisits = <SickBayVisit>[];
+  final List<GatePassRecord> _gatePasses = <GatePassRecord>[];
   final Map<String, String> _busBoarding = <String, String>{};
   final Map<String, String> _routeTripStatus = <String, String>{};
   final Map<String, List<SampleLesson>> _timetableByDay = <String, List<SampleLesson>>{};
@@ -1227,6 +1538,22 @@ class SchoolWorkspace extends ChangeNotifier {
   List<FoodStockItem> get foodStock => List.unmodifiable(_foodStock);
   List<FoodSupplierDelivery> get foodDeliveries => List.unmodifiable(_foodDeliveries);
   List<MealServiceLog> get mealLogs => List.unmodifiable(_mealLogs);
+  List<FoodIssueRecord> get foodIssues => List.unmodifiable(_foodIssues);
+  List<WeeklyMenuDay> get weeklyMenu => List.unmodifiable(_weeklyMenu);
+  List<PhysicalBook> get physicalBooks => List.unmodifiable(_physicalBooks);
+  List<BookLoan> get bookLoans => List.unmodifiable(_bookLoans);
+  List<CampusFacility> get facilities => List.unmodifiable(_facilities);
+  List<MaintenanceTicket> get maintenanceTickets => List.unmodifiable(_maintenanceTickets);
+  List<SickBayVisit> get sickBayVisits => List.unmodifiable(_sickBayVisits);
+  List<GatePassRecord> get gatePasses => List.unmodifiable(_gatePasses);
+  int get openMaintenanceCount =>
+      _maintenanceTickets.where((t) => t.status != 'Fixed').length;
+  int get activeBookLoansCount =>
+      _bookLoans.where((l) => l.status == 'Borrowed').length;
+  int get activeSickBayCount =>
+      _sickBayVisits.where((v) => v.disposition == 'Resting').length;
+  int get activeGateOutCount =>
+      _gatePasses.where((g) => g.status == 'Checked Out').length;
   int get lowFoodStockCount => _foodStock.where((s) => s.isLowStock).length;
   double get totalFoodSpendTzs =>
       _foodDeliveries.fold<double>(0, (sum, d) => sum + d.totalCostTzs);
@@ -1690,6 +2017,14 @@ class SchoolWorkspace extends ChangeNotifier {
     _foodStock.clear();
     _foodDeliveries.clear();
     _mealLogs.clear();
+    _foodIssues.clear();
+    _weeklyMenu.clear();
+    _physicalBooks.clear();
+    _bookLoans.clear();
+    _facilities.clear();
+    _maintenanceTickets.clear();
+    _sickBayVisits.clear();
+    _gatePasses.clear();
     _busBoarding.clear();
     _routeTripStatus.clear();
     _timetableByDay.clear();
@@ -2332,7 +2667,29 @@ class SchoolWorkspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Food & Kitchen store, fuel (Gas/Mkaa), suppliers, and daily meals logic.
+  /// Estimates daily consumption rate for a kitchen staple based on current
+  /// enrolled learners (Day + Boarding school ration standard).
+  double dailyUsageFor(FoodStockItem item) {
+    final diners = _learners.isEmpty ? 150 : _learners.length;
+    final lower = item.name.toLowerCase();
+    if (lower.contains('mchele') || lower.contains('rice')) return diners * 0.18;
+    if (lower.contains('maharage') || lower.contains('bean')) return diners * 0.10;
+    if (lower.contains('sembe') || lower.contains('unga')) return diners * 0.16;
+    if (lower.contains('mafuta') || lower.contains('oil')) return diners * 0.03;
+    if (lower.contains('sukari') || lower.contains('sugar')) return diners * 0.035;
+    if (item.unit == 'Cylinders') return 0.35;
+    if (item.unit == 'Bags') return 0.8;
+    return (item.reorderThreshold / 5).clamp(1.0, 50.0);
+  }
+
+  /// Estimated days of kitchen stock remaining before stockout.
+  int daysRemainingFor(FoodStockItem item) {
+    final rate = dailyUsageFor(item);
+    if (rate <= 0) return 99;
+    return (item.quantity / rate).floor().clamp(0, 365);
+  }
+
+  /// Food & Kitchen store, fuel (Gas/Mkaa), suppliers, menu, and daily meals logic.
   void issueFoodStock({
     required String stockId,
     required double amount,
@@ -2343,8 +2700,296 @@ class SchoolWorkspace extends ChangeNotifier {
     final item = _foodStock[idx];
     final nextQty = (item.quantity - amount).clamp(0.0, double.infinity);
     _foodStock[idx] = item.copyWith(quantity: nextQty, lastUpdated: 'Just now');
+    _foodIssues.insert(
+      0,
+      FoodIssueRecord(
+        id: 'iss-${DateTime.now().millisecondsSinceEpoch}',
+        stockId: item.id,
+        itemName: item.name,
+        amount: amount,
+        unit: item.unit,
+        mealLabel: mealLabel,
+        issuedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
     _logAudit('Issued kitchen stock', '${amount.toStringAsFixed(1)} ${item.unit} ${item.name} ($mealLabel)');
     notifyListeners();
+  }
+
+  void updateMenuDay({
+    required String day,
+    required String breakfast,
+    required String lunch,
+    required String dinner,
+  }) {
+    final idx = _weeklyMenu.indexWhere((d) => d.day == day);
+    if (idx == -1) return;
+    _weeklyMenu[idx] = _weeklyMenu[idx].copyWith(
+      breakfast: breakfast.trim(),
+      lunch: lunch.trim(),
+      dinner: dinner.trim(),
+    );
+    _logAudit('Updated weekly school menu', day);
+    notifyListeners();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Physical Library Books (TIE Textbooks Register & Borrowing)             */
+  /* ------------------------------------------------------------------------ */
+
+  PhysicalBook registerPhysicalBook({
+    required String title,
+    required String subject,
+    required String formLevel,
+    required String code,
+    required String shelf,
+    required int totalCopies,
+    required double replacementCostTzs,
+  }) {
+    final book = PhysicalBook(
+      id: 'bk-${DateTime.now().millisecondsSinceEpoch}',
+      title: title.trim(),
+      subject: subject.trim(),
+      formLevel: formLevel.trim(),
+      code: code.trim().toUpperCase(),
+      shelf: shelf.trim().toUpperCase(),
+      totalCopies: totalCopies.clamp(1, 5000),
+      availableCopies: totalCopies.clamp(1, 5000),
+      replacementCostTzs: replacementCostTzs.clamp(0, 1000000),
+    );
+    _physicalBooks.insert(0, book);
+    _logAudit('Registered physical library book', '${book.title} (${book.totalCopies} copies · ${book.shelf})');
+    notifyListeners();
+    return book;
+  }
+
+  bool borrowPhysicalBook({
+    required String bookId,
+    required Learner learner,
+    required String copyCode,
+    required String dueDateLabel,
+  }) {
+    final idx = _physicalBooks.indexWhere((b) => b.id == bookId);
+    if (idx == -1) return false;
+    final book = _physicalBooks[idx];
+    if (book.availableCopies <= 0) return false;
+    _physicalBooks[idx] = book.copyWith(availableCopies: book.availableCopies - 1);
+    _bookLoans.insert(
+      0,
+      BookLoan(
+        id: 'loan-${DateTime.now().millisecondsSinceEpoch}',
+        bookId: book.id,
+        bookTitle: book.title,
+        copyCode: copyCode.trim().isNotEmpty ? copyCode.trim().toUpperCase() : '${book.code}-0${book.borrowedCopies + 1}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        dueDateLabel: dueDateLabel.trim().isNotEmpty ? dueDateLabel.trim() : 'End of Term',
+        status: 'Borrowed',
+        fineTzs: 0,
+        issuedBy: _activeStaff.fullName,
+      ),
+    );
+    _logAudit('Issued library book', '${book.title} -> ${learner.name} (${learner.id})');
+    notifyListeners();
+    return true;
+  }
+
+  void returnPhysicalBook(String loanId) {
+    final idx = _bookLoans.indexWhere((l) => l.id == loanId);
+    if (idx == -1) return;
+    final loan = _bookLoans[idx];
+    if (loan.status == 'Returned') return;
+    _bookLoans[idx] = loan.copyWith(status: 'Returned', fineTzs: 0);
+    final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
+    if (bIdx != -1) {
+      final b = _physicalBooks[bIdx];
+      _physicalBooks[bIdx] = b.copyWith(
+        availableCopies: (b.availableCopies + 1).clamp(0, b.totalCopies),
+      );
+    }
+    _logAudit('Returned library book', '${loan.bookTitle} (${loan.learnerName})');
+    notifyListeners();
+  }
+
+  void markBookLost(String loanId) {
+    final idx = _bookLoans.indexWhere((l) => l.id == loanId);
+    if (idx == -1) return;
+    final loan = _bookLoans[idx];
+    final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
+    final fine = bIdx != -1 ? _physicalBooks[bIdx].replacementCostTzs : 18000.0;
+    _bookLoans[idx] = loan.copyWith(status: 'Lost', fineTzs: fine);
+    _logAudit('Marked library book lost', '${loan.bookTitle} (${loan.learnerName} · Fine TZS ${fine.round()})');
+    notifyListeners();
+  }
+
+  List<BookLoan> unreturnedBooksFor(String learnerId) => _bookLoans
+      .where((l) => l.learnerId == learnerId && l.status != 'Returned')
+      .toList();
+
+  double unpaidBookFinesFor(String learnerId) => _bookLoans
+      .where((l) => l.learnerId == learnerId && l.status == 'Lost')
+      .fold<double>(0, (s, l) => s + l.fineTzs);
+
+  /* ------------------------------------------------------------------------ */
+  /*  Facilities, Labs & Maintenance Ticketing                                */
+  /* ------------------------------------------------------------------------ */
+
+  void updateFacilityStatus(String id, String status, {String? nextBooking}) {
+    final idx = _facilities.indexWhere((f) => f.id == id);
+    if (idx == -1) return;
+    _facilities[idx] = _facilities[idx].copyWith(
+      status: status,
+      nextBooking: nextBooking,
+    );
+    _logAudit('Updated facility status', '${_facilities[idx].name} -> $status');
+    notifyListeners();
+  }
+
+  void reportMaintenanceTicket({
+    required String facilityName,
+    required String issue,
+    String priority = 'Normal',
+    String assignedFundi = 'Campus Maintenance Team',
+    double estimatedCostTzs = 0,
+  }) {
+    if (issue.trim().isEmpty) return;
+    _maintenanceTickets.insert(
+      0,
+      MaintenanceTicket(
+        id: 'mnt-${DateTime.now().millisecondsSinceEpoch}',
+        facilityName: facilityName,
+        issue: issue.trim(),
+        priority: priority,
+        assignedFundi: assignedFundi.trim().isNotEmpty ? assignedFundi.trim() : 'Campus Fundi',
+        estimatedCostTzs: estimatedCostTzs,
+        status: 'Open',
+        reportedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    final fIdx = _facilities.indexWhere((f) => f.name == facilityName);
+    if (fIdx != -1) {
+      _facilities[fIdx] = _facilities[fIdx].copyWith(status: 'Needs Repair');
+    }
+    _logAudit('Reported facility fault ($priority)', '$facilityName · ${issue.trim()}');
+    notifyListeners();
+  }
+
+  void updateMaintenanceStatus(String ticketId, String status) {
+    final idx = _maintenanceTickets.indexWhere((t) => t.id == ticketId);
+    if (idx == -1) return;
+    final t = _maintenanceTickets[idx];
+    _maintenanceTickets[idx] = t.copyWith(status: status);
+    if (status == 'Fixed') {
+      final fIdx = _facilities.indexWhere((f) => f.name == t.facilityName);
+      if (fIdx != -1) {
+        _facilities[fIdx] = _facilities[fIdx].copyWith(status: 'Ready');
+      }
+    }
+    _logAudit('Maintenance ticket -> $status', '${t.facilityName} · ${t.issue}');
+    notifyListeners();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Sick Bay (Zahanati) & Gate Pass / Exeat                                 */
+  /* ------------------------------------------------------------------------ */
+
+  void recordSickBayVisit({
+    required Learner learner,
+    required String symptoms,
+    required String treatment,
+    String disposition = 'Resting',
+    bool parentNotified = true,
+  }) {
+    if (symptoms.trim().isEmpty) return;
+    _sickBayVisits.insert(
+      0,
+      SickBayVisit(
+        id: 'sick-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        symptoms: symptoms.trim(),
+        treatment: treatment.trim(),
+        disposition: disposition,
+        parentNotified: parentNotified,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Recorded Sick Bay visit', '${learner.name} · ${symptoms.trim()} ($disposition)');
+    notifyListeners();
+  }
+
+  void updateSickBayDisposition(String visitId, String disposition) {
+    final idx = _sickBayVisits.indexWhere((v) => v.id == visitId);
+    if (idx == -1) return;
+    _sickBayVisits[idx] = _sickBayVisits[idx].copyWith(disposition: disposition);
+    _logAudit('Updated Sick Bay status', '${_sickBayVisits[idx].learnerName} -> $disposition');
+    notifyListeners();
+  }
+
+  void issueGatePass({
+    required Learner learner,
+    required String reason,
+    required String escortName,
+    required String escortPhone,
+  }) {
+    if (reason.trim().isEmpty) return;
+    _gatePasses.insert(
+      0,
+      GatePassRecord(
+        id: 'gp-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        reason: reason.trim(),
+        escortName: escortName.trim().isNotEmpty ? escortName.trim() : learner.guardianName,
+        escortPhone: escortPhone.trim().isNotEmpty ? escortPhone.trim() : learner.guardianPhone,
+        status: 'Approved',
+        approvedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Issued Gate Pass', '${learner.name} · ${reason.trim()}');
+    notifyListeners();
+  }
+
+  void updateGatePassStatus(String passId, String status) {
+    final idx = _gatePasses.indexWhere((g) => g.id == passId);
+    if (idx == -1) return;
+    _gatePasses[idx] = _gatePasses[idx].copyWith(status: status);
+    _logAudit('Gate Pass -> $status', _gatePasses[idx].learnerName);
+    notifyListeners();
+  }
+
+  List<GatePassRecord> activeGatePassesFor(String learnerId) => _gatePasses
+      .where((g) => g.learnerId == learnerId && g.status == 'Checked Out')
+      .toList();
+
+  /* ------------------------------------------------------------------------ */
+  /*  4-Department Auto Student Clearance                                     */
+  /* ------------------------------------------------------------------------ */
+
+  StudentClearanceStatus clearanceFor(Learner learner) {
+    final feeBalance = learner.balance ?? 0;
+    final unreturned = unreturnedBooksFor(learner.id);
+    final fines = unpaidBookFinesFor(learner.id);
+    final outAtGate = activeGatePassesFor(learner.id);
+    final conduct = extraFor(learner.id).conductPoints;
+
+    return StudentClearanceStatus(
+      feesCleared: feeBalance <= 0,
+      libraryCleared: unreturned.isEmpty && fines <= 0,
+      gateCleared: outAtGate.isEmpty,
+      conductCleared: conduct >= 60,
+      feeBalance: feeBalance,
+      unreturnedBookCount: unreturned.length,
+      bookFineTzs: fines,
+      conductPoints: conduct,
+    );
   }
 
   void recordFoodDelivery({
@@ -2456,15 +3101,20 @@ class SchoolWorkspace extends ChangeNotifier {
     if (access.canViewAcademics) {
       final f4Gpa = classGpaFor('Form 4');
       final f4Divs = divisionCountsFor('Form 4');
-      buf.writeln('Academics ($_activeTerm $_activeExamType $_activeAcademicYear · ${activeExamSession.status}): Form 4 GPA ${f4Gpa.toStringAsFixed(4)}, Div I=${f4Divs['I']}, II=${f4Divs['II']}, III=${f4Divs['III']}, IV=${f4Divs['IV']}, 0=${f4Divs['0']}. Maktaba resources: ${_libraryItems.length}. Clubs: ${_clubs.length}. TOD logs: ${_todLogs.length}.');
+      buf.writeln('Academics ($_activeTerm $_activeExamType $_activeAcademicYear · ${activeExamSession.status}): Form 4 GPA ${f4Gpa.toStringAsFixed(4)}, Div I=${f4Divs['I']}, II=${f4Divs['II']}, III=${f4Divs['III']}, IV=${f4Divs['IV']}, 0=${f4Divs['0']}. Digital Maktaba: ${_libraryItems.length} files. Physical TIE Library: ${_physicalBooks.length} titles, $activeBookLoansCount books currently borrowed. Clubs: ${_clubs.length}. TOD logs: ${_todLogs.length}.');
     }
     if (access.canViewFinance) {
       buf.writeln('Finance: Collected TZS ${totalCollectedFees.round()}, Outstanding TZS ${totalOutstandingFees.round()} (${feeCollectionRate.toStringAsFixed(1)}%), $learnersWithBalanceCount learners with balance, $pendingReceiptCount pending receipts, $disputedReceiptCount disputed.');
     }
     if (access.canViewCanteen) {
-      final lowItems = _foodStock.where((s) => s.isLowStock).map((s) => '${s.name} (${s.quantity.toStringAsFixed(0)} ${s.unit})').join(', ');
-      buf.writeln('Food & Kitchen: ${_foodStock.length} staples tracked, $lowFoodStockCount low-stock alerts${lowItems.isNotEmpty ? ' ($lowItems)' : ''}, Food supplier spend TZS ${totalFoodSpendTzs.round()}, Pending invoices TZS ${pendingFoodInvoicesTzs.round()}.');
+      final lowItems = _foodStock.where((s) => s.isLowStock).map((s) => '${s.name} (${s.quantity.toStringAsFixed(0)} ${s.unit}, ~${daysRemainingFor(s)}d left)').join(', ');
+      final todayMenu = _weeklyMenu.isNotEmpty ? '${_weeklyMenu.first.lunch} / ${_weeklyMenu.first.dinner}' : '';
+      buf.writeln('Food & Kitchen: ${_foodStock.length} staples tracked, $lowFoodStockCount low-stock alerts${lowItems.isNotEmpty ? ' ($lowItems)' : ''}, Food supplier spend TZS ${totalFoodSpendTzs.round()}, Pending invoices TZS ${pendingFoodInvoicesTzs.round()}. Menu: $todayMenu.');
     }
+    if (access.canViewInventory) {
+      buf.writeln('Facilities & Maintenance: ${_facilities.length} rooms/labs, $openMaintenanceCount open maintenance tickets.');
+    }
+    buf.writeln('Campus Care: $activeSickBayCount in Sick Bay, $activeGateOutCount learners currently checked out on Gate Pass.');
     if (access.canViewHostels) {
       buf.writeln('Hostels: ${_hostels.length} wings housing $boarderCount boarders.');
     }
@@ -3590,5 +4240,242 @@ class SchoolWorkspace extends ChangeNotifier {
         recordedBy: 'MARIAM HASSAN',
       ),
     ]);
+
+    _foodIssues.addAll(const <FoodIssueRecord>[
+      FoodIssueRecord(
+        id: 'iss-1',
+        stockId: 'stk-rice',
+        itemName: 'Mchele (Grade 1 Rice)',
+        amount: 28,
+        unit: 'kg',
+        mealLabel: 'Lunch',
+        issuedBy: 'MARIAM HASSAN',
+        timeLabel: 'Today · 09:30',
+      ),
+      FoodIssueRecord(
+        id: 'iss-2',
+        stockId: 'stk-beans',
+        itemName: 'Maharage (Yellow Beans)',
+        amount: 16,
+        unit: 'kg',
+        mealLabel: 'Lunch',
+        issuedBy: 'MARIAM HASSAN',
+        timeLabel: 'Today · 09:30',
+      ),
+      FoodIssueRecord(
+        id: 'iss-3',
+        stockId: 'stk-gas',
+        itemName: 'Gesi ya Kupikia (LPG 38kg)',
+        amount: 1,
+        unit: 'Cylinders',
+        mealLabel: 'General',
+        issuedBy: 'MARIAM HASSAN',
+        timeLabel: 'Yesterday · 16:00',
+      ),
+    ]);
+
+    _weeklyMenu.addAll(const <WeeklyMenuDay>[
+      WeeklyMenuDay(day: 'Monday', breakfast: 'Uji wa Lishe & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Nyama & Mchicha'),
+      WeeklyMenuDay(day: 'Tuesday', breakfast: 'Chai ya Maziwa & Mkate', lunch: 'Makande & Matunda', dinner: 'Wali Maharage & Kabichi'),
+      WeeklyMenuDay(day: 'Wednesday', breakfast: 'Uji wa Lishe & Chapati', lunch: 'Ugali Dagaa & Matembele', dinner: 'Wali Nyama & Kachumbari'),
+      WeeklyMenuDay(day: 'Thursday', breakfast: 'Chai & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Maharage & Matunda'),
+      WeeklyMenuDay(day: 'Friday', breakfast: 'Chai ya Maziwa & Vitumbua', lunch: 'Pilau Nyama & Ndizi', dinner: 'Ugali Samaki / Mboga'),
+      WeeklyMenuDay(day: 'Saturday', breakfast: 'Uji & Mkate', lunch: 'Wali Maharage', dinner: 'Ndizi Nyama / Ugali'),
+      WeeklyMenuDay(day: 'Sunday', breakfast: 'Chai ya Maziwa & Chapati', lunch: 'Wali Kuku / Nyama & Matunda', dinner: 'Ugali Maharage'),
+    ]);
+
+    // Seed Physical TIE Textbooks & Active Student Loans
+    _physicalBooks.addAll(const <PhysicalBook>[
+      PhysicalBook(
+        id: 'bk-tie-phy-4',
+        title: 'TIE Physics for Secondary Schools — Form Four',
+        subject: 'Physics',
+        formLevel: 'Form 4',
+        code: 'TIE-PHY-F4',
+        shelf: 'SHELF A-02',
+        totalCopies: 85,
+        availableCopies: 82,
+        replacementCostTzs: 18000,
+      ),
+      PhysicalBook(
+        id: 'bk-tie-math-4',
+        title: 'TIE Basic Mathematics — Form Four',
+        subject: 'Mathematics',
+        formLevel: 'Form 4',
+        code: 'TIE-MTH-F4',
+        shelf: 'SHELF A-01',
+        totalCopies: 92,
+        availableCopies: 90,
+        replacementCostTzs: 16000,
+      ),
+      PhysicalBook(
+        id: 'bk-tie-chem-3',
+        title: 'TIE Chemistry for Secondary Schools — Form Three',
+        subject: 'Chemistry',
+        formLevel: 'Form 3',
+        code: 'TIE-CHM-F3',
+        shelf: 'SHELF B-04',
+        totalCopies: 76,
+        availableCopies: 75,
+        replacementCostTzs: 17500,
+      ),
+      PhysicalBook(
+        id: 'bk-tie-bio-2',
+        title: 'TIE Biology — Form Two',
+        subject: 'Biology',
+        formLevel: 'Form 2',
+        code: 'TIE-BIO-F2',
+        shelf: 'SHELF B-01',
+        totalCopies: 80,
+        availableCopies: 80,
+        replacementCostTzs: 15000,
+      ),
+      PhysicalBook(
+        id: 'bk-kisw-riwaya',
+        title: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
+        subject: 'Kiswahili',
+        formLevel: 'Form 3–4',
+        code: 'FAS-KSW-01',
+        shelf: 'SHELF C-03',
+        totalCopies: 60,
+        availableCopies: 59,
+        replacementCostTzs: 12000,
+      ),
+    ]);
+
+    if (_learners.length >= 4) {
+      _bookLoans.addAll(<BookLoan>[
+        BookLoan(
+          id: 'loan-1',
+          bookId: 'bk-tie-phy-4',
+          bookTitle: 'TIE Physics for Secondary Schools — Form Four',
+          copyCode: 'TIE-PHY-F4-014',
+          learnerId: _learners[0].id,
+          learnerName: _learners[0].name,
+          className: _learners[0].className,
+          dueDateLabel: '15 Dec 2026',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. DEOGRATIUS MUSHI',
+        ),
+        BookLoan(
+          id: 'loan-2',
+          bookId: 'bk-tie-math-4',
+          bookTitle: 'TIE Basic Mathematics — Form Four',
+          copyCode: 'TIE-MTH-F4-022',
+          learnerId: _learners[1].id,
+          learnerName: _learners[1].name,
+          className: _learners[1].className,
+          dueDateLabel: 'Overdue · 25 Nov',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. SAID NGOWI',
+        ),
+        BookLoan(
+          id: 'loan-3',
+          bookId: 'bk-kisw-riwaya',
+          bookTitle: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
+          copyCode: 'FAS-KSW-01-007',
+          learnerId: _learners[2].id,
+          learnerName: _learners[2].name,
+          className: _learners[2].className,
+          dueDateLabel: '18 Dec 2026',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. LIGHTNESS KIVUYO',
+        ),
+      ]);
+    }
+
+    // Seed Campus Facilities, Labs & Maintenance Tickets
+    _facilities.addAll(const <CampusFacility>[
+      CampusFacility(id: 'fac-phy', name: 'Physics Laboratory', type: 'Lab', capacity: 45, status: 'Ready', nextBooking: 'Form 4A Practical · Thu 10:20'),
+      CampusFacility(id: 'fac-chem', name: 'Chemistry Laboratory', type: 'Lab', capacity: 45, status: 'Needs Repair', nextBooking: 'Form 4B Titration · Fri 08:40'),
+      CampusFacility(id: 'fac-ict', name: 'Computer Lab A', type: 'Lab', capacity: 40, status: 'Ready', nextBooking: 'Form 2 ICT · Wed 14:20'),
+      CampusFacility(id: 'fac-lib', name: 'Main School Library', type: 'Hall', capacity: 120, status: 'Ready', nextBooking: 'Evening Prep · Daily 19:30'),
+      CampusFacility(id: 'fac-dorm-a', name: 'Kilimanjaro Boys Dorm (Block A)', type: 'Dormitory', capacity: 96, status: 'Needs Repair', nextBooking: 'Inspection · Sat 09:00'),
+      CampusFacility(id: 'fac-dining', name: 'Dining Hall & Kitchen', type: 'Hall', capacity: 320, status: 'Ready', nextBooking: 'Lunch Service · 13:15'),
+      CampusFacility(id: 'fac-solar', name: 'Solar Inverter & LUKU Utility Room', type: 'Utility', capacity: 4, status: 'Ready', nextBooking: 'Monthly check · 01 Dec'),
+    ]);
+
+    _maintenanceTickets.addAll(const <MaintenanceTicket>[
+      MaintenanceTicket(
+        id: 'mnt-1',
+        facilityName: 'Kilimanjaro Boys Dorm (Block A)',
+        issue: 'Water pipe valve leaking in washroom wing B',
+        priority: 'Urgent',
+        assignedFundi: 'Fundi Juma (Plumbing)',
+        estimatedCostTzs: 85000,
+        status: 'Open',
+        reportedBy: 'MWL. ELIZABETH MUSHI',
+        timeLabel: '2h ago',
+      ),
+      MaintenanceTicket(
+        id: 'mnt-2',
+        facilityName: 'Chemistry Laboratory',
+        issue: '3 Bunsen burner gas taps need rubber tubing replacement before NECTA practicals',
+        priority: 'Urgent',
+        assignedFundi: 'Lab Tech Ramadhani',
+        estimatedCostTzs: 64000,
+        status: 'In Progress',
+        reportedBy: 'MWL. ZAINAB ALLY',
+        timeLabel: 'Yesterday',
+      ),
+      MaintenanceTicket(
+        id: 'mnt-3',
+        facilityName: 'Main School Library',
+        issue: '6 wooden study chairs loose screws — carpentry tightening',
+        priority: 'Normal',
+        assignedFundi: 'Fundi Peter (Carpentry)',
+        estimatedCostTzs: 35000,
+        status: 'Open',
+        reportedBy: 'MWL. NEEMA KESSY',
+        timeLabel: '2 days ago',
+      ),
+    ]);
+
+    if (_learners.length >= 6) {
+      _sickBayVisits.addAll(<SickBayVisit>[
+        SickBayVisit(
+          id: 'sick-1',
+          learnerId: _learners[3].id,
+          learnerName: _learners[3].name,
+          className: _learners[3].className,
+          symptoms: 'Mild fever & headache after morning sports',
+          treatment: 'Paracetamol 500mg, ORS hydration, temperature monitoring',
+          disposition: 'Resting',
+          parentNotified: true,
+          recordedBy: 'MATRON ASHA MWANGOSI',
+          timeLabel: 'Today · 10:40',
+        ),
+        SickBayVisit(
+          id: 'sick-2',
+          learnerId: _learners[4].id,
+          learnerName: _learners[4].name,
+          className: _learners[4].className,
+          symptoms: 'Minor ankle sprain during football practice',
+          treatment: 'Ice pack & crepe bandage applied',
+          disposition: 'Returned to Class',
+          parentNotified: true,
+          recordedBy: 'MATRON ASHA MWANGOSI',
+          timeLabel: 'Yesterday · 16:45',
+        ),
+      ]);
+
+      _gatePasses.addAll(<GatePassRecord>[
+        GatePassRecord(
+          id: 'gp-1',
+          learnerId: _learners[5].id,
+          learnerName: _learners[5].name,
+          className: _learners[5].className,
+          reason: 'Dental clinic appointment (Kinondoni Hospital)',
+          escortName: _learners[5].guardianName,
+          escortPhone: _learners[5].guardianPhone,
+          status: 'Checked Out',
+          approvedBy: 'DR. JOSEPHAT MWAKALINGA',
+          timeLabel: 'Today · 11:15',
+        ),
+      ]);
+    }
   }
 }

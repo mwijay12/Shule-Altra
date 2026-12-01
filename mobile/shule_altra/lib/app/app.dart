@@ -24,6 +24,7 @@ import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../screens/ai_assistant.dart';
 import '../screens/campus.dart';
+import '../screens/campus_care.dart';
 import '../screens/home.dart';
 import '../screens/modules.dart';
 import '../screens/more.dart';
@@ -418,7 +419,33 @@ class _ShuleAppState extends State<ShuleApp> {
                     Navigator.pop(ctx);
                     Navigator.of(context).push(
                       ShulePageRoute<void>(
-                        builder: (_) => AiAssistantScreen(workspace: _workspace),
+                        builder: (_) => AiAssistantScreen(
+                          workspace: _workspace,
+                          onOpenSchoolDay: (tab) {
+                            Navigator.of(context).pop();
+                            _openSchoolDay(tab);
+                          },
+                          onOpenFood: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => CanteenScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenAnalytics: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => AnalyticsScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenFacilities: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => InventoryScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenCampusCare: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => CampusCareScreen(workspace: _workspace),
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -1029,6 +1056,16 @@ class _AuthenticatedShell extends StatelessWidget {
         onOpenAnalytics: () => Navigator.of(context).push(
           ShulePageRoute<void>(
             builder: (_) => AnalyticsScreen(workspace: workspace),
+          ),
+        ),
+        onOpenFacilities: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => InventoryScreen(workspace: workspace),
+          ),
+        ),
+        onOpenCampusCare: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => CampusCareScreen(workspace: workspace),
           ),
         ),
       );

@@ -13,10 +13,12 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/demo_school_store.dart';
+import '../data/learner.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
+import '../format.dart';
 import '../services/device_services.dart';
 
 class MaktabaView extends StatefulWidget {
@@ -35,6 +37,7 @@ class MaktabaView extends StatefulWidget {
 
 class _MaktabaViewState extends State<MaktabaView> {
   final TextEditingController _searchController = TextEditingController();
+  String _mode = 'digital'; // 'digital' | 'physical'
   String _query = '';
   String _selectedLevel = 'All';
   String _selectedCategory = 'All';
@@ -546,6 +549,261 @@ class _MaktabaViewState extends State<MaktabaView> {
     );
   }
 
+  void _openRegisterBookSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    final titleCtrl = TextEditingController();
+    final codeCtrl = TextEditingController(text: 'TIE-PHY-F4');
+    final shelfCtrl = TextEditingController(text: 'SHELF A-03');
+    final copiesCtrl = TextEditingController(text: '40');
+    final costCtrl = TextEditingController(text: '18000');
+    var subject = 'Physics';
+    var formLevel = 'Form 4';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Register Physical Library Book', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  'Catalog TIE textbooks, novels, or revision booklets with copy counts & shelf code.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Book Title',
+                    hintText: 'e.g. TIE Biology for Secondary Schools — Form 4',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final s in NectaGrading.subjects.take(8))
+                      ChoicePill(
+                        label: s,
+                        compact: true,
+                        selected: subject == s,
+                        onSelected: () => setModalState(() => subject = s),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  children: [
+                    for (final f in const ['Form 1', 'Form 2', 'Form 3', 'Form 4', 'General'])
+                      ChoicePill(
+                        label: f,
+                        compact: true,
+                        selected: formLevel == f,
+                        onSelected: () => setModalState(() => formLevel = f),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: codeCtrl,
+                        decoration: const InputDecoration(labelText: 'Book Code / ISBN'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: shelfCtrl,
+                        decoration: const InputDecoration(labelText: 'Shelf No.'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: copiesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Total Copies'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: costCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Lost Fine (TZS)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    if (titleCtrl.text.trim().length < 3) return;
+                    widget.workspace.registerPhysicalBook(
+                      title: titleCtrl.text,
+                      subject: subject,
+                      formLevel: formLevel,
+                      code: codeCtrl.text,
+                      shelf: shelfCtrl.text,
+                      totalCopies: int.tryParse(copiesCtrl.text.trim()) ?? 20,
+                      replacementCostTzs: double.tryParse(costCtrl.text.trim()) ?? 15000,
+                    );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Registered "${titleCtrl.text.trim()}" into Physical Library.')),
+                    );
+                  },
+                  icon: const Icon(Icons.library_add_rounded, size: 18),
+                  label: const Text('Register Book Title'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openBorrowBookSheet(BuildContext context, PhysicalBook book) {
+    final tokens = ShuleTokens.of(context);
+    var search = '';
+    Learner? picked = widget.workspace.learners.isNotEmpty
+        ? widget.workspace.learners.first
+        : null;
+    final copyCtrl = TextEditingController(text: '${book.code}-${(book.borrowedCopies + 1).toString().padLeft(3, '0')}');
+    final dueCtrl = TextEditingController(text: 'End of Term 2');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final matches = widget.workspace.learners.where((l) {
+            if (search.isEmpty) return true;
+            final q = search.toLowerCase();
+            return l.name.toLowerCase().contains(q) || l.id.toLowerCase().contains(q);
+          }).take(12).toList();
+
+          return Container(
+            height: MediaQuery.sizeOf(ctx).height * 0.78,
+            decoration: BoxDecoration(
+              color: tokens.canvas,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+              border: Border.all(color: tokens.border),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              Space.lg,
+              Space.md,
+              Space.lg,
+              MediaQuery.of(ctx).viewInsets.bottom + Space.lg,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Issue Book (Azima)', style: Theme.of(ctx).textTheme.headlineSmall),
+                  Text(
+                    '${book.title} (${book.availableCopies} copies available)',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: Space.sm),
+                  TextField(
+                    onChanged: (v) => setModalState(() => search = v.trim()),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Search borrower name or ID…',
+                      prefixIcon: Icon(Icons.search_rounded, size: 18),
+                    ),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: matches.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: Space.xs),
+                      itemBuilder: (_, idx) {
+                        final l = matches[idx];
+                        return ChoicePill(
+                          label: '${l.name} (${l.className})',
+                          compact: true,
+                          selected: picked?.id == l.id,
+                          onSelected: () => setModalState(() => picked = l),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  TextField(
+                    controller: copyCtrl,
+                    decoration: const InputDecoration(labelText: 'Copy Serial / Stamp Code'),
+                  ),
+                  const SizedBox(height: Space.sm),
+                  TextField(
+                    controller: dueCtrl,
+                    decoration: const InputDecoration(labelText: 'Return Due Date'),
+                  ),
+                  const SizedBox(height: Space.md),
+                  FilledButton.icon(
+                    onPressed: picked == null
+                        ? null
+                        : () {
+                            final ok = widget.workspace.borrowPhysicalBook(
+                              bookId: book.id,
+                              learner: picked!,
+                              copyCode: copyCtrl.text,
+                              dueDateLabel: dueCtrl.text,
+                            );
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ok
+                                      ? 'Issued ${book.title} to ${picked!.name}.'
+                                      : 'No available copies left for this title.',
+                                ),
+                              ),
+                            );
+                          },
+                    icon: const Icon(Icons.menu_book_rounded, size: 18),
+                    label: const Text('Confirm Book Issue'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
@@ -680,10 +938,22 @@ class _MaktabaViewState extends State<MaktabaView> {
                 ),
                 if (canUpload) ...[
                   const SizedBox(height: Space.xs),
-                  FilledButton.icon(
-                    onPressed: () => _openAddResourceSheet(context),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add Past Paper / Notes'),
+                  Wrap(
+                    spacing: Space.xs,
+                    runSpacing: Space.xs,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () => _mode == 'digital'
+                            ? _openAddResourceSheet(context)
+                            : _openRegisterBookSheet(context),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: Text(
+                          _mode == 'digital'
+                              ? 'Add Past Paper / Notes'
+                              : 'Register Physical Book',
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
@@ -691,6 +961,153 @@ class _MaktabaViewState extends State<MaktabaView> {
           ),
         ),
         const SizedBox(height: Space.md),
+        Row(
+          children: [
+            ChoicePill(
+              label: 'Digital Vault (${items.length})',
+              selected: _mode == 'digital',
+              onSelected: () => setState(() => _mode = 'digital'),
+            ),
+            const SizedBox(width: Space.xs),
+            ChoicePill(
+              label: 'Physical Books (${widget.workspace.physicalBooks.length})',
+              selected: _mode == 'physical',
+              onSelected: () => setState(() => _mode = 'physical'),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.md),
+        if (_mode == 'physical') ...[
+          SectionHead(
+            title: 'Physical TIE Books & Catalog',
+            trailing: '${widget.workspace.activeBookLoansCount} borrowed',
+          ),
+          const SizedBox(height: Space.sm),
+          for (final book in widget.workspace.physicalBooks) ...[
+            ShuleGlassCard(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const ShuleGlyph(icon: Icons.menu_book_rounded, size: 40),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(book.title, style: Theme.of(context).textTheme.titleSmall),
+                            Text(
+                              '${book.formLevel} · ${book.subject} · ${book.code} · ${book.shelf}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            Text(
+                              'Lost replacement fine: ${formatTzs(book.replacementCostTzs)}',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: '${book.availableCopies}/${book.totalCopies}',
+                        background: tokens.blueWash,
+                        foreground: tokens.blueInk,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Row(
+                    children: [
+                      Text(
+                        '${book.borrowedCopies} checked out',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      const Spacer(),
+                      FilledButton.tonalIcon(
+                        onPressed: book.availableCopies <= 0
+                            ? null
+                            : () => _openBorrowBookSheet(context, book),
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+                        icon: const Icon(Icons.outbound_outlined, size: 16),
+                        label: const Text('Azima / Issue'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+          const SizedBox(height: Space.md),
+          SectionHead(
+            title: 'Active Book Borrowers (Clearance Tracked)',
+            trailing: '${widget.workspace.bookLoans.length} records',
+          ),
+          const SizedBox(height: Space.sm),
+          for (final loan in widget.workspace.bookLoans) ...[
+            ShuleGlassCard(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${loan.learnerName} (${loan.className})',
+                                style: Theme.of(context).textTheme.titleSmall),
+                            Text(
+                              '${loan.bookTitle} · ${loan.copyCode}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            Text(
+                              'Due: ${loan.dueDateLabel} · Issued by ${loan.issuedBy}',
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: loan.status,
+                        background: loan.status == 'Returned'
+                            ? tokens.success.withValues(alpha: 0.14)
+                            : loan.status == 'Lost'
+                                ? tokens.danger.withValues(alpha: 0.14)
+                                : tokens.warning.withValues(alpha: 0.16),
+                        foreground: loan.status == 'Returned'
+                            ? tokens.success
+                            : loan.status == 'Lost'
+                                ? tokens.danger
+                                : tokens.warning,
+                      ),
+                    ],
+                  ),
+                  if (loan.status == 'Borrowed') ...[
+                    const SizedBox(height: Space.xs),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => widget.workspace.returnPhysicalBook(loan.id),
+                          child: const Text('Mark Returned'),
+                        ),
+                        TextButton(
+                          onPressed: () => widget.workspace.markBookLost(loan.id),
+                          child: const Text('Lost (Fine)'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+          ],
+        ] else ...[
         TextField(
           controller: _searchController,
           onChanged: (v) => setState(() => _query = v.trim()),
@@ -873,6 +1290,7 @@ class _MaktabaViewState extends State<MaktabaView> {
             ),
             const SizedBox(height: Space.sm),
           ],
+        ],
       ],
     );
   }

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
+import '../data/learner.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
@@ -21,6 +22,8 @@ class AiAssistantScreen extends StatefulWidget {
     this.onOpenSchoolDay,
     this.onOpenFood,
     this.onOpenAnalytics,
+    this.onOpenFacilities,
+    this.onOpenCampusCare,
     N8nAiService? service,
   }) : _service = service;
 
@@ -29,6 +32,8 @@ class AiAssistantScreen extends StatefulWidget {
   final ValueChanged<SchoolDayTab>? onOpenSchoolDay;
   final VoidCallback? onOpenFood;
   final VoidCallback? onOpenAnalytics;
+  final VoidCallback? onOpenFacilities;
+  final VoidCallback? onOpenCampusCare;
   final N8nAiService? _service;
 
   @override
@@ -87,6 +92,33 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     super.dispose();
   }
 
+  static String? _extractWeekday(String lower) {
+    if (lower.contains('monday') || lower.contains('jumatatu')) return 'Monday';
+    if (lower.contains('tuesday') || lower.contains('jumanne')) return 'Tuesday';
+    if (lower.contains('wednesday') || lower.contains('jumatano')) return 'Wednesday';
+    if (lower.contains('thursday') || lower.contains('alhamisi')) return 'Thursday';
+    if (lower.contains('friday') || lower.contains('ijumaa')) return 'Friday';
+    return null;
+  }
+
+  static String _extractFormClass(String lower, {String fallback = 'Form 4'}) {
+    if (lower.contains('form 4') || lower.contains('f4')) return 'Form 4';
+    if (lower.contains('form 3') || lower.contains('f3')) return 'Form 3';
+    if (lower.contains('form 2') || lower.contains('f2')) return 'Form 2';
+    if (lower.contains('form 1') || lower.contains('f1')) return 'Form 1';
+    return fallback;
+  }
+
+  static String _todaySchoolDay() {
+    return switch (DateTime.now().weekday) {
+      DateTime.tuesday => 'Tuesday',
+      DateTime.wednesday => 'Wednesday',
+      DateTime.thursday => 'Thursday',
+      DateTime.friday => 'Friday',
+      _ => 'Monday',
+    };
+  }
+
   /// Executes safe, RBAC-scoped live school commands directly inside the app
   /// (replacing the legacy offline Shule Guide screen). Returns a reply bubble
   /// when a direct command matched, or null to forward to EC2 n8n with live
@@ -98,15 +130,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
     // 1. Mark attendance command ("mark form 4 present", "weka form 3 present")
     if ((lower.contains('mark') || lower.contains('weka')) && lower.contains('present')) {
-      final cls = lower.contains('form 4')
-          ? 'Form 4'
-          : lower.contains('form 3')
-              ? 'Form 3'
-              : lower.contains('form 2')
-                  ? 'Form 2'
-                  : lower.contains('form 1')
-                      ? 'Form 1'
-                      : 'All';
+      final cls = _extractFormClass(lower, fallback: 'All');
       w.markClassPresent(cls);
       return _ChatBubbleItem.assistant(
         'Done. Marked all $cls learners Present for today. School presence is now ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.absentCount} absent).',
@@ -130,10 +154,323 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
     }
 
-    // 3. Food, Kitchen, Gas, Mkaa & Suppliers live status
+    // 3. Add a Timetable lesson directly ("add physics on monday at 14:20", "ongeza biology jumatatu 15:00")
+    final requestedDay = _extractWeekday(lower);
+    if ((lower.contains('add') || lower.contains('ongeza') || lower.contains('schedule')) &&
+        requestedDay != null &&
+        (lower.contains('timetable') ||
+            lower.contains('ratiba') ||
+            lower.contains('lesson') ||
+            lower.contains('period') ||
+            lower.contains('at ') ||
+            RegExp(r'\b\d{1,2}:\d{2}\b').hasMatch(lower))) {
+      if (!access.canViewAcademics) {
+        return _ChatBubbleItem.assistant(
+          'Timetable edits are restricted to Academic and Admin staff.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final timeMatch = RegExp(r'\b(\d{1,2}:\d{2})\b').firstMatch(raw);
+      final slotTime = timeMatch?.group(1) ?? '15:00';
+      var subject = 'Remedial Lesson';
+      for (final known in NectaGrading.subjects) {
+        if (lower.contains(known.toLowerCase())) {
+          subject = known;
+          break;
+        }
+      }
+      if (subject == 'Remedial Lesson') {
+        final subjMatch = RegExp(
+          r'(?:add|ongeza|schedule)\s+([a-zA-Z0-9\s\-]+?)(?:\s+(?:on|ya|at|kwa)\b|$)',
+          caseSensitive: false,
+        ).firstMatch(raw);
+        final extracted = subjMatch?.group(1)?.trim() ?? '';
+        if (extracted.isNotEmpty) {
+          subject = extracted[0].toUpperCase() + extracted.substring(1);
+        }
+      }
+      w.addTimetableLesson(
+        requestedDay,
+        (time: slotTime, subject: subject, teacher: w.activeStaff.fullName),
+      );
+      return _ChatBubbleItem.assistant(
+        'Added "$subject" to $requestedDay timetable at $slotTime (${w.activeStaff.fullName}). $requestedDay now has ${w.lessonsForDay(requestedDay).length} periods.',
+        meta: 'Live Timetable Command · Executed',
+        actionLabel: 'Open Timetable',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.timetable),
+      );
+    }
+
+    // 4. Show Timetable for a weekday ("monday timetable", "ratiba ya jumanne", "today's timetable")
+    if ((lower.contains('timetable') || lower.contains('ratiba')) &&
+        !lower.contains('chakula') &&
+        !lower.contains('menu') &&
+        (requestedDay != null ||
+            lower.contains('show') ||
+            lower.contains('today') ||
+            lower.contains('leo') ||
+            lower.contains('open') ||
+            lower.contains('fungua') ||
+            lower.contains('my '))) {
+      final day = requestedDay ?? _todaySchoolDay();
+      final lessons = w.lessonsForDay(day);
+      final lines = lessons.isEmpty
+          ? 'No lessons scheduled yet for $day.'
+          : lessons.map((l) => '• ${l.time} — ${l.subject} (${l.teacher})').join('\n');
+      return _ChatBubbleItem.assistant(
+        '$day Timetable (${lessons.length} periods):\n$lines\nTip: Say "Add Physics on Monday at 15:00" to insert a period.',
+        meta: 'Live Timetable Snapshot',
+        actionLabel: 'Open Timetable',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.timetable),
+      );
+    }
+
+    // 5. Academics: Top students ranking ("top students form 4", "wanafunzi bora form 3")
+    if ((lower.contains('top') ||
+            lower.contains('best') ||
+            lower.contains('bora') ||
+            lower.contains('ranking')) &&
+        (lower.contains('student') ||
+            lower.contains('learner') ||
+            lower.contains('wanafunzi') ||
+            lower.contains('form') ||
+            lower.contains('performer'))) {
+      if (!access.canViewAcademics) {
+        return _ChatBubbleItem.assistant(
+          'Student academic rankings are restricted to Academic and Admin staff.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final cls = _extractFormClass(lower);
+      final ranked = w.learners.where((l) => l.className == cls).toList()
+        ..sort((a, b) {
+          final ra = w.resultFor(a.id);
+          final rb = w.resultFor(b.id);
+          final ptsCmp = ra.points.compareTo(rb.points);
+          if (ptsCmp != 0) return ptsCmp;
+          return rb.average.compareTo(ra.average);
+        });
+      final topLines = <String>[];
+      for (var i = 0; i < ranked.take(5).length; i++) {
+        final l = ranked[i];
+        final r = w.resultFor(l.id);
+        topLines.add(
+          '${i + 1}. ${l.name} — ${r.division} (${r.points} pts · ${r.average.toStringAsFixed(1)}%)',
+        );
+      }
+      return _ChatBubbleItem.assistant(
+        'Top 5 $cls Scholars (${w.activeTerm} ${w.activeExamType}):\n${topLines.join('\n')}',
+        meta: 'Live Matokeo Ranking',
+        actionLabel: 'Open Academics',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
+      );
+    }
+
+    // 6. Academics: Weakest / remedial subjects ("weakest subjects form 4", "masomo magumu")
+    if ((lower.contains('weak') ||
+            lower.contains('lowest') ||
+            lower.contains('remedial') ||
+            lower.contains('magumu') ||
+            lower.contains('subject performance')) &&
+        (lower.contains('subject') || lower.contains('masomo') || lower.contains('form'))) {
+      if (!access.canViewAcademics) {
+        return _ChatBubbleItem.assistant(
+          'Subject performance breakdowns are restricted to Academic and Admin staff.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final cls = _extractFormClass(lower);
+      final perf = w.subjectPerformanceFor(cls);
+      if (perf.isEmpty) {
+        return _ChatBubbleItem.assistant(
+          'No graded subject marks recorded yet for $cls in ${w.activeTerm} ${w.activeExamType}.',
+          meta: 'Live Matokeo Snapshot',
+          actionLabel: 'Open Academics',
+          onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
+        );
+      }
+      final weakest = perf.reversed.take(3).map(
+            (s) => '• ${s.subject}: ${s.average.toStringAsFixed(1)}% (Grade ${s.grade} · ${s.passRate.toStringAsFixed(0)}% pass)',
+          );
+      final strongest = perf.take(2).map(
+            (s) => '• ${s.subject}: ${s.average.toStringAsFixed(1)}% (Grade ${s.grade})',
+          );
+      return _ChatBubbleItem.assistant(
+        '$cls Subject Diagnostics (${w.activeTerm} ${w.activeExamType}):\nNeeds remedial focus:\n${weakest.join('\n')}\nStrongest subjects:\n${strongest.join('\n')}',
+        meta: 'Live Subject Analytics',
+        actionLabel: 'Open Academics',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
+      );
+    }
+
+    // 7. Auto 4-Department Student Clearance lookup ("check clearance for ALT-2026-001", "clearance ya ...")
+    if (lower.contains('clearance') || lower.contains('kibali cha kumaliza')) {
+      if (!access.canViewAcademics && !access.canViewFinance) {
+        return _ChatBubbleItem.assistant(
+          'Student clearance records are restricted to Academic, Bursar, and Admin desks.',
+          meta: 'RBAC Guard',
+        );
+      }
+      Learner? matched;
+      final idMatch = RegExp(r'alt-\d{4}-\d{3}', caseSensitive: false).firstMatch(raw);
+      if (idMatch != null) {
+        final code = idMatch.group(0)!.toUpperCase();
+        for (final l in w.learners) {
+          if (l.id.toUpperCase() == code) {
+            matched = l;
+            break;
+          }
+        }
+      }
+      if (matched == null) {
+        final tokens = lower
+            .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+            .split(RegExp(r'\s+'))
+            .where((t) =>
+                t.length >= 3 &&
+                !const {
+                  'check',
+                  'clearance',
+                  'for',
+                  'status',
+                  'student',
+                  'learner',
+                  'show',
+                  'kibali',
+                  'cha',
+                  'kumaliza',
+                  'kwa',
+                }.contains(t))
+            .toList();
+        if (tokens.isNotEmpty) {
+          for (final l in w.learners) {
+            final lname = l.name.toLowerCase();
+            if (tokens.every(lname.contains)) {
+              matched = l;
+              break;
+            }
+          }
+        }
+      }
+      if (matched != null) {
+        final c = w.clearanceFor(matched);
+        final feeLine = access.canViewFinance
+            ? (c.feesCleared ? 'Cleared (TZS 0)' : 'Pending (${formatTzs(c.feeBalance)})')
+            : (c.feesCleared ? 'Cleared' : 'Pending Bursar sign-off');
+        final libLine = c.libraryCleared
+            ? 'Cleared (0 books held)'
+            : 'Blocked (${c.unreturnedBookCount} unreturned book(s)${c.bookFineTzs > 0 ? ' · Fine ${formatTzs(c.bookFineTzs)}' : ''})';
+        return _ChatBubbleItem.assistant(
+          '4-Department Clearance · ${matched.name} (${matched.id}, ${matched.className}):\nOverall: ${c.allCleared ? 'CLEARED FOR CERTIFICATE' : 'PENDING (${c.clearedCount}/4 cleared)'}\n• Bursar: $feeLine\n• Library: $libLine\n• Gate Pass: ${c.gateCleared ? 'Cleared' : 'Checked Out'}\n• Conduct: ${c.conductCleared ? 'Good (${c.conductPoints}/100)' : 'Review (${c.conductPoints}/100)'}',
+          meta: 'Live Clearance Engine',
+        );
+      }
+      final withBooks = w.bookLoans.where((b) => b.status != 'Returned').length;
+      return _ChatBubbleItem.assistant(
+        'Clearance overview across ${w.learners.length} learners:\n• Unreturned TIE books blocking clearance: $withBooks\n• Learners checked out on Gate Pass: ${w.activeGateOutCount}\nTip: Ask "Check clearance for ALT-2026-001" or a student name for an instant 4-department check.',
+        meta: 'Live Clearance Engine',
+      );
+    }
+
+    // 8. Physical Library Books: Who owes / borrowed books ("who owes books", "vitabu vilivyoazimwa")
+    if ((lower.contains('book') || lower.contains('vitabu') || lower.contains('kitabu')) &&
+        (lower.contains('owe') ||
+            lower.contains('borrow') ||
+            lower.contains('azim') ||
+            lower.contains('unreturned') ||
+            lower.contains('overdue') ||
+            lower.contains('physical') ||
+            lower.contains('lost') ||
+            lower.contains('nani') ||
+            lower.contains('list'))) {
+      final activeLoans = w.bookLoans.where((l) => l.status != 'Returned').toList();
+      final totalCopies = w.physicalBooks.fold<int>(0, (sum, b) => sum + b.totalCopies);
+      final availCopies = w.physicalBooks.fold<int>(0, (sum, b) => sum + b.availableCopies);
+      final lines = activeLoans.isEmpty
+          ? 'All physical library textbooks are safely returned.'
+          : activeLoans.take(6).map((l) {
+              final extra = l.status == 'Lost'
+                  ? 'LOST · Fine ${formatTzs(l.fineTzs)}'
+                  : 'Due ${l.dueDateLabel}';
+              return '• ${l.learnerName} (${l.className}) — ${l.bookTitle} [${l.copyCode}] ($extra)';
+            }).join('\n');
+      return _ChatBubbleItem.assistant(
+        'Physical TIE Library (${w.physicalBooks.length} titles · $availCopies/$totalCopies copies on shelf · ${activeLoans.length} active loans):\n$lines',
+        meta: 'Live Physical Library Register',
+        actionLabel: 'Open Maktaba',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
+      );
+    }
+
+    // 9. Search Maktaba (Digital + Physical TIE Textbooks)
+    if ((lower.contains('search') || lower.contains('find') || lower.contains('tafuta')) &&
+        (lower.contains('library') ||
+            lower.contains('maktaba') ||
+            lower.contains('paper') ||
+            lower.contains('book') ||
+            lower.contains('kitabu'))) {
+      final cleanWords = lower
+          .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+          .split(RegExp(r'\s+'))
+          .where((t) =>
+              t.length >= 2 &&
+              !const {
+                'search',
+                'find',
+                'tafuta',
+                'library',
+                'maktaba',
+                'paper',
+                'papers',
+                'book',
+                'books',
+                'kitabu',
+                'vitabu',
+                'for',
+                'in',
+                'ya',
+                'za',
+              }.contains(t))
+          .toList();
+      final q = cleanWords.join(' ').trim();
+      final digitalMatches = w.libraryItems
+          .where((i) =>
+              q.isEmpty ||
+              i.title.toLowerCase().contains(q) ||
+              i.subject.toLowerCase().contains(q) ||
+              i.examLevel.toLowerCase().contains(q))
+          .take(4)
+          .toList();
+      final physicalMatches = w.physicalBooks
+          .where((b) =>
+              q.isEmpty ||
+              b.title.toLowerCase().contains(q) ||
+              b.subject.toLowerCase().contains(q) ||
+              b.formLevel.toLowerCase().contains(q))
+          .take(4)
+          .toList();
+      final buf = StringBuffer('Maktaba Search${q.isNotEmpty ? ' for "$q"' : ''}:\n');
+      buf.writeln(
+        'Digital Vault (${digitalMatches.length}): ${digitalMatches.isEmpty ? 'None' : digitalMatches.map((i) => '${i.title} (${i.examLevel})').join('; ')}',
+      );
+      buf.write(
+        'Physical TIE Shelves (${physicalMatches.length}): ${physicalMatches.isEmpty ? 'None' : physicalMatches.map((b) => '${b.title} [${b.shelf} · ${b.availableCopies}/${b.totalCopies} avail]').join('; ')}',
+      );
+      return _ChatBubbleItem.assistant(
+        buf.toString(),
+        meta: 'Live Maktaba Search',
+        actionLabel: 'Open Maktaba',
+        onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
+      );
+    }
+
+    // 10. Food, Kitchen, Weekly Menu, Rations, Gas, Mkaa & Suppliers live status
     if (lower.contains('food') ||
         lower.contains('kitchen') ||
         lower.contains('chakula') ||
+        lower.contains('msosi') ||
+        lower.contains('menu') ||
+        lower.contains('ration') ||
         lower.contains('mchele') ||
         lower.contains('gas') ||
         lower.contains('mkaa') ||
@@ -145,18 +482,91 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         );
       }
       final lowList = w.foodStock
-          .where((s) => s.isLowStock)
-          .map((s) => '${s.name}: ${s.quantity.toStringAsFixed(0)} ${s.unit}')
+          .where((s) => s.isLowStock || w.daysRemainingFor(s) <= 5)
+          .map((s) => '${s.name}: ${s.quantity.toStringAsFixed(0)} ${s.unit} (~${w.daysRemainingFor(s)}d left)')
           .join(', ');
+      final todayName = _todaySchoolDay();
+      final todayMenu = w.weeklyMenu.where((m) => m.day == todayName).firstOrNull ??
+          (w.weeklyMenu.isNotEmpty ? w.weeklyMenu.first : null);
+      final menuLine = todayMenu == null
+          ? ''
+          : '\n${todayMenu.day} Menu: Breakfast (${todayMenu.breakfast}) · Lunch (${todayMenu.lunch}) · Dinner (${todayMenu.dinner}).';
       return _ChatBubbleItem.assistant(
-        'Food & Kitchen Store (${w.foodStock.length} staples tracked):\nLow stock alerts (${w.lowFoodStockCount}): ${lowList.isEmpty ? 'All staples healthy' : lowList}.\nSupplier deliveries total: ${formatTzs(w.totalFoodSpendTzs)} (Pending invoices: ${formatTzs(w.pendingFoodInvoicesTzs)}).',
-        meta: 'Live Kitchen Store Snapshot',
+        'Food & Kitchen Store (${w.foodStock.length} staples tracked):\nReorder / low-runway alerts: ${lowList.isEmpty ? 'All staples have >5 days runway' : lowList}.\nSupplier deliveries total: ${formatTzs(w.totalFoodSpendTzs)} (Pending invoices: ${formatTzs(w.pendingFoodInvoicesTzs)}).$menuLine',
+        meta: 'Live Kitchen & Rations Snapshot',
         actionLabel: 'Open Food & Kitchen',
         onAction: widget.onOpenFood,
       );
     }
 
-    // 4. Open / inspect NECTA GPA & Matokeo
+    // 11. Facilities, Labs & Maintenance Faults ("open maintenance faults", "hitilafu", "labs")
+    if (lower.contains('maintenance') ||
+        lower.contains('fault') ||
+        lower.contains('hitilafu') ||
+        lower.contains('fundi') ||
+        lower.contains('facilit') ||
+        (lower.contains('lab') &&
+            (lower.contains('status') ||
+                lower.contains('open') ||
+                lower.contains('show') ||
+                lower.contains('booking')))) {
+      if (!access.canViewInventory) {
+        return _ChatBubbleItem.assistant(
+          'Facilities and maintenance tickets are restricted to Operations and Admin desks.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final openTickets = w.maintenanceTickets.where((t) => t.status != 'Fixed').toList();
+      final readySpaces = w.facilities.where((f) => f.status == 'Ready').length;
+      final ticketLines = openTickets.isEmpty
+          ? 'No open maintenance faults — all rooms & labs are ready!'
+          : openTickets
+              .take(5)
+              .map((t) =>
+                  '• [${t.priority}] ${t.facilityName}: ${t.issue} (${t.status} · ${t.assignedFundi})')
+              .join('\n');
+      return _ChatBubbleItem.assistant(
+        'Facilities & Labs ($readySpaces/${w.facilities.length} spaces ready · ${openTickets.length} open faults):\n$ticketLines',
+        meta: 'Live Facilities Snapshot',
+        actionLabel: 'Open Facilities',
+        onAction: widget.onOpenFacilities,
+      );
+    }
+
+    // 12. Sick Bay (Zahanati) & Gate Pass / Exeat ("sick bay", "gate pass", "zahanati")
+    if (lower.contains('sick') ||
+        lower.contains('zahanati') ||
+        lower.contains('gate pass') ||
+        lower.contains('exeat') ||
+        lower.contains('ruhusa getini') ||
+        lower.contains('clinic')) {
+      if (!access.canViewHostels && !access.canViewAcademics) {
+        return _ChatBubbleItem.assistant(
+          'Sick Bay and Gate Pass logs are restricted to Warden, Academic, and Admin desks.',
+          meta: 'RBAC Guard',
+        );
+      }
+      final activeSick = w.sickBayVisits
+          .where((v) => v.disposition == 'Resting' || v.disposition == 'Referred')
+          .toList();
+      final activeGate = w.gatePasses
+          .where((g) => g.status == 'Checked Out' || g.status == 'Approved')
+          .toList();
+      final sickText = activeSick.isEmpty
+          ? 'None resting'
+          : activeSick.take(4).map((v) => '${v.learnerName} (${v.symptoms} · ${v.disposition})').join('; ');
+      final gateText = activeGate.isEmpty
+          ? 'None active'
+          : activeGate.take(4).map((g) => '${g.learnerName} (${g.reason} · ${g.status})').join('; ');
+      return _ChatBubbleItem.assistant(
+        'Campus Care Live Desk:\n• Sick Bay (${activeSick.length}): $sickText\n• Gate Pass / Exeat (${activeGate.length}): $gateText',
+        meta: 'Live Sick Bay & Gate Snapshot',
+        actionLabel: 'Open Sick Bay & Gate',
+        onAction: widget.onOpenCampusCare,
+      );
+    }
+
+    // 13. Open / inspect NECTA GPA & Matokeo
     if ((lower.contains('open') || lower.contains('fungua') || lower.contains('show')) &&
         (lower.contains('matokeo') || lower.contains('academic') || lower.contains('gpa') || lower.contains('necta'))) {
       if (!access.canViewAcademics) {
@@ -165,17 +575,18 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           meta: 'RBAC Guard',
         );
       }
-      final gpa = w.classGpaFor('Form 4');
-      final divs = w.divisionCountsFor('Form 4');
+      final cls = _extractFormClass(lower);
+      final gpa = w.classGpaFor(cls);
+      final divs = w.divisionCountsFor(cls);
       return _ChatBubbleItem.assistant(
-        '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\nForm 4 NECTA GPA is ${gpa.toStringAsFixed(4)} — Div I: ${divs['I']}, Div II: ${divs['II']}, Div III: ${divs['III']}, Div IV: ${divs['IV']}, Div 0: ${divs['0']}.',
+        '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\n$cls NECTA GPA is ${gpa.toStringAsFixed(4)} — Div I: ${divs['I']}, Div II: ${divs['II']}, Div III: ${divs['III']}, Div IV: ${divs['IV']}, Div 0: ${divs['0']}.',
         meta: 'Live Matokeo Snapshot',
         actionLabel: 'Open Academics',
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
       );
     }
 
-    // 5. Publish exam results (Admin only)
+    // 14. Publish exam results (Admin only)
     if (lower.contains('publish') && (lower.contains('exam') || lower.contains('result') || lower.contains('matokeo'))) {
       if (!w.isActualAdmin && !access.canManageStaff) {
         return _ChatBubbleItem.assistant(
@@ -192,18 +603,18 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
     }
 
-    // 6. Open Maktaba / Past papers
+    // 15. Open Maktaba / Past papers
     if ((lower.contains('open') || lower.contains('fungua')) &&
         (lower.contains('maktaba') || lower.contains('paper') || lower.contains('library'))) {
       return _ChatBubbleItem.assistant(
-        'Maktaba ya Shule currently holds ${w.libraryItems.length} synced past papers, marking schemes, and revision notes on Cloudinary.',
+        'Maktaba ya Shule holds ${w.libraryItems.length} digital files (Cloudinary) and ${w.physicalBooks.length} physical TIE textbook titles (${w.activeBookLoansCount} currently borrowed).',
         meta: 'Live Maktaba Command',
         actionLabel: 'Open Maktaba',
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
       );
     }
 
-    // 7. Open Teacher Duties / Clubs / TOD
+    // 16. Open Teacher Duties / Clubs / TOD
     if ((lower.contains('open') || lower.contains('fungua')) &&
         (lower.contains('dut') || lower.contains('club') || lower.contains('tod'))) {
       return _ChatBubbleItem.assistant(
@@ -214,7 +625,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
     }
 
-    // 8. Fee balances summary (strictly Finance / Admin roles)
+    // 17. Fee balances summary (strictly Finance / Admin roles)
     if ((lower.contains('balance') || lower.contains('ada') || lower.contains('fee') || lower.contains('deni')) &&
         (lower.contains('show') || lower.contains('summary') || lower.contains('owe') || lower.contains('open') || lower.contains('kiasi'))) {
       if (!access.canViewFinance) {
@@ -232,7 +643,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
     }
 
-    // 9. Open Role-Scoped Analytics
+    // 18. Open Role-Scoped Analytics
     if ((lower.contains('open') || lower.contains('fungua')) && lower.contains('analytics')) {
       return _ChatBubbleItem.assistant(
         'Opening live analytics scoped specifically to ${w.activeStaff.label}.',
@@ -506,7 +917,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                     ),
                                     const SizedBox(height: Space.sm),
                                     Text(
-                                      'Connected directly to ${widget.workspace.identity.shortName} live data & commands (replacing Shule Guide). Ask in English or Kiswahili or run instant commands like "Mark Form 4 present", "Who is absent today?", or "Kitchen stock status".',
+                                      'Connected directly to ${widget.workspace.identity.shortName} live data & commands. Ask in English or Kiswahili — inspect timetables, add lessons, check borrowed TIE books, top Form 4 scholars, kitchen rations, open maintenance faults, or Sick Bay & Gate Pass.',
                                       style:
                                           Theme.of(context).textTheme.bodySmall,
                                     ),
@@ -519,16 +930,40 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                           label: const Text('Absent Today'),
                                           onPressed: () => _send('Who is absent today?'),
                                         ),
-                                        if (widget.workspace.access.canViewAcademics)
+                                        if (widget.workspace.access.canViewAcademics) ...[
+                                          ActionChip(
+                                            label: const Text('Monday Timetable'),
+                                            onPressed: () => _send('Show Monday timetable'),
+                                          ),
+                                          ActionChip(
+                                            label: const Text('Top Form 4'),
+                                            onPressed: () => _send('Top students Form 4'),
+                                          ),
+                                          ActionChip(
+                                            label: const Text('Borrowed Books'),
+                                            onPressed: () => _send('Who owes physical books?'),
+                                          ),
                                           ActionChip(
                                             label: const Text('Show Form 4 GPA'),
                                             onPressed: () => _send('Show Form 4 NECTA GPA'),
                                           ),
+                                        ],
                                         if (widget.workspace.access.canViewCanteen ||
                                             widget.workspace.access.canViewFinance)
                                           ActionChip(
                                             label: const Text('Kitchen Stock'),
                                             onPressed: () => _send('Food and kitchen stock status'),
+                                          ),
+                                        if (widget.workspace.access.canViewInventory)
+                                          ActionChip(
+                                            label: const Text('Open Faults'),
+                                            onPressed: () => _send('Open maintenance faults'),
+                                          ),
+                                        if (widget.workspace.access.canViewHostels ||
+                                            widget.workspace.access.canViewAcademics)
+                                          ActionChip(
+                                            label: const Text('Sick Bay & Gate'),
+                                            onPressed: () => _send('Show sick bay and gate pass'),
                                           ),
                                         if (widget.workspace.access.canViewFinance)
                                           ActionChip(

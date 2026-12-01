@@ -1620,8 +1620,64 @@ class CanteenScreen extends StatefulWidget {
 }
 
 class _CanteenScreenState extends State<CanteenScreen> {
-  String _tab = 'store'; // 'store' | 'suppliers' | 'meals'
+  String _tab = 'store'; // 'store' | 'menu' | 'suppliers' | 'meals'
   String? _selectedLearnerId;
+
+  void _openEditMenuSheet(BuildContext context, WeeklyMenuDay menuDay) {
+    final tokens = ShuleTokens.of(context);
+    final bCtrl = TextEditingController(text: menuDay.breakfast);
+    final lCtrl = TextEditingController(text: menuDay.lunch);
+    final dCtrl = TextEditingController(text: menuDay.dinner);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.lg,
+          MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Edit ${menuDay.day} Menu', style: Theme.of(ctx).textTheme.headlineSmall),
+              const SizedBox(height: Space.md),
+              TextField(controller: bCtrl, decoration: const InputDecoration(labelText: 'Breakfast')),
+              const SizedBox(height: Space.sm),
+              TextField(controller: lCtrl, decoration: const InputDecoration(labelText: 'Lunch')),
+              const SizedBox(height: Space.sm),
+              TextField(controller: dCtrl, decoration: const InputDecoration(labelText: 'Dinner')),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  widget.workspace.updateMenuDay(
+                    day: menuDay.day,
+                    breakfast: bCtrl.text,
+                    lunch: lCtrl.text,
+                    dinner: dCtrl.text,
+                  );
+                  Navigator.pop(ctx);
+                },
+                icon: const Icon(Icons.save_rounded, size: 18),
+                label: const Text('Save Day Menu'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   void _openIssueStockSheet(BuildContext context, FoodStockItem item) {
     final tokens = ShuleTokens.of(context);
@@ -1999,6 +2055,16 @@ class _CanteenScreenState extends State<CanteenScreen> {
                           icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
                           label: const Text('Log Meal'),
                         ),
+                        OutlinedButton.icon(
+                          onPressed: () => ShulePdfService.printDocument(
+                            name: 'Food_Kitchen_Audit.pdf',
+                            build: () => ShulePdfService.buildFoodKitchenReportPdf(
+                              workspace: widget.workspace,
+                            ),
+                          ),
+                          icon: const Icon(Icons.print_rounded, size: 18),
+                          label: const Text('Print PDF'),
+                        ),
                       ],
                     ),
                   ],
@@ -2012,6 +2078,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 children: [
                   for (final entry in const [
                     ('store', 'Store & Fuel'),
+                    ('menu', 'Weekly Menu'),
                     ('suppliers', 'Suppliers'),
                     ('meals', 'Meals & Tuckshop'),
                   ]) ...[
@@ -2028,76 +2095,151 @@ class _CanteenScreenState extends State<CanteenScreen> {
             const SizedBox(height: Space.md),
             if (_tab == 'store') ...[
               SectionHead(
-                title: 'Dry Store, Gas & Mkaa',
+                title: 'Dry Store, Gas & Mkaa (Ration Forecast)',
                 trailing: '${widget.workspace.lowFoodStockCount} low stock',
               ),
               const SizedBox(height: Space.sm),
               for (final item in widget.workspace.foodStock) ...[
+                Builder(
+                  builder: (context) {
+                    final daysLeft = widget.workspace.daysRemainingFor(item);
+                    final dailyRate = widget.workspace.dailyUsageFor(item);
+                    final urgent = item.isLowStock || daysLeft <= 5;
+                    return ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              ShuleGlyph(
+                                icon: item.category == 'Fuel'
+                                    ? Icons.local_fire_department_rounded
+                                    : Icons.inventory_2_rounded,
+                                size: 40,
+                              ),
+                              const SizedBox(width: Space.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(item.name, style: Theme.of(context).textTheme.titleSmall),
+                                    Text(
+                                      '~${dailyRate.toStringAsFixed(1)} ${item.unit}/day · Est. ~$daysLeft days left',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            color: urgent ? tokens.danger : tokens.inkMuted,
+                                            fontWeight: urgent ? FontWeight.w700 : FontWeight.w400,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${item.quantity.toStringAsFixed(0)} ${item.unit}',
+                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          color: urgent ? tokens.danger : tokens.blueInk,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                  ),
+                                  if (urgent)
+                                    Text(
+                                      'REORDER',
+                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                            color: tokens.danger,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: Space.sm),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: AnimatedStatBar(
+                                  fraction: (item.quantity / (item.reorderThreshold * 3)).clamp(0.08, 1.0),
+                                  color: urgent ? tokens.danger : tokens.primary,
+                                  height: 7,
+                                ),
+                              ),
+                              const SizedBox(width: Space.sm),
+                              TextButton(
+                                onPressed: () => _openIssueStockSheet(context, item),
+                                child: const Text('Issue (-)'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: Space.sm),
+              ],
+              if (widget.workspace.foodIssues.isNotEmpty) ...[
+                const SizedBox(height: Space.md),
+                SectionHead(
+                  title: 'Kitchen Issue Audit Ledger',
+                  trailing: '${widget.workspace.foodIssues.length} issues',
+                ),
+                const SizedBox(height: Space.sm),
+                for (final iss in widget.workspace.foodIssues.take(6)) ...[
+                  ShuleGlassCard(
+                    padding: const EdgeInsets.all(Space.md),
+                    child: Row(
+                      children: [
+                        const ShuleGlyph(icon: Icons.outbox_rounded, size: 36),
+                        const SizedBox(width: Space.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${iss.itemName} (${iss.mealLabel})',
+                                  style: Theme.of(context).textTheme.titleSmall),
+                              Text('${iss.issuedBy} · ${iss.timeLabel}',
+                                  style: Theme.of(context).textTheme.labelSmall),
+                            ],
+                          ),
+                        ),
+                        StatusPill(
+                          label: '-${iss.amount.toStringAsFixed(0)} ${iss.unit}',
+                          background: tokens.blueWash,
+                          foreground: tokens.blueInk,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
+              ],
+            ] else if (_tab == 'menu') ...[
+              const SectionHead(
+                title: 'Weekly School Meal Menu',
+                trailing: 'Tap day to edit',
+              ),
+              const SizedBox(height: Space.sm),
+              for (final m in widget.workspace.weeklyMenu) ...[
                 ShuleGlassCard(
                   padding: const EdgeInsets.all(Space.md),
+                  onTap: () => _openEditMenuSheet(context, m),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          ShuleGlyph(
-                            icon: item.category == 'Fuel'
-                                ? Icons.local_fire_department_rounded
-                                : Icons.inventory_2_rounded,
-                            size: 40,
-                          ),
-                          const SizedBox(width: Space.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(item.name, style: Theme.of(context).textTheme.titleSmall),
-                                Text(
-                                  '${item.category} · Min ${item.reorderThreshold.toStringAsFixed(0)} ${item.unit} · ${item.lastUpdated}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                '${item.quantity.toStringAsFixed(0)} ${item.unit}',
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      color: item.isLowStock ? tokens.danger : tokens.blueInk,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                              ),
-                              if (item.isLowStock)
-                                Text(
-                                  'LOW STOCK',
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                        color: tokens.danger,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                ),
-                            ],
-                          ),
+                          Text(m.day, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                          const Spacer(),
+                          Icon(Icons.edit_outlined, size: 16, color: tokens.inkMuted),
                         ],
                       ),
-                      const SizedBox(height: Space.sm),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AnimatedStatBar(
-                              fraction: (item.quantity / (item.reorderThreshold * 3)).clamp(0.08, 1.0),
-                              color: item.isLowStock ? tokens.danger : tokens.primary,
-                              height: 7,
-                            ),
-                          ),
-                          const SizedBox(width: Space.sm),
-                          TextButton(
-                            onPressed: () => _openIssueStockSheet(context, item),
-                            child: const Text('Issue (-)'),
-                          ),
-                        ],
-                      ),
+                      const SizedBox(height: 6),
+                      FactRow(label: 'Breakfast', value: m.breakfast),
+                      FactRow(label: 'Lunch', value: m.lunch),
+                      FactRow(label: 'Dinner', value: m.dinner),
                     ],
                   ),
                 ),
@@ -2250,7 +2392,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
 }
 
 /* -------------------------------------------------------------------------- */
-/*  6. Inventory & Assets (`/dashboard/assets`)                               */
+/*  6. Facilities, Labs, Maintenance Tickets & Institutional Assets           */
 /* -------------------------------------------------------------------------- */
 
 class InventoryScreen extends StatefulWidget {
@@ -2263,104 +2405,467 @@ class InventoryScreen extends StatefulWidget {
 }
 
 class _InventoryScreenState extends State<InventoryScreen> {
+  String _tab = 'facilities'; // 'facilities' | 'maintenance' | 'assets'
   String _category = 'All';
+
+  void _openReportFaultSheet(BuildContext context, {String? initialFacility}) {
+    final tokens = ShuleTokens.of(context);
+    var facility = initialFacility ??
+        (widget.workspace.facilities.isNotEmpty
+            ? widget.workspace.facilities.first.name
+            : 'General Campus');
+    var priority = 'Urgent';
+    final issueCtrl = TextEditingController();
+    final fundiCtrl = TextEditingController(text: 'Campus Maintenance Team');
+    final costCtrl = TextEditingController(text: '50000');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Report Facility Fault / Repair', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(
+                  'Track broken desks, plumbing, LUKU/solar, or lab apparatus repairs.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Space.md),
+                Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    for (final f in widget.workspace.facilities)
+                      ChoicePill(
+                        label: f.name,
+                        compact: true,
+                        selected: facility == f.name,
+                        onSelected: () => setModalState(() => facility = f.name),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  spacing: Space.xs,
+                  children: [
+                    for (final p in const ['Urgent', 'Normal'])
+                      ChoicePill(
+                        label: p,
+                        compact: true,
+                        selected: priority == p,
+                        onSelected: () => setModalState(() => priority = p),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.sm),
+                TextField(
+                  controller: issueCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Describe fault / repair needed',
+                    hintText: 'e.g. 8 broken student desks / Leaking dorm pipe…',
+                  ),
+                ),
+                const SizedBox(height: Space.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: fundiCtrl,
+                        decoration: const InputDecoration(labelText: 'Assigned Fundi / Tech'),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: costCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Est. TZS'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                FilledButton.icon(
+                  onPressed: () {
+                    if (issueCtrl.text.trim().isEmpty) return;
+                    widget.workspace.reportMaintenanceTicket(
+                      facilityName: facility,
+                      issue: issueCtrl.text,
+                      priority: priority,
+                      assignedFundi: fundiCtrl.text,
+                      estimatedCostTzs: double.tryParse(costCtrl.text.trim()) ?? 0,
+                    );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Logged $priority maintenance ticket for $facility.')),
+                    );
+                  },
+                  icon: const Icon(Icons.build_rounded, size: 18),
+                  label: const Text('Create Maintenance Ticket'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openBookFacilitySheet(BuildContext context, CampusFacility f) {
+    final tokens = ShuleTokens.of(context);
+    var status = f.status;
+    final bookingCtrl = TextEditingController(text: f.nextBooking);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: BoxDecoration(
+            color: tokens.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+            border: Border.all(color: tokens.border),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            Space.lg,
+            Space.md,
+            Space.lg,
+            MediaQuery.of(ctx).viewInsets.bottom + Space.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(f.name, style: Theme.of(ctx).textTheme.headlineSmall),
+              Text('${f.type} · Capacity ${f.capacity}', style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: Space.md),
+              Wrap(
+                spacing: Space.xs,
+                children: [
+                  for (final st in const ['Ready', 'Needs Repair', 'Under Maintenance'])
+                    ChoicePill(
+                      label: st,
+                      compact: true,
+                      selected: status == st,
+                      onSelected: () => setModalState(() => status = st),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.sm),
+              TextField(
+                controller: bookingCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Next Practical / Session Booking',
+                  hintText: 'e.g. Form 4A Physics Practical · Fri 10:20',
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  widget.workspace.updateFacilityStatus(
+                    f.id,
+                    status,
+                    nextBooking: bookingCtrl.text.trim(),
+                  );
+                  Navigator.pop(ctx);
+                },
+                icon: const Icon(Icons.save_rounded, size: 18),
+                label: const Text('Update Room / Lab'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
-    final categories = <String>{'All', ...widget.workspace.assets.map((a) => a.category)}.toList();
-    final filtered = _category == 'All'
-        ? widget.workspace.assets
-        : widget.workspace.assets.where((a) => a.category == _category).toList();
-    final totalValue = filtered.fold<double>(0, (sum, a) => sum + a.value);
-
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Inventory & Assets')),
+      appBar: AppBar(title: const Text('Facilities & Maintenance')),
       body: ShuleBackdrop(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
-          children: [
-            ShuleGlassCard(
-              glowCorner: true,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: MetricBlock(
-                      value: '${filtered.length}',
-                      label: 'Assets tracked',
+        child: ListenableBuilder(
+          listenable: widget.workspace,
+          builder: (context, _) {
+            final categories = <String>{'All', ...widget.workspace.assets.map((a) => a.category)}.toList();
+            final filteredAssets = _category == 'All'
+                ? widget.workspace.assets
+                : widget.workspace.assets.where((a) => a.category == _category).toList();
+            final totalValue = filteredAssets.fold<double>(0, (sum, a) => sum + a.value);
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+              children: [
+                ShuleArtSurface(
+                  motif: CardArtMotif.orbits,
+                  child: ShuleGlassCard(
+                    glowCorner: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: MetricBlock(
+                                value: '${widget.workspace.facilities.length}',
+                                label: 'Rooms & Labs',
+                                caption: 'Campus spaces',
+                              ),
+                            ),
+                            Expanded(
+                              child: MetricBlock(
+                                value: '${widget.workspace.openMaintenanceCount}',
+                                label: 'Open Faults',
+                                caption: 'Maintenance queue',
+                              ),
+                            ),
+                            Expanded(
+                              child: MetricBlock(
+                                value: formatCompactTzs(totalValue),
+                                label: 'Assets value',
+                                caption: '${widget.workspace.assets.length} items',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Space.md),
+                        FilledButton.icon(
+                          onPressed: () => _openReportFaultSheet(context),
+                          icon: const Icon(Icons.build_circle_outlined, size: 18),
+                          label: const Text('Report Fault / Repair'),
+                        ),
+                      ],
                     ),
                   ),
-                  Expanded(
-                    child: MetricBlock(
-                      value: formatCompactTzs(totalValue),
-                      label: 'Valuation',
-                    ),
+                ),
+                const SizedBox(height: Space.md),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final t in const [
+                        ('facilities', 'Rooms & Labs'),
+                        ('maintenance', 'Maintenance Tickets'),
+                        ('assets', 'Assets Register'),
+                      ]) ...[
+                        ChoicePill(
+                          label: t.$2,
+                          selected: _tab == t.$1,
+                          onSelected: () => setState(() => _tab = t.$1),
+                        ),
+                        const SizedBox(width: Space.xs),
+                      ],
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final cat in categories) ...[
-                    ChoicePill(
-                      label: cat,
-                      selected: _category == cat,
-                      onSelected: () => setState(() => _category = cat),
-                    ),
-                    const SizedBox(width: Space.xs),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.md),
-            for (final asset in filtered) ...[
-              ShuleGlassCard(
-                padding: const EdgeInsets.all(Space.md),
-                child: Row(
-                  children: [
-                    const ShuleGlyph(icon: Icons.inventory_2_outlined, size: 40),
-                    const SizedBox(width: Space.md),
-                    Expanded(
+                ),
+                const SizedBox(height: Space.md),
+                if (_tab == 'facilities') ...[
+                  SectionHead(
+                    title: 'Campus Rooms, Labs & Utilities',
+                    trailing: 'Tap to book / update',
+                  ),
+                  const SizedBox(height: Space.sm),
+                  for (final f in widget.workspace.facilities) ...[
+                    ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      onTap: () => _openBookFacilitySheet(context, f),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(asset.name, style: Theme.of(context).textTheme.titleSmall),
-                          Text(
-                            '${asset.tag} · ${asset.category} · ${asset.location}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: Space.xs,
+                          Row(
                             children: [
+                              ShuleGlyph(
+                                icon: f.type == 'Lab'
+                                    ? Icons.science_rounded
+                                    : f.type == 'Dormitory'
+                                        ? Icons.bed_rounded
+                                        : f.type == 'Utility'
+                                            ? Icons.bolt_rounded
+                                            : Icons.meeting_room_rounded,
+                                size: 40,
+                              ),
+                              const SizedBox(width: Space.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(f.name, style: Theme.of(context).textTheme.titleSmall),
+                                    Text('${f.type} · Capacity ${f.capacity}',
+                                        style: Theme.of(context).textTheme.bodySmall),
+                                  ],
+                                ),
+                              ),
                               StatusPill(
-                                label: asset.status,
-                                background: asset.status == 'Operational'
+                                label: f.status,
+                                background: f.status == 'Ready'
                                     ? tokens.success.withValues(alpha: 0.14)
                                     : tokens.warning.withValues(alpha: 0.16),
-                                foreground:
-                                    asset.status == 'Operational' ? tokens.success : tokens.warning,
+                                foreground: f.status == 'Ready' ? tokens.success : tokens.warning,
+                              ),
+                            ],
+                          ),
+                          if (f.nextBooking.isNotEmpty) ...[
+                            const SizedBox(height: Space.xs),
+                            Text('Schedule: ${f.nextBooking}',
+                                style: Theme.of(context).textTheme.labelSmall),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
+                ] else if (_tab == 'maintenance') ...[
+                  SectionHead(
+                    title: 'Maintenance & Repair Tickets',
+                    trailing: '${widget.workspace.openMaintenanceCount} open',
+                  ),
+                  const SizedBox(height: Space.sm),
+                  for (final t in widget.workspace.maintenanceTickets) ...[
+                    ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(t.facilityName,
+                                    style: Theme.of(context).textTheme.titleSmall),
                               ),
                               StatusPill(
-                                label: '${asset.condition} · ${formatTzs(asset.value)}',
-                                background: tokens.blueWash,
-                                foreground: tokens.blueInk,
+                                label: t.priority,
+                                background: t.priority == 'Urgent'
+                                    ? tokens.danger.withValues(alpha: 0.14)
+                                    : tokens.blueWash,
+                                foreground: t.priority == 'Urgent' ? tokens.danger : tokens.blueInk,
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(t.issue, style: Theme.of(context).textTheme.bodySmall),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${t.assignedFundi} · Est. ${formatTzs(t.estimatedCostTzs)} · ${t.timeLabel}',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                          const SizedBox(height: Space.xs),
+                          Row(
+                            children: [
+                              StatusPill(
+                                label: t.status,
+                                background: t.status == 'Fixed'
+                                    ? tokens.success.withValues(alpha: 0.14)
+                                    : tokens.warning.withValues(alpha: 0.16),
+                                foreground: t.status == 'Fixed' ? tokens.success : tokens.warning,
+                              ),
+                              const Spacer(),
+                              if (t.status == 'Open')
+                                TextButton(
+                                  onPressed: () =>
+                                      widget.workspace.updateMaintenanceStatus(t.id, 'In Progress'),
+                                  child: const Text('Start Repair'),
+                                ),
+                              if (t.status != 'Fixed')
+                                TextButton(
+                                  onPressed: () =>
+                                      widget.workspace.updateMaintenanceStatus(t.id, 'Fixed'),
+                                  child: const Text('Mark Fixed'),
+                                ),
                             ],
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: Space.sm),
                   ],
-                ),
-              ),
-              const SizedBox(height: Space.sm),
-            ],
-          ],
+                ] else ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final cat in categories) ...[
+                          ChoicePill(
+                            label: cat,
+                            selected: _category == cat,
+                            onSelected: () => setState(() => _category = cat),
+                          ),
+                          const SizedBox(width: Space.xs),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.md),
+                  for (final asset in filteredAssets) ...[
+                    ShuleGlassCard(
+                      padding: const EdgeInsets.all(Space.md),
+                      child: Row(
+                        children: [
+                          const ShuleGlyph(icon: Icons.inventory_2_outlined, size: 40),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(asset.name, style: Theme.of(context).textTheme.titleSmall),
+                                Text(
+                                  '${asset.tag} · ${asset.category} · ${asset.location}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: Space.xs,
+                                  children: [
+                                    StatusPill(
+                                      label: asset.status,
+                                      background: asset.status == 'Operational'
+                                          ? tokens.success.withValues(alpha: 0.14)
+                                          : tokens.warning.withValues(alpha: 0.16),
+                                      foreground: asset.status == 'Operational'
+                                          ? tokens.success
+                                          : tokens.warning,
+                                    ),
+                                    StatusPill(
+                                      label: '${asset.condition} · ${formatTzs(asset.value)}',
+                                      background: tokens.blueWash,
+                                      foreground: tokens.blueInk,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Space.sm),
+                  ],
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

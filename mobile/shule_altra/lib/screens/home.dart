@@ -17,6 +17,7 @@ import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
 import 'campus.dart';
+import 'campus_care.dart';
 import 'learner_detail.dart';
 import 'modules.dart';
 import 'reports.dart';
@@ -666,7 +667,8 @@ class HomeScreen extends StatelessWidget {
                     doodle: Doodle.book,
                     icon: Icons.menu_book_rounded,
                     title: 'Maktaba',
-                    caption: '${workspace.libraryItems.length} past papers & offline notes',
+                    caption:
+                        '${workspace.libraryItems.length} files · ${workspace.physicalBooks.length} TIE books',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.library),
                   ),
                   FeatureTile(
@@ -701,15 +703,24 @@ class HomeScreen extends StatelessWidget {
                     doodle: Doodle.receipt,
                     icon: Icons.soup_kitchen_rounded,
                     title: 'Food & Kitchen',
-                    caption: 'Rice, gas/mkaa, suppliers & meals',
+                    caption: 'Rations, menu, gas/mkaa & suppliers',
                     onTap: () => _push(context, CanteenScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Inventory',
-                    caption: '${workspace.assets.length} school assets & stock',
+                    icon: Icons.build_circle_outlined,
+                    title: 'Facilities & Labs',
+                    caption:
+                        '${workspace.facilities.length} spaces · ${workspace.openMaintenanceCount} open faults',
                     onTap: () => _push(context, InventoryScreen(workspace: workspace)),
+                  ),
+                  FeatureTile(
+                    doodle: Doodle.sparkles,
+                    icon: Icons.local_hospital_outlined,
+                    title: 'Sick Bay & Gate',
+                    caption:
+                        '${workspace.activeSickBayCount} sick bay · ${workspace.activeGateOutCount} gate out',
+                    onTap: () => _push(context, CampusCareScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,

@@ -9,6 +9,7 @@ import 'package:shule_altra_mobile/data/sample_gateway.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/design/widgets.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
+import 'package:shule_altra_mobile/screens/campus_care.dart';
 import 'package:shule_altra_mobile/screens/modules.dart';
 import 'package:shule_altra_mobile/screens/school_day.dart';
 import 'package:shule_altra_mobile/services/device_services.dart';
@@ -297,6 +298,165 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('ACADEMIC ANALYTICS · TEACHER SCOPE'), findsOneWidget);
       expect(find.text('Fee Collection'), findsNothing);
+    });
+  });
+
+  group('v0.7.0 Physical Library, Facilities, Campus Care, Rations, Clearance & Expanded AI', () {
+    test('registers physical TIE books, borrows/returns/marks lost, and updates 4-dept Clearance & PDFs', () async {
+      final ws = SchoolWorkspace();
+      final learner = ws.learners.firstWhere(
+        (l) => (l.balance ?? 0) == 0 && ws.unreturnedBooksFor(l.id).isEmpty,
+      );
+      final initialCount = ws.physicalBooks.length;
+
+      final book = ws.registerPhysicalBook(
+        title: 'TIE Biology Form 4',
+        subject: 'Biology',
+        formLevel: 'Form 4',
+        code: 'TIE-BIO-F4',
+        shelf: 'B2',
+        totalCopies: 30,
+        replacementCostTzs: 20000,
+      );
+      expect(ws.physicalBooks.length, initialCount + 1);
+      expect(book.availableCopies, 30);
+
+      final borrowed = ws.borrowPhysicalBook(
+        bookId: book.id,
+        learner: learner,
+        copyCode: 'TIE-BIO-F4-01',
+        dueDateLabel: 'End of Term',
+      );
+      expect(borrowed, isTrue);
+      expect(ws.physicalBooks.first.availableCopies, 29);
+
+      final blockedClearance = ws.clearanceFor(learner);
+      expect(blockedClearance.libraryCleared, isFalse);
+      expect(blockedClearance.unreturnedBookCount, greaterThanOrEqualTo(1));
+      expect(blockedClearance.allCleared, isFalse);
+
+      final loan = ws.bookLoans.first;
+      ws.markBookLost(loan.id);
+      expect(ws.unpaidBookFinesFor(learner.id), 20000);
+
+      final pdfBytes = await ShulePdfService.buildClearanceCertificatePdf(
+        learner: learner,
+        clearance: ws.clearanceFor(learner),
+      );
+      expect(pdfBytes.length, greaterThan(500));
+
+      ws.returnPhysicalBook(loan.id);
+      expect(ws.physicalBooks.first.availableCopies, 30);
+      expect(ws.unreturnedBooksFor(learner.id), isEmpty);
+
+      final foodPdf = await ShulePdfService.buildFoodKitchenReportPdf(workspace: ws);
+      expect(foodPdf.length, greaterThan(500));
+    });
+
+    test('manages Food rations/weekly menu, Facilities/Maintenance faults, and Sick Bay/Gate Pass', () {
+      final ws = SchoolWorkspace();
+      final rice = ws.foodStock.firstWhere((s) => s.id == 'stk-rice');
+      expect(ws.daysRemainingFor(rice), greaterThan(0));
+      ws.issueFoodStock(stockId: rice.id, amount: 15, mealLabel: 'Dinner');
+      expect(ws.foodIssues.first.mealLabel, 'Dinner');
+
+      ws.updateMenuDay(
+        day: 'Monday',
+        breakfast: 'Uji wa ulezi & Mandazi',
+        lunch: 'Wali & Maharage',
+        dinner: 'Ugali & Dagaa',
+      );
+      expect(ws.weeklyMenu.firstWhere((m) => m.day == 'Monday').dinner, 'Ugali & Dagaa');
+
+      final openBefore = ws.openMaintenanceCount;
+      ws.reportMaintenanceTicket(
+        facilityName: 'Physics Lab',
+        issue: 'Two gas taps leaking on bench 3',
+        priority: 'Urgent',
+        assignedFundi: 'Fundi Juma',
+        estimatedCostTzs: 65000,
+      );
+      expect(ws.openMaintenanceCount, openBefore + 1);
+      final ticket = ws.maintenanceTickets.first;
+      ws.updateMaintenanceStatus(ticket.id, 'Fixed');
+      expect(ws.openMaintenanceCount, openBefore);
+
+      final student = ws.learners[2];
+      ws.recordSickBayVisit(
+        learner: student,
+        symptoms: 'Headache & mild fever',
+        treatment: 'Paracetamol + rest',
+        disposition: 'Resting',
+      );
+      expect(ws.sickBayVisits.first.learnerId, student.id);
+      ws.updateSickBayDisposition(ws.sickBayVisits.first.id, 'Returned to Class');
+
+      ws.issueGatePass(
+        learner: student,
+        reason: 'Dental appointment',
+        escortName: 'Parent',
+        escortPhone: '+255712000222',
+      );
+      final pass = ws.gatePasses.first;
+      ws.updateGatePassStatus(pass.id, 'Checked Out');
+      expect(ws.clearanceFor(student).gateCleared, isFalse);
+      ws.updateGatePassStatus(pass.id, 'Returned');
+      expect(ws.clearanceFor(student).gateCleared, isTrue);
+    });
+
+    testWidgets('renders CampusCareScreen, InventoryScreen (Facilities) & AI executes new commands', (tester) async {
+      final ws = SchoolWorkspace();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: CampusCareScreen(workspace: ws),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sick Bay & Gate Pass'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: InventoryScreen(workspace: ws),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Facilities & Maintenance'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: AiAssistantScreen(workspace: ws, embedded: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Monday Timetable'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Monday Timetable'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Add Physics on Monday at 15:15');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Added "Physics" to Monday timetable at 15:15'), findsOneWidget);
+      expect(ws.lessonsForDay('Monday').any((l) => l.time == '15:15'), isTrue);
+
+      await tester.enterText(find.byType(TextField), 'Who owes physical books?');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Physical TIE Library'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Open maintenance faults');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Facilities & Labs'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Show sick bay and gate pass');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Campus Care Live Desk'), findsOneWidget);
     });
   });
 }

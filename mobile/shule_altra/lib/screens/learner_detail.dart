@@ -520,6 +520,75 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       ),
                     ),
                   ],
+                  // 4-Department Auto Student Clearance (Admin, Bursar & Academic Teachers)
+                  if (access.canViewAcademics || access.canViewFinance) ...[
+                    const SizedBox(height: Space.md),
+                    Builder(
+                      builder: (context) {
+                        final clearance = widget.workspace.clearanceFor(learner);
+                        return ShuleGlassCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '4-Dept Auto Clearance',
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  StatusPill(
+                                    label: clearance.allCleared ? 'CLEARED' : 'PENDING',
+                                    background: (clearance.allCleared ? tokens.success : tokens.warning)
+                                        .withValues(alpha: 0.16),
+                                    foreground: clearance.allCleared ? tokens.success : tokens.warning,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: Space.xs),
+                              FactRow(
+                                label: '1. Bursar / Fees',
+                                value: clearance.feesCleared
+                                    ? 'Cleared'
+                                    : (access.canViewFinance
+                                        ? 'Pending (${formatTzs(clearance.feeBalance)})'
+                                        : 'Pending review'),
+                              ),
+                              FactRow(
+                                label: '2. Library (TIE Books)',
+                                value: clearance.libraryCleared
+                                    ? 'Cleared'
+                                    : '${clearance.unreturnedBookCount} unreturned',
+                              ),
+                              FactRow(
+                                label: '3. Gate Pass / Campus',
+                                value: clearance.gateCleared ? 'Cleared' : 'Out on Exeat',
+                              ),
+                              FactRow(
+                                label: '4. Conduct Score',
+                                value: '${clearance.conductPoints}/100 (${clearance.conductCleared ? 'Cleared' : 'Review'})',
+                              ),
+                              if (access.canPrintReportCards || access.canPrintFeeDocs) ...[
+                                const SizedBox(height: Space.sm),
+                                OutlinedButton.icon(
+                                  onPressed: () => ShulePdfService.printDocument(
+                                    name: 'Clearance_${learner.id}.pdf',
+                                    build: () => ShulePdfService.buildClearanceCertificatePdf(
+                                      learner: learner,
+                                      clearance: clearance,
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.verified_outlined, size: 18),
+                                  label: const Text('Print Clearance Form PDF'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
