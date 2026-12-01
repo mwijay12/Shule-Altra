@@ -146,7 +146,7 @@ function Closing() {
               </span>
             </Link>
             <span className="sd-close-note">
-              {DEMO_EMAIL} · {DEMO_PASSWORD} · no sign-up
+              Demo credentials · {DEMO_EMAIL} · {DEMO_PASSWORD} · invented data, no sign-up
             </span>
           </div>
         </Reveal>

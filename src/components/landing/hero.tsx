@@ -7,6 +7,11 @@
  * arrives line by line from behind a mask; the photograph un-crops itself and
  * then drifts at a different rate than the page, which is the only parallax on
  * the site and the reason the hero reads as a window rather than a banner.
+ *
+ * The foot of the hero is the instruction and the disclaimer, in that order:
+ * "Follow the day" points at 07:40, the first moment of the day rather than the
+ * decorative marquee below the fold, and the same line carries the sample-data
+ * note so a reader never mistakes the fictional school for a customer.
  */
 
 import * as React from "react"
@@ -76,7 +81,6 @@ export function Hero({ ready }: { ready: boolean }) {
             </a>
           </div>
 
-          <p className="sd-hero-context">Explore sample school records in the demo. Your school can configure its own identity and data.</p>
         </motion.div>
 
         <motion.figure className="sd-hero-media" style={{ y: mediaY }}>
@@ -105,10 +109,14 @@ export function Hero({ ready }: { ready: boolean }) {
       </div>
 
       <div className="sd-hero-base">
-        <a className="sd-cue" href="#bell">
+        <a className="sd-cue" href="#day">
           <span className="sd-cue-line" aria-hidden />
-          <span>Explore the school day</span>
+          <span>Follow the day</span>
         </a>
+        <p className="sd-hero-note">
+          Sample school, fictional pupils. Everything on this page is invented, and your school
+          can configure its own identity, data and photographs.
+        </p>
 
       </div>
     </section>

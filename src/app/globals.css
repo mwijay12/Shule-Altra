@@ -1557,6 +1557,26 @@ html[data-scroll-locked] .app-scroll {
   text-transform: uppercase;
   color: hsl(var(--foreground) / 0.52);
 }
+/* The hero's foot: the instruction on the left, the disclaimer on the right. */
+.sd-hero-note {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.82);
+  text-align: right;
+}
+.sd-cue:hover {
+  color: hsl(var(--foreground) / 0.86);
+}
+.sd-cue:hover .sd-cue-line::after,
+.sd-cue:focus-visible .sd-cue-line::after {
+  background: var(--mark);
+}
+.sd-cue:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 4px;
+}
 
 /* ── the bell (marquee) ────────────────────────────────────────────────── */
 
@@ -2653,7 +2673,10 @@ html[data-scroll-locked] .app-scroll {
   .sd-hero-base {
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
+    gap: 12px;
+  }
+  .sd-hero-note {
+    text-align: left;
   }
   .sd-footer-base {
     flex-direction: column;
