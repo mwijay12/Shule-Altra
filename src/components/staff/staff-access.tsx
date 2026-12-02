@@ -12,6 +12,11 @@ const descriptions: Record<StaffRole, string> = {
   ACCOUNTANT: 'Financial access to school records.',
   BURSAR: 'Financial access plus some campus operations.',
   ADMIN: 'Broad administrative access, including staff and school settings.',
+  // Granted on mobile and by the rules' narrow clauses; this editor refuses to
+  // hand these out because it cannot verify the duty record they depend on.
+  HOSTEL: 'Hostel warden: may transfer learners between wings. Set up on mobile.',
+  TRANSPORT: 'Transport officer: route and bus records. Set up on mobile.',
+  CANTEEN: 'Canteen officer: kitchen and menu records. Set up on mobile.',
 }
 export function StaffAccessEditor({ person, schoolId, onSaved }: { person: Staff; schoolId: string; onSaved: () => void }) {
   const db = useFirestore(), { user } = useAuth()

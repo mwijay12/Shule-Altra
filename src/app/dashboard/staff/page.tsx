@@ -61,6 +61,8 @@ import { collection, doc, query, orderBy, serverTimestamp, runTransaction, updat
 import { useAuth } from "@/hooks/use-auth"
 import { staffSchema, type StaffFormData } from "@/lib/validations/staff"
 import { generateStaffNo } from "@/lib/staff-utils"
+import { describeInviteProblem } from "@/lib/staff-invites"
+import { enrolStaffMember } from "@/lib/staff-enrolment"
 import { Staff } from "@/types/staff"
 import { TeachingAssignments } from "@/components/staff/teaching-assignments"
 import { StaffDuties } from "@/components/staff/staff-duties"
@@ -72,7 +74,7 @@ import { ChartPanel, StaffMix, DepartmentLoad } from "@/components/admin/module-
 export default function StaffPage() {
   const { toast } = useToast()
   const db = useFirestore()
-  const { schoolId, role: currentUserRole, loading: authLoading } = useAuth()
+  const { user, schoolId, role: currentUserRole, loading: authLoading } = useAuth()
 
   const [searchTerm, setSearchTerm] = useState("")
   const [isAddingStaff, setIsAddingStaff] = useState(false)
@@ -109,6 +111,7 @@ export default function StaffPage() {
       phone: formData.get("phone") as string,
       role: formData.get("role") as any,
       department: formData.get("department") as string,
+      title: formData.get("title") as string,
       joinedDate: formData.get("joinedDate") as string,
     }
 
@@ -127,31 +130,43 @@ export default function StaffPage() {
 
     try {
       const staffNo = await generateStaffNo(db, schoolId)
-      const uid = String(formData.get("authUid") || "").trim()
-      if (uid && (uid.length > 128 || uid.includes('/') || uid === '.' || uid === '..')) throw new Error('Enter a valid Firebase Authentication UID.')
-      const docId = uid || doc(collection(db, "unused")).id
-
-      const newStaff: Omit<Staff, 'id'> = {
-        staffNo,
+      // The invite has to carry the same address the user will sign in with,
+      // and the rules only accept a lowercase document id.
+      const inviteProblem = describeInviteProblem({
+        email: validation.data.email,
         fullName: validation.data.fullName,
-        email: validation.data.email.toLowerCase(),
-        phone: validation.data.phone,
-        role: validation.data.role,
+        role: validation.data.role as any,
         department: validation.data.department,
-        joinedDate: validation.data.joinedDate || new Date().toISOString().split('T')[0],
-        active: true,
-        createdAt: serverTimestamp(),
-      }
-
-      const staffRef = doc(db, "schools", schoolId, "staff", docId)
-      await runTransaction(db, async tx => {
-        const existing = await tx.get(staffRef)
-        if (existing.exists()) throw new Error('A staff record already exists for this ID. No changes were made.')
-        tx.set(staffRef, newStaff)
+        title: rawData.title,
+        phone: validation.data.phone,
       })
+      if (inviteProblem) throw new Error(inviteProblem)
+
+      const result = await enrolStaffMember(
+        db,
+        schoolId,
+        {
+          fullName: validation.data.fullName,
+          email: validation.data.email,
+          phone: validation.data.phone,
+          role: validation.data.role,
+          department: validation.data.department,
+          title: rawData.title,
+          joinedDate: validation.data.joinedDate,
+          authUid: String(formData.get("authUid") || "").trim(),
+          staffNo,
+        },
+        user?.uid ?? ""
+      )
 
       setIsAddingStaff(false)
-      toast({ title: "Personnel Enrolled", description: `${newStaff.fullName} was added as ${staffNo}. Account access requires a verified Firebase UID.` })
+      setErrors({})
+      toast({
+        title: "Personnel Enrolled",
+        description: result.linkedToUid
+          ? `${validation.data.fullName} was added as ${staffNo} and can sign in now.`
+          : `${validation.data.fullName} was added as ${staffNo}. They sign in with Google using ${result.inviteEmail} and are given their role automatically.`,
+      })
     } catch (err: any) {
       toast({ variant: "destructive", title: "Enrollment Failed", description: err.message })
     } finally {
@@ -246,9 +261,14 @@ export default function StaffPage() {
                     </div>
                   </div>
                   <div className="space-y-1">
+                    <Label htmlFor="title" className="text-[12px] font-semibold text-muted-foreground ml-1">Job Title</Label>
+                    <Input id="title" name="title" placeholder="e.g. Senior Teacher" className="h-12 rounded-xl bg-muted/20 border-none font-bold px-5 shadow-inner" />
+                    <p className="text-xs text-muted-foreground">Shown under the name in the mobile hub. Leave blank to use the role&apos;s name.</p>
+                  </div>
+                  <div className="space-y-1">
                     <Label htmlFor="authUid" className="text-[12px] font-semibold text-muted-foreground ml-1">Firebase Authentication UID (optional)</Label>
                     <Input id="authUid" name="authUid" placeholder="Existing account UID" autoComplete="off" />
-                    <p className="text-xs text-muted-foreground">For login access, an administrator must verify this UID belongs to this person in Firebase Authentication. This form does not create or verify an account. Leave blank for a registry-only record; existing records are not migrated.</p>
+                    <p className="text-xs text-muted-foreground">Optional. If you know the person&apos;s Firebase Authentication UID they can sign in immediately; leave it blank and they still can — the enrolment writes a staff invite for their email, so their first verified Google sign-in claims the account and receives this role automatically, on web and on mobile. This form does not create or verify a Firebase account; existing records are not migrated.</p>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Join Date</Label>

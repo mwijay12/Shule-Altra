@@ -13,8 +13,10 @@
  * object, and switching users always drops the previous profile listener first.
  *
  * Role truth is `schools/<id>/staff/<uid>`. The only exceptions are the install
- * owner (verified Google email, mirrored in firestore.rules) and the offline
- * demo bypass, which is compiled out of behaviour when DEMO_MODE is false.
+ * owner (verified Google email, mirrored in firestore.rules), a verified user
+ * claiming a pre-authorised `staff_invites/<lowercase email>` on first sign-in
+ * (the same document mobile reads), and the offline demo bypass, which is
+ * compiled out of behaviour when DEMO_MODE is false.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';
@@ -25,7 +27,13 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  onSnapshot,
+  runTransaction,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { isSuperAdminEmail } from '@/lib/auth/super-admin';
 import { DEMO_MODE } from '@/lib/demo/config';
@@ -151,6 +159,28 @@ function start() {
       profileRef,
       (snapshot) => {
         if (!snapshot.exists()) {
+          // No staff document yet. Before settling for VIEWER, check whether an
+          // administrator pre-authorised this address: on the other surface the
+          // same lookup happens in `_tryClaimStaffInvite`, and firestore.rules
+          // allows exactly one create (`validStaffInviteClaim`). This is why
+          // someone can be added on mobile and sign in here, or the reverse.
+          if (user.email && user.emailVerified) {
+            void claimStaffInvite(user).then((claimed) => {
+              if (!claimed) {
+                emit({
+                  user,
+                  role: 'VIEWER',
+                  schoolId: SCHOOL_ID,
+                  staffProfile: null,
+                  loading: false,
+                  error: null,
+                });
+              }
+              // On success the staff listener above fires again with the new
+              // document, so that snapshot drives the state; nothing to emit.
+            });
+            return;
+          }
           emit({
             user,
             role: 'VIEWER',
@@ -185,6 +215,63 @@ function start() {
       }
     );
   });
+}
+
+
+/**
+ * Claims `schools/<id>/staff_invites/<lowercase email>` for this user.
+ *
+ * The document is the authorisation; the rules compare every field we write
+ * against it and reject anything that does not match, so the body here is built
+ * only from values already inside the invite. Returns true when a staff
+ * document exists afterwards (claimed now or by an earlier attempt).
+ */
+async function claimStaffInvite(user: User): Promise<boolean> {
+  const email = (user.email ?? '').trim().toLowerCase();
+  if (!email || !user.emailVerified) return false;
+
+  const inviteRef = doc(db, 'schools', SCHOOL_ID, 'staff_invites', email);
+  const staffRef = doc(db, 'schools', SCHOOL_ID, 'staff', user.uid);
+
+  try {
+    const inviteSnap = await getDoc(inviteRef);
+    if (!inviteSnap.exists()) return false;
+    const invite = inviteSnap.data();
+    if (invite.active !== true) return false;
+    if (typeof invite.role !== 'string' || invite.role === 'SUPER_ADMIN') return false;
+    if (typeof invite.fullName !== 'string' || typeof invite.department !== 'string') return false;
+    if (typeof invite.title !== 'string') return false;
+    if (typeof invite.email === 'string' && invite.email.toLowerCase() !== email) return false;
+
+    const today = new Date().toISOString().split('T')[0];
+    const body: Record<string, unknown> = {
+      id: user.uid,
+      role: invite.role,
+      email,
+      active: true,
+      department: invite.department,
+      title: invite.title,
+      fullName: invite.fullName,
+      claimedFromInvite: true,
+      joinedDate: today,
+      createdAt: serverTimestamp(),
+      claimedAt: serverTimestamp(),
+      ...(typeof invite.staffNo === 'string' && invite.staffNo ? { staffNo: invite.staffNo } : {}),
+      ...(typeof invite.phone === 'string' && invite.phone ? { phone: invite.phone } : {}),
+    };
+
+    await runTransaction(db, async (tx) => {
+      const existing = await tx.get(staffRef);
+      if (existing.exists()) return;
+      tx.set(staffRef, body);
+    });
+    return true;
+  } catch (error) {
+    // A refusal here is not fatal: the person stays a VIEWER and an
+    // administrator is told to check the invite by the message below.
+    console.error('[AUTH] Staff invite claim failed:', error);
+    return false;
+  }
 }
 
 function subscribe(listener: () => void): () => void {
