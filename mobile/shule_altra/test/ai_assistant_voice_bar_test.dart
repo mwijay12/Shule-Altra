@@ -37,7 +37,11 @@ void main() {
   testWidgets('opening the field starts dictation, or says why it cannot', (tester) async {
     await openAssistant(tester);
     await tester.tap(find.bySemanticsLabel('Start voice'));
-    await tester.pump();
+    // The refusal comes back through a platform-channel round trip, so it takes
+    // a few frames — but the field animates, so pumpAndSettle would hang.
+    for (var frame = 0; frame < 6; frame += 1) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
     expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
     // A widget test has no recogniser and no bridge; the screen must say that
@@ -49,6 +53,8 @@ void main() {
     );
 
     await tester.tap(find.bySemanticsLabel('Close voice mode'));
+    // The closing beat folds the field back over ~460ms, then it settles.
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
     expect(find.textContaining('speech recogniser'), findsNothing);
@@ -57,9 +63,13 @@ void main() {
   testWidgets('muting swaps the control and stops the meter', (tester) async {
     await openAssistant(tester);
     await tester.tap(find.bySemanticsLabel('Start voice'));
-    await tester.pump();
+    for (var frame = 0; frame < 6; frame += 1) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
     await tester.tap(find.bySemanticsLabel('Mute microphone'));
-    await tester.pump();
+    for (var frame = 0; frame < 3; frame += 1) {
+      await tester.pump(const Duration(milliseconds: 40));
+    }
     expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
     // The state line is spoken, not painted: it is the Semantics value, and it
     // must say the room is no longer being read.

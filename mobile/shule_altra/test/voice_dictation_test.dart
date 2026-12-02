@@ -125,17 +125,21 @@ void main() {
   testWidgets('a dictated phrase fills the composer and its words fly', (tester) async {
     String phrase = '';
     String? sent;
+    late StateSetter rebuild;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
         home: Scaffold(
           body: StatefulBuilder(
-            builder: (context, setState) => VoiceBar(
-              value: phrase,
-              transcript: phrase,
-              onChanged: (next) => setState(() => phrase = next),
-              onSubmit: (text) async => sent = text,
-            ),
+            builder: (context, setState) {
+              rebuild = setState;
+              return VoiceBar(
+                value: phrase,
+                transcript: phrase,
+                onChanged: (next) => setState(() => phrase = next),
+                onSubmit: (text) async => sent = text,
+              );
+            },
           ),
         ),
       ),
@@ -146,7 +150,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
 
-    phrase = 'which form has the lowest attendance';
+    // Exactly what the screen does when the recogniser reports a phrase.
+    rebuild(() => phrase = 'which form has the lowest attendance');
     await tester.pump(const Duration(milliseconds: 50));
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
