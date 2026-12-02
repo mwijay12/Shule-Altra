@@ -347,7 +347,12 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
   @override
   void didUpdateWidget(VoiceBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != _controller.text) {
+    // Follow the prop only when the parent actually changed it. Comparing
+    // against `_controller.text` alone meant any rebuild — a keystroke, a
+    // scanner state change — saw "(parent's) '' != (typed) 'Add Physics...'"
+    // and wiped what was being typed. The caller's value is a command, not a
+    // live mirror of the field.
+    if (widget.value != oldWidget.value && widget.value != _controller.text) {
       _controller.value = TextEditingValue(
         text: widget.value,
         selection: TextSelection.collapsed(offset: widget.value.length),
@@ -454,21 +459,26 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
       _submitError = null;
     });
     _setState(VoiceBarState.thinking);
-    try {
-      // `onSubmit` may be synchronous — the assistant answers local commands
-      // without awaiting anything. Awaiting its Future returns on the next
-      // microtask, so a second Enter or tap in the same frame would otherwise
-      // be dropped by `_pending`.
-      await Future<void>.sync(() => onSubmit(text));
-    } catch (failure) {
-      // The prompt is kept; the bar says what happened rather than failing silently.
-      setState(() => _submitError = failure is String ? failure : failure.toString());
-    } finally {
-      if (mounted) {
+    // Deliberately not awaited. The assistant answers local commands without
+    // awaiting anything, so parking the field behind its Future meant a prompt
+    // typed while the first was in flight was silently swallowed. The assistant
+    // guards its own in-flight state (`_sending`), so overlap is already safe.
+    Future<void>.sync(() => onSubmit(text)).then(
+      (_) {
+        if (!mounted) return;
         setState(() => _pending = false);
         _setState(VoiceBarState.idle);
-      }
-    }
+      },
+      onError: (Object failure) {
+        // The prompt is kept; the bar says what happened rather than failing silently.
+        if (!mounted) return;
+        setState(() {
+          _pending = false;
+          _submitError = failure is String ? failure : failure.toString();
+        });
+        _setState(VoiceBarState.idle);
+      },
+    );
   }
 
   void _enterVoice() {
