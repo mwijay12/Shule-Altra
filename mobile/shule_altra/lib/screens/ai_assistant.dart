@@ -81,6 +81,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       return;
     }
     _dictatedPhrase = '';
+    // Say "not on this phone" before any await: a person who taps the mic and
+    // sees nothing happen deserves the reason in the same frame as the tap.
+    if (!_dictation.isSupported) {
+      setState(() => _dictationError = VoiceDictationUnavailable.notOnThisPlatform.message);
+      return;
+    }
     _dictation
       ..onWords = (text) {
         if (!mounted) return;

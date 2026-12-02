@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
+import 'package:shule_altra_mobile/services/voice_dictation.dart';
 
 /// The AI Assistant's composer is a voice bar. This holds it to what the screen
 /// owes the person holding the phone: the microphone is real and says what it
@@ -44,10 +45,10 @@ void main() {
     }
     expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
-    // A widget test has no recogniser and no bridge; the screen must say that
-    // in words rather than open a wave that will never move.
+    // A widget test is not a phone: the screen must say so in words rather
+    // than open a wave that will never move.
     expect(
-      find.textContaining('speech recogniser'),
+      find.textContaining(VoiceDictationUnavailable.notOnThisPlatform.message),
       findsOneWidget,
       reason: 'dictation is unavailable here and the field says so',
     );
@@ -57,7 +58,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
-    expect(find.textContaining('speech recogniser'), findsNothing);
+    expect(
+      find.textContaining(VoiceDictationUnavailable.notOnThisPlatform.message),
+      findsNothing,
+    );
   });
 
   testWidgets('muting swaps the control and stops the meter', (tester) async {
