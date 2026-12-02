@@ -411,7 +411,52 @@ class RoleAccess {
   final bool canPrintIdCards;
   final String summary;
 
-  static RoleAccess forRole(String role) => switch (role.toUpperCase()) {
+  /// Roles are written by both surfaces. Web's seed and staff tooling use the
+  /// same canonical words mobile does (`ADMIN`, `TEACHER`, ...), but a staff
+  /// document may carry the job title instead ("Administrator", "Managing
+  /// Director", "Head Master"), and those are what an administrator types into
+  /// a form. Normalising here, at the one place a role string becomes
+  /// permissions, means a title can never silently downgrade someone to the
+  /// least privileged access — which is what happened to an ADMIN typed as
+  /// "Administrator": no academics, no timetable.
+  static String canonicalRole(String role) {
+    final trimmed = role.trim();
+    if (trimmed.isEmpty) return 'VIEWER';
+    final upper = trimmed.toUpperCase();
+    const known = <String>{
+      'VIEWER', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'HOSTEL', 'TRANSPORT',
+      'CANTEEN', 'ADMIN', 'SUPER_ADMIN',
+    };
+    if (known.contains(upper)) return upper;
+    final lower = trimmed.toLowerCase();
+    if (lower.contains('super') || lower.contains('owner') || lower.contains('installer')) {
+      return 'SUPER_ADMIN';
+    }
+    if (lower.contains('admin') || lower.contains('head') || lower.contains('director') ||
+        lower.contains('principal') || lower.contains('proprietor')) {
+      return 'ADMIN';
+    }
+    if (lower.contains('bursar') || lower.contains('accountant') || lower.contains('finance') ||
+        lower.contains('accounts')) {
+      return 'BURSAR';
+    }
+    if (lower.contains('warden') || lower.contains('hostel') || lower.contains('matron') ||
+        lower.contains('patron')) {
+      return 'HOSTEL';
+    }
+    if (lower.contains('driver') || lower.contains('transport')) return 'TRANSPORT';
+    if (lower.contains('canteen') || lower.contains('cook') || lower.contains('kitchen')) {
+      return 'CANTEEN';
+    }
+    if (lower.contains('teacher') || lower.contains('master') || lower.contains('tutor') ||
+        lower.contains('mwalimu') || lower.contains('academic')) {
+      return 'TEACHER';
+    }
+    // Unknown words keep the least privilege rather than being guessed upward.
+    return 'VIEWER';
+  }
+
+  static RoleAccess forRole(String role) => switch (canonicalRole(role)) {
         'HOSTEL' => const RoleAccess(
             role: 'HOSTEL',
             canViewAcademics: false,
