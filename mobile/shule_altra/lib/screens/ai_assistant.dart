@@ -1139,30 +1139,28 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                           ],
                         ],
                       )
-                    : ListView.builder(
+                    // Eager, not a lazy sliver. The empty state above builds its
+                    // children directly, and that is why the welcome card is
+                    // always findable while a reply in a lazy list was not: a
+                    // sliver builds only what its viewport reaches, so on a short
+                    // window the newest answer could exist nowhere — the reader
+                    // saw their question and no reply. A conversation is a short,
+                    // finite list of sentences; laying it all out is both cheap
+                    // and the only way its text can be found or read aloud the
+                    // moment it arrives.
+                    : ListView(
                         controller: _scrollController,
-                        // Keep a good stretch of conversation laid out beyond
-                        // the viewport. A sliver only builds what is visible, so
-                        // on a short window the newest reply could sit outside
-                        // and exist nowhere: the reader saw their own question
-                        // and no answer. This is also what makes a reply
-                        // findable (text search, accessibility) right after it
-                        // arrives, before any scrolling.
-                        cacheExtent: 2400,
                         padding: const EdgeInsets.all(Space.lg),
-                        itemCount: _items.length + (_sending ? 1 : 0) + (_lastError != null ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index < _items.length) {
-                            final item = _items[index];
-                            return Padding(
+                        children: [
+                          for (final item in _items)
+                            Padding(
                               padding: const EdgeInsets.only(bottom: Space.md),
                               child: Rise(
                                 child: _ChatBubbleCard(item: item),
                               ),
-                            );
-                          }
-                          if (_sending && index == _items.length) {
-                            return Padding(
+                            ),
+                          if (_sending)
+                            Padding(
                               padding: const EdgeInsets.only(bottom: Space.md),
                               child: ShuleGlassCard(
                                 padding: const EdgeInsets.symmetric(
@@ -1189,41 +1187,41 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                   ],
                                 ),
                               ),
-                            );
-                          }
-                          return ShuleGlassCard(
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline_rounded,
-                                  color: tokens.danger,
-                                ),
-                                const SizedBox(width: Space.sm),
-                                Expanded(
-                                  child: Text(
-                                    _lastError ?? 'Request failed.',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(color: tokens.danger),
-                                  ),
-                                ),
-                                if (_lastFailedPrompt != null)
-                                  TextButton(
-                                    onPressed: () {
-                                      final prompt = _lastFailedPrompt!;
-                                      setState(() {
-                                        _lastError = null;
-                                        _lastFailedPrompt = null;
-                                      });
-                                      _send(prompt);
-                                    },
-                                    child: const Text('Retry'),
-                                  ),
-                              ],
                             ),
-                          );
-                        },
+                          if (_lastError != null)
+                            ShuleGlassCard(
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline_rounded,
+                                    color: tokens.danger,
+                                  ),
+                                  const SizedBox(width: Space.sm),
+                                  Expanded(
+                                    child: Text(
+                                      _lastError ?? 'Request failed.',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(color: tokens.danger),
+                                    ),
+                                  ),
+                                  if (_lastFailedPrompt != null)
+                                    TextButton(
+                                      onPressed: () {
+                                        final prompt = _lastFailedPrompt!;
+                                        setState(() {
+                                          _lastError = null;
+                                          _lastFailedPrompt = null;
+                                        });
+                                        _send(prompt);
+                                      },
+                                      child: const Text('Retry'),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
               ),
               Padding(
