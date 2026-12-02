@@ -21,6 +21,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { SchoolBrandProvider, useSchoolBrand } from '@/components/admin/brand-provider';
 import { DashboardLocaleProvider } from '@/lib/i18n/locale-context';
+import { announcementFromDocument } from '@/lib/announcements';
 
 interface AuroraShellProps {
   children: React.ReactNode;
@@ -90,6 +91,25 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
   );
   const { data: transactions } = useCollection<any>(transactionsQuery);
 
+  const announcementsQuery = useMemoFirebase(
+    () =>
+      query(
+        collection(db, 'schools', 'school-001', 'announcements'),
+        orderBy('createdAt', 'desc'),
+        limit(15)
+      ),
+    [db]
+  );
+  const { data: announcementsRaw } = useCollection<Record<string, unknown>>(announcementsQuery);
+
+  const liveAnnouncements = React.useMemo(
+    () =>
+      (announcementsRaw ?? []).map((row) =>
+        announcementFromDocument(String((row as { id?: string }).id ?? ''), row)
+      ),
+    [announcementsRaw]
+  );
+
   const paletteStudents = React.useMemo<PaletteStudent[]>(
     () =>
       (students ?? []).map((student: any) => ({
@@ -136,15 +156,27 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
         href: '/dashboard/reports',
       });
     }
-    list.push({
-      id: 'term',
-      title: 'Term 2 reporting window open',
-      detail: 'Report cards and class rankings can now be issued as vector PDFs.',
-      tone: 'success',
-      href: '/dashboard/reports',
-    });
-    return list.slice(0, 5);
-  }, [transactions, students]);
+    for (const notice of liveAnnouncements.slice(0, 4)) {
+      const snippet = notice.body.length > 110 ? `${notice.body.slice(0, 107)}...` : notice.body;
+      list.push({
+        id: `announcement-${notice.id}`,
+        title: notice.title,
+        detail: `${notice.audience} · ${snippet}`,
+        tone: 'info',
+        href: '/dashboard/communications#school-announcements',
+      });
+    }
+    if (liveAnnouncements.length === 0) {
+      list.push({
+        id: 'term',
+        title: 'Term 2 reporting window open',
+        detail: 'Report cards and class rankings can now be issued as vector PDFs.',
+        tone: 'success',
+        href: '/dashboard/reports',
+      });
+    }
+    return list.slice(0, 8);
+  }, [transactions, students, liveAnnouncements]);
 
   // Publishes the school's identity to the PDF kit for every route below.
   const { brand } = useSchoolBrand();
@@ -157,11 +189,11 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
       students: learners.length || undefined,
       finance: rows.filter((row) => row.status === 'Pending' || row.status === 'Disputed' || row.disputed).length || undefined,
       attendance: 0,
-      communications: 0,
+      communications: liveAnnouncements.length || undefined,
       reports: 0,
       audit: 0,
     };
-  }, [transactions, students]);
+  }, [transactions, students, liveAnnouncements]);
 
   const segment = pathname.split('/')[2];
   const title = segment ? prettifyModule(segment) : 'Command deck';

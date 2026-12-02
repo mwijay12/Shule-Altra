@@ -30,6 +30,7 @@ import { StatCard } from "@/components/admin/stat-card";
 import { ChartPanel, DeliveryRuns } from "@/components/admin/module-charts";
 import { useToast } from "@/hooks/use-toast";
 import { GuardianEmail } from "@/components/students/guardian-email";
+import { SchoolAnnouncementsBoard } from "@/components/communications/school-announcements";
 
 type Template = {
   id: string;
@@ -237,6 +238,7 @@ export default function CommunicationsPage() {
         </div>
       </header>
 
+      <SchoolAnnouncementsBoard />
       <GuardianEmail />
       <p className="text-sm text-muted-foreground">Sample bulk previews below use example data, not the live register. Bulk sending remains disabled.</p>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
