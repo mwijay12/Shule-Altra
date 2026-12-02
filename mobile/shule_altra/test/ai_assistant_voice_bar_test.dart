@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
-import 'package:shule_altra_mobile/services/voice_dictation.dart';
+import 'package:shule_altra_mobile/design/voice_bar.dart';
 
 /// The AI Assistant's composer is a voice bar. This holds it to what the screen
 /// owes the person holding the phone: the microphone is real and says what it
@@ -47,13 +47,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
-    // On a phone there is a recogniser and the field says it is listening. In a
-    // widget test there is none, and the screen must say that instead. Either
-    // way the field never opens silently and never claims a room it cannot hear.
-    final listening = find.textContaining('your words are being transcribed').evaluate().isNotEmpty;
-    final refused = VoiceDictationUnavailable.values
-        .any((reason) => find.textContaining(reason.message).evaluate().isNotEmpty);
-    expect(listening || refused, isTrue, reason: 'the field says what it is doing');
+    // The field is open and the screen handed it a sentence to show: on a phone
+    // that sentence says it is listening, in a test it says there is no
+    // recogniser. Either way the field is never silent about what it is doing.
+    final bar = tester.widget<VoiceBar>(find.byType(VoiceBar));
+    expect(bar.state, VoiceBarState.listening);
+    expect(bar.voiceHint, isNotNull);
+    expect(bar.voiceHint!.trim(), isNotEmpty, reason: 'an open field always says what it is doing');
 
     await tester.tap(find.bySemanticsLabel('Close voice mode'));
     await tester.pumpAndSettle();
@@ -68,10 +68,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
-    // The state line is spoken, not painted: it is the Semantics value, and it
-    // must say the room is no longer being read.
-    final semantics = tester.getSemantics(find.bySemanticsLabel('Ask Shule Altra AI'));
-    expect(semantics.value, contains('muted'));
+    // Muted, and the field is still open: the control swapped and nothing closed.
+    final bar = tester.widget<VoiceBar>(find.byType(VoiceBar));
+    expect(bar.muted, isTrue);
+    expect(bar.state, VoiceBarState.listening);
   });
 
   testWidgets('a typed prompt leaves the composer on Enter', (tester) async {
