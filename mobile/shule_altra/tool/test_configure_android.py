@@ -40,6 +40,20 @@ class AndroidConfigurationTest(unittest.TestCase):
         self.assertIn('android:label="Shule Altra"', manifest)
         self.assertEqual((gradle, manifest), configure(gradle, manifest))
 
+    def test_microphone_permission_and_recogniser_visibility(self):
+        _, manifest = configure(self.gradle, self.manifest)
+        self.assertIn('android.permission.RECORD_AUDIO', manifest)
+        self.assertIn('android.hardware.microphone', manifest)
+        # Android 11+ hides recognition services without this declaration, and a
+        # hidden service looks exactly like a phone that cannot dictate.
+        self.assertIn('<queries>', manifest)
+        self.assertIn('android.speech.RecognitionService', manifest)
+        # Running twice must not duplicate the queries block or the permission.
+        gradle, again = configure(self.gradle, manifest)
+        self.assertEqual(manifest.count('RECORD_AUDIO'), again.count('RECORD_AUDIO'))
+        self.assertEqual(again.count('<queries>'), 1)
+        self.assertEqual((gradle, again), configure(gradle, again))
+
     def test_unknown_template_fails_closed(self):
         with self.assertRaises(ValueError):
             configure(self.gradle.replace('flutter.minSdkVersion', '22'), self.manifest)

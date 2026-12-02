@@ -15,7 +15,16 @@ PERMISSIONS_BLOCK = """<manifest xmlns:android="http://schemas.android.com/apk/r
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />"""
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- The platform recogniser runs in another process; Android 11+ requires
+         this visibility declaration or queryIntentActivities returns nothing. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>"""
 
 DESUGARING_DEP = """dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
@@ -83,6 +92,33 @@ def configure(gradle: str, manifest: str) -> tuple[str, str]:
     return gradle, manifest
 
 
+def install_dictation_bridge(root: Path) -> list[Path]:
+    """Install the microphone activity over the generated one.
+
+    Flutter's `flutter create` writes a stock MainActivity that does nothing but
+    start the engine. The recogniser needs a channel on that activity, so the
+    generated file is replaced by the one reviewed in `assets/dictation/`. The
+    scaffold itself stays generated; only these two files are ours.
+    """
+    source = root / 'assets/dictation'
+    if not source.exists():
+        return []
+    package_dir = root / 'android/app/src/main/kotlin/com/shulealtra/shule_altra_mobile'
+    if not package_dir.exists():
+        # The package is fixed in configure_android.PACKAGE_DIR and asserted by
+        # the workflow (the Firebase client is registered against it).
+        raise ValueError(f'Generated Android scaffold has no {package_dir}; refusing to guess the package.')
+    written: list[Path] = []
+    for name in ('DictationBridge.kt', 'MainActivity.kt'):
+        origin = source / name
+        if not origin.exists():
+            raise ValueError(f'{origin} is missing; the microphone would be dead code.')
+        target = package_dir / name
+        shutil.copy2(origin, target)
+        written.append(target)
+    return written
+
+
 def install_launcher_icons(root: Path) -> int:
     source = root / 'assets/launcher'
     target_res = root / 'android/app/src/main/res'
@@ -107,10 +143,12 @@ def main() -> None:
     gradle.write_text(new_gradle)
     manifest.write_text(new_manifest)
     copied = install_launcher_icons(root)
+    bridge = install_dictation_bridge(root)
     print(
         f'Android configured: API 23 min, NDK 27, desugaring, permissions '
-        f'(internet/notifications/gallery/camera), label "Shule Altra", '
-        f'{copied} launcher icon resources installed.'
+        f'(internet/notifications/gallery/camera/microphone), label "Shule Altra", '
+        f'{copied} launcher icon resources installed, '
+        f'{len(bridge)} dictation source file(s) installed.'
     )
 
 

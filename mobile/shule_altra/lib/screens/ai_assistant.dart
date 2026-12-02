@@ -1,6 +1,8 @@
 /// Hardened Shule Altra AI Assistant screen backed by the EC2 n8n hub.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/demo_school_store.dart';
@@ -13,6 +15,7 @@ import '../design/voice_bar.dart';
 import '../design/widgets.dart';
 import '../format.dart';
 import '../services/n8n_ai_service.dart';
+import '../services/voice_dictation.dart';
 import 'school_day.dart';
 
 class AiAssistantScreen extends StatefulWidget {
@@ -54,20 +57,84 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   String? _lastFailedPrompt;
   String _studyLevel = 'Form 1–4';
 
-  // The composer's own state: the bar paints a listening field, but this app
-  // does not capture the microphone (no audio plugin), so the wave is a
-  // preview of the interaction and the screen says so in words.
+  // The composer's own state. Dictation is real: the platform recogniser feeds
+  // words into the field and its loudness moves the wave, so a silent room
+  // paints a still bar instead of a decorative one.
   VoiceBarState _barState = VoiceBarState.idle;
   bool _micMuted = false;
+  final VoiceDictation _dictation = VoiceDictation();
+  String _dictationError = '';
 
-  void _startListening() {
+  /// The field's text, owned here so nothing fights the person typing.
+  /// Dictation is the only other writer, and it writes here too — one owner, so
+  /// a parent rebuild cannot replace what was typed mid-word.
+  String _composerText = '';
+
+  /// The recogniser's phrase so far. Kept apart from [_composerText] because it
+  /// also drives the word flights, and those must not replay on every keystroke.
+  String _dictatedPhrase = '';
+
+  Future<void> _startListening() async {
     ShuleHaptics.selection();
-    setState(() => _micMuted = false);
+    if (_micMuted) {
+      setState(() => _micMuted = false);
+      return;
+    }
+    _dictatedPhrase = '';
+    _dictation
+      ..onWords = (text) {
+        if (!mounted) return;
+        setState(() {
+          _dictatedPhrase = text;
+          // The recogniser revises its guess, so the field shows the phrase so
+          // far rather than appending every partial to what is already there.
+          _composerText = text;
+        });
+      }
+      ..onDone = (text) {
+        if (!mounted) return;
+        final phrase = text.isEmpty ? _dictatedPhrase : text;
+        setState(() {
+          _dictatedPhrase = phrase;
+          if (phrase.isNotEmpty) {
+            _composerText = phrase;
+            _lastError = null;
+          }
+        });
+      }
+      ..onError = (failure) {
+        if (!mounted) return;
+        setState(() {
+          _dictationError = failure.message;
+          _barState = VoiceBarState.idle;
+        });
+      };
+    try {
+      await _dictation.start();
+      if (!mounted) return;
+      setState(() => _dictationError = '');
+    } on VoiceDictationException catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _dictationError = failure.message;
+        _barState = VoiceBarState.idle;
+      });
+    }
   }
 
-  /// Nothing is captured, so there is nothing to release; the bar's own state
-  /// machine folds the field back to the composer.
-  void _stopListening() {}
+  void _stopListening() {
+    unawaited(_dictation.stop());
+    // The words that arrived stay in the field; the bar's own state machine
+    // folds the wave back into the composer.
+  }
+
+  /// Dictation is asleep, so the mic would do nothing: say why in one line
+  /// rather than opening a wave that never moves.
+  String get _voiceHint {
+    if (_dictationError.isNotEmpty) return _dictationError;
+    if (!_dictation.isSupported) return VoiceDictationUnavailable.notOnThisPlatform.message;
+    return 'Listening — speak, and your words land in the field. Tap the circle to stop.';
+  }
 
   static const _studyLevels = <String>['Form 1–4', 'Form 5–6', 'General'];
   static const _teacherSpecialties = <String>[
@@ -180,6 +247,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   @override
   void dispose() {
+    // A recogniser left running holds the microphone and the notification,
+    // so leaving the screen stops it here rather than at the OS's discretion.
+    unawaited(_dictation.stop());
     _scrollController.dispose();
     super.dispose();
   }
@@ -1241,7 +1311,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   onMutedChange: (next) => setState(() => _micMuted = next),
                   placeholder: 'Ask Shule Altra AI…',
                   maxLength: 600,
-                  voiceHint: 'The wave is a preview of voice input. This pilot does not capture the microphone, so type or tap a prompt below.',
+                  // The wave follows the actual room: the platform reports its
+                  // own loudness, and the recogniser's partial guesses land in
+                  // the field as they arrive.
+                  getLevel: () => _micMuted ? 0 : _dictation.level,
+                  transcript: _dictatedPhrase,
+                  value: _composerText,
+                  onChanged: (next) {
+                    _composerText = next;
+                    if (next.isEmpty) _dictatedPhrase = '';
+                  },
+                  voiceHint: _voiceHint,
                 ),
               ),
             ],

@@ -118,6 +118,15 @@ jobs:
           if [ -n "${FIREBASE_GOOGLE_WEB_CLIENT_ID}" ]; then
             define_args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=${FIREBASE_GOOGLE_WEB_CLIENT_ID}")
           fi
+          # The release notes claim the live path is here; say in the log whether
+          # it actually is. A missing secret is the difference between an app that
+          # can read the school and one that only has the sample preview, and the
+          # person on the phone cannot see a log.
+          if [ "${#define_args[@]}" -eq 0 ]; then
+            echo "::warning::No FIREBASE_* secrets reached this build. The APK can only open the sample preview: the credential screen will answer 'Firebase is not configured'."
+          else
+            echo "Baked in ${#define_args[@]} --dart-define value(s); live Firebase sign-in is available."
+          fi
           if ! flutter build apk --debug "${define_args[@]}" > "$RUNNER_TEMP/flutter-build.log" 2>&1; then
             cat "$RUNNER_TEMP/flutter-build.log"
             python3 -c 'import os; p=os.path.join(os.environ["RUNNER_TEMP"], "flutter-build.log"); s=open(p).read(); s=s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error::" + s[-25000:])'
@@ -148,6 +157,15 @@ jobs:
           done
           if [ -n "${FIREBASE_GOOGLE_WEB_CLIENT_ID}" ]; then
             define_args+=("--dart-define=GOOGLE_SERVER_CLIENT_ID=${FIREBASE_GOOGLE_WEB_CLIENT_ID}")
+          fi
+          # The release notes claim the live path is here; say in the log whether
+          # it actually is. A missing secret is the difference between an app that
+          # can read the school and one that only has the sample preview, and the
+          # person on the phone cannot see a log.
+          if [ "${#define_args[@]}" -eq 0 ]; then
+            echo "::warning::No FIREBASE_* secrets reached this build. The APK can only open the sample preview: the credential screen will answer 'Firebase is not configured'."
+          else
+            echo "Baked in ${#define_args[@]} --dart-define value(s); live Firebase sign-in is available."
           fi
           flutter build apk --debug --split-per-abi "${define_args[@]}"
           # A release build is AOT-compiled, an order of magnitude smaller and
@@ -202,6 +220,9 @@ jobs:
           school account, it stores nothing, and it cannot read a real register — the
           live path refuses it in code. This is a preview build, not a release: it is
           signed with a throwaway key and there is no update path from it.
+
+          **Mac microphone.** Voice input is not recorded in this build on purpose;
+          the wave is a preview and the field says so. Nothing to fix on the phone.
           EOF
           )"
           # The tag is rolling: one tag per branch, so old builds do not pile up and

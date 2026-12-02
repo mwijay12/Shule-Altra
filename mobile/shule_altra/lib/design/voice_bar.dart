@@ -641,11 +641,15 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                       onTap: _leaveVoice,
                     ),
                   ] else if (_active) ...<Widget>[
+                    // The closing beat of an open field. This used to be a
+                    // button that did nothing, so tapping the mic a second time
+                    // — the obvious way to stop — left the wave running and
+                    // looked like a dead microphone.
                     _CircleButton(
                       label: 'Close voice mode',
                       icon: Icons.mic_none_rounded,
                       border: _border,
-                      onTap: () {},
+                      onTap: _leaveVoice,
                     ),
                   ] else ...<Widget>[
                     _CircleButton(
