@@ -346,6 +346,9 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     _controller = TextEditingController(text: widget.value);
     _focusNode = widget.focusNode ?? FocusNode();
     _ticker = createTicker(_onTick);
+    // A bar that is already open on its first build (a rebuilt screen, a
+    // restored state) still needs its clock running.
+    _syncTicker();
   }
 
   @override
@@ -405,7 +408,15 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     final shouldRun = _active && !_reduceMotion;
     if (shouldRun && !_ticker.isActive) {
       _clock.reset();
-      _ticker.start();
+      // Start after the frame, never during it. A Ticker started from inside a
+      // build or a layout callback gets handed a frame timestamp that precedes
+      // the one it just used, and Flutter's own assertion
+      // (`elapsedInSeconds >= 0.0`) fails the test run rather than the screen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_active && !_reduceMotion && !_ticker.isActive) _ticker.start();
+      });
+      WidgetsBinding.instance.scheduleFrame();
     } else if (!shouldRun && _ticker.isActive) {
       _ticker.stop();
       _clock.notify();
