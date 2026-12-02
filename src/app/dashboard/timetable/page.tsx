@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { doc } from 'firebase/firestore'
-import { CalendarDays, Clock, Download, Loader2, Pencil, User } from 'lucide-react'
+import { BookOpen, CalendarDays, Clock, Download, Loader2, Pencil, User } from 'lucide-react'
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
@@ -23,6 +23,7 @@ export default function TimetablePage() {
   const [editing, setEditing] = React.useState<Editing | null>(null)
   const [subject, setSubject] = React.useState(''); const [teacher, setTeacher] = React.useState(''); const [room, setRoom] = React.useState('')
   const [busy, setBusy] = React.useState(false); const [error, setError] = React.useState(''); const [exporting, setExporting] = React.useState(false)
+  const [masterBusy, setMasterBusy] = React.useState(false)
   const id = scheduleId(className, stream)
   const ref = useMemoFirebase(() => doc(db, 'schools', 'school-001', 'timetable', id), [db, id])
   const { data, isLoading, error: loadError } = useDoc(ref)
@@ -45,6 +46,34 @@ export default function TimetablePage() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save. Check your connection and try again.') }
     finally { setBusy(false) }
   }
+  /**
+   * The whole-school booklet: every class and stream, read fresh from Firestore
+   * rather than from the one schedule this page is showing. A grid printed from
+   * stale data would contradict the timetables it is supposed to govern.
+   */
+  async function exportMaster() {
+    if (masterBusy) return
+    setMasterBusy(true)
+    try {
+      const { getDoc } = await import('firebase/firestore')
+      const { downloadWholeSchoolTimetablePdf } = await import('@/lib/pdf/timetable')
+      const schedules = await Promise.all(
+        TIMETABLE_CLASSES.flatMap((form) =>
+          TIMETABLE_STREAMS.map(async (streamName) => {
+            const snapshot = await getDoc(doc(db, 'schools', 'school-001', 'timetable', scheduleId(form, streamName)))
+            const schedule = snapshot.exists() ? readSchedule(snapshot.data()) : null
+            return { className: form, stream: streamName, slots: schedule?.slots ?? {} }
+          })
+        )
+      )
+      await downloadWholeSchoolTimetablePdf({ schedules, term: 'Current schedule' }, { saved: true })
+    } catch (err) {
+      toast({ variant: 'destructive', title: 'Could not create the master booklet', description: err instanceof Error ? err.message : 'Try again.' })
+    } finally {
+      setMasterBusy(false)
+    }
+  }
+
   async function exportPdf() {
     setExporting(true)
     try { const { downloadTimetablePdf } = await import('@/lib/pdf/timetable'); await downloadTimetablePdf(timetable, { saved: true }) }
@@ -54,7 +83,10 @@ export default function TimetablePage() {
   return <div className="mx-auto max-w-full space-y-6 px-1 pb-24">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-2"><h1 className="font-headline text-2xl font-semibold">School timetable</h1><p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">Select a class and stream, then choose a teaching period to add or edit a lesson.</p></div>
-      <Button variant="outline" onClick={exportPdf} disabled={exporting || isLoading || !!loadError || !!parsed.error || !currentData}><Download className="mr-2 h-4 w-4" />{exporting ? 'Building PDF…' : 'Download saved timetable'}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={exportPdf} disabled={exporting || isLoading || !!loadError || !!parsed.error || !currentData}><Download className="mr-2 h-4 w-4" />{exporting ? 'Building PDF…' : 'This stream'}</Button>
+        <Button variant="outline" onClick={exportMaster} disabled={masterBusy || isLoading || !!loadError}><BookOpen className="mr-2 h-4 w-4" />{masterBusy ? 'Building booklet…' : 'Whole-school master'}</Button>
+      </div>
     </header>
     <div className="rounded-xl bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
       {DEMO_MODE ? 'Demo schedules are saved only in this browser and do not sync to other devices.' : 'Schedules are saved in Firebase. Saving needs a connection; offline queuing is not available for this clash check.'} The fixed school day covers Form 1–4, streams A and B. Teacher and room clashes are checked by exact name at the same period across these schedules only; spelling variations and other timetables need manual review.
