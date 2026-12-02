@@ -418,6 +418,122 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if inRole(['ADMIN']);
       }
+      // ── physical TIE books & loans ───────────────────────────────────────
+      // The shelf and the loan register describe the same copies, so a book a
+      // learner still holds can be seen by the web library, the mobile desk and
+      // whoever signs the clearance at the gate — the one thing the in-memory
+      // register could never do.
+      //
+      // Available copies are deliberately NOT stored: they are derived from the
+      // loans that are still out, so a returned copy cannot leave a shelf count
+      // wrong for ever.
+      //
+      // Assumed model:
+      //   physical_books/{bookId}
+      //     title (1..120), subject (1..80), formLevel (1..40), code (1..40),
+      //     shelf (1..40), totalCopies (int 1..5000),
+      //     replacementCostTzs (number 0..1000000),
+      //     registeredByUid (== auth.uid), createdAt == request.time,
+      //     updatedAt == request.time
+      //   book_loans/{loanId}
+      //     bookId (1..128), bookTitle (1..160), copyCode (1..60),
+      //     learnerId (1..128), learnerName (1..120), class (<=40),
+      //     dueDateLabel (<=60), status in [Borrowed, Returned, Lost],
+      //     fineTzs (number 0..1000000), issuedBy (1..120),
+      //     issuedByUid (== auth.uid on create), createdAt == request.time,
+      //     updatedAt == request.time; optional returnedAt/returnedByUid,
+      //     lostReportedByUid.
+      function validPhysicalBook(data) {
+        return data.keys().hasAll([
+            'title', 'subject', 'formLevel', 'code', 'shelf', 'totalCopies',
+            'replacementCostTzs', 'registeredByUid', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'title', 'subject', 'formLevel', 'code', 'shelf', 'totalCopies',
+            'replacementCostTzs', 'registeredByUid', 'createdAt', 'updatedAt'
+          ])
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+          && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+          && data.formLevel is string && data.formLevel.size() >= 1 && data.formLevel.size() <= 40
+          && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+          && data.shelf is string && data.shelf.size() >= 1 && data.shelf.size() <= 40
+          && data.totalCopies is int && data.totalCopies >= 1 && data.totalCopies <= 5000
+          && data.replacementCostTzs is number && data.replacementCostTzs >= 0 && data.replacementCostTzs <= 1000000
+          && data.registeredByUid is string && data.registeredByUid.size() >= 1 && data.registeredByUid.size() <= 128
+          && data.createdAt is timestamp && data.updatedAt is timestamp;
+      }
+
+      match /physical_books/{bookId} {
+        allow read: if isStaff();
+        // Librarian duty, not a finance power: admin and teaching staff register
+        // the stock. The replacement cost decides a fine, so only admin may
+        // change it afterwards.
+        allow create: if learning()
+          && validPhysicalBook(request.resource.data)
+          // The registrar's name is the caller's own uid, never a claim about
+          // somebody else — the same rule the loan desk uses below.
+          && request.resource.data.registeredByUid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if inRole(['ADMIN'])
+          && validPhysicalBook(request.resource.data)
+          && request.resource.data.registeredByUid == resource.data.registeredByUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if inRole(['ADMIN']);
+      }
+
+      function validBookLoan(data) {
+        return data.keys().hasAll([
+            'bookId', 'bookTitle', 'copyCode', 'learnerId', 'learnerName',
+            'class', 'dueDateLabel', 'status', 'fineTzs', 'issuedBy',
+            'issuedByUid', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'bookId', 'bookTitle', 'copyCode', 'learnerId', 'learnerName',
+            'class', 'dueDateLabel', 'status', 'fineTzs', 'issuedBy',
+            'issuedByUid', 'createdAt', 'updatedAt',
+            'returnedAt', 'returnedByUid', 'lostReportedByUid'
+          ])
+          && data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 128
+          && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160
+          && data.copyCode is string && data.copyCode.size() >= 1 && data.copyCode.size() <= 60
+          && data.learnerId is string && data.learnerId.size() >= 1 && data.learnerId.size() <= 128
+          && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 120
+          && data.class is string && data.class.size() <= 40
+          && data.dueDateLabel is string && data.dueDateLabel.size() <= 60
+          && data.status in ['Borrowed', 'Returned', 'Lost']
+          && data.fineTzs is number && data.fineTzs >= 0 && data.fineTzs <= 1000000
+          && data.issuedBy is string && data.issuedBy.size() >= 1 && data.issuedBy.size() <= 120
+          && data.issuedByUid is string && data.issuedByUid.size() >= 1 && data.issuedByUid.size() <= 128
+          && (!('returnedAt' in data) || data.returnedAt == request.time)
+          && (!('returnedByUid' in data) || data.returnedByUid == request.auth.uid)
+          && (!('lostReportedByUid' in data) || data.lostReportedByUid == request.auth.uid)
+          && data.createdAt is timestamp && data.updatedAt is timestamp;
+      }
+
+      match /book_loans/{loanId} {
+        allow read: if isStaff();
+        allow create: if learning()
+          && validBookLoan(request.resource.data)
+          && request.resource.data.issuedByUid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        // The return desk and the loss report only touch status/fine and stamp
+        // who did it; the loan's identity and issue details are immutable.
+        allow update: if learning()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'fineTzs', 'returnedAt', 'returnedByUid', 'lostReportedByUid', 'updatedAt'])
+          && request.resource.data.bookId == resource.data.bookId
+          && request.resource.data.copyCode == resource.data.copyCode
+          && request.resource.data.learnerId == resource.data.learnerId
+          && request.resource.data.issuedByUid == resource.data.issuedByUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && validBookLoan(request.resource.data);
+        allow delete: if inRole(['ADMIN']);
+      }
+
       // School's own historical NECTA centre statistics.
       // Assumed model: centreNumber (1..32), examType (FTNA|CSEE|ACSEE|PSLE),
       // year (int 2000..2100), gpa (number 1.0..5.0), candidates (int 0..10000),
@@ -587,7 +703,7 @@ service cloud.firestore {
 
       // ── anything else in a school is administrator-only ──────────────────
       match /{collection}/{docId} {
-        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && inRole(['ADMIN']);
+        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && collection != 'physical_books' && collection != 'book_loans' && inRole(['ADMIN']);
       }
     }
 

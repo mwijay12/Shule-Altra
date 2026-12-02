@@ -180,6 +180,56 @@ async function main() {
     await assertFails(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 1 }))
     await assertSucceeds(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 2 }))
     await assertFails(deleteDoc(doc(admin, supplierPath)))
+    // ── physical TIE books & loans ────────────────────────────────────────
+    // The register has to be shared to be useful: a loan held by one learner
+    // must be visible to every staff member and impossible for a learner or an
+    // outsider to touch, and the identity of a loan must not be rewritable.
+    const bookPath = `${root}/physical_books/tie-bio-f4`
+    const book = {
+      title: 'TIE Biology Form 4', subject: 'Biology', formLevel: 'Form 4',
+      code: 'TIE-BIO-F4', shelf: 'Shelf B2', totalCopies: 30,
+      replacementCostTzs: 20000, registeredByUid: 'teacher',
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }
+    await assertFails(setDoc(doc(admin, bookPath), { ...book, registeredByUid: 'teacher' }))
+    await assertSucceeds(setDoc(doc(teacher, bookPath), book))
+    await assertSucceeds(getDoc(doc(admin, bookPath)))
+    await assertSucceeds(getDoc(doc(hostel, bookPath)))
+    await assertFails(getDoc(doc(anonymous, bookPath)))
+    // Only an administrator may change the replacement cost, because it decides
+    // the fine a guardian is charged.
+    await assertFails(updateDoc(doc(teacher, bookPath), { totalCopies: 25, updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(doc(admin, bookPath), { totalCopies: 25, updatedAt: serverTimestamp() }))
+
+    const loanPath = `${root}/book_loans/tie-bio-f4__TIE-BIO-F4-01`
+    const loan = {
+      bookId: 'tie-bio-f4', bookTitle: 'TIE Biology Form 4',
+      copyCode: 'TIE-BIO-F4-01', learnerId: 's1', learnerName: 'Test learner',
+      class: 'Form 1', dueDateLabel: 'End of Term', status: 'Borrowed',
+      fineTzs: 0, issuedBy: 'Teacher', issuedByUid: 'teacher',
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }
+    await assertFails(setDoc(doc(admin, loanPath), { ...loan, status: 'Borrowed' })) // issuedByUid must be the caller
+    await assertSucceeds(setDoc(doc(teacher, loanPath), loan))
+    await assertSucceeds(getDoc(doc(admin, loanPath)))
+    await assertFails(getDoc(doc(anonymous, loanPath)))
+    // The return desk may stamp a status and who took the book back…
+    await assertSucceeds(updateDoc(doc(teacher, loanPath), {
+      status: 'Returned', fineTzs: 0, returnedByUid: 'teacher',
+      returnedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }))
+    // …but may not quietly move the book to another learner.
+    await assertFails(updateDoc(doc(teacher, loanPath), {
+      learnerId: 's2', status: 'Borrowed', returnedByUid: 'teacher', updatedAt: serverTimestamp(),
+    }))
+    // Nor may anyone smuggle extra fields onto the loan record.
+    await assertFails(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin', paid: true }))
+    // "One copy, one live loan" is the deterministic id, so reusing that id is
+    // an update, and an update may not move the book to a different learner.
+    await assertSucceeds(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin' }))
+    await assertFails(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin', learnerId: 's2', learnerName: 'Other' }))
+    await assertSucceeds(deleteDoc(doc(admin, loanPath)))
+    console.log('PHYSICAL BOOKS AND LOANS RULES PASSED')
     console.log('FIRESTORE TEACHING AND FINANCE RULES TESTS PASSED')
   } finally { await env.cleanup() }
 }

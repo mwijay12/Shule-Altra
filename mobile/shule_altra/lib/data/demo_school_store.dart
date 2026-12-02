@@ -1191,6 +1191,37 @@ class PhysicalBook {
 
   int get borrowedCopies => (totalCopies - availableCopies).clamp(0, totalCopies);
 
+  /// `physical_books/{id}`. Web reads these same keys (`src/lib/library/loans.ts`),
+  /// so a book registered on a phone appears in the web library unchanged.
+  Map<String, dynamic> toDocument() => <String, dynamic>{
+        'title': title,
+        'subject': subject,
+        'formLevel': formLevel,
+        'code': code,
+        'shelf': shelf,
+        'totalCopies': totalCopies,
+        'replacementCostTzs': replacementCostTzs,
+      };
+
+  /// `availableCopies` is not stored: it is derived from the loans still out, so
+  /// the shelf count and the loan register cannot disagree after an offline
+  /// return. This reader keeps the constructor's contract by assuming every
+  /// copy is on the shelf; the workspace recomputes it from [BookLoan]s.
+  factory PhysicalBook.fromDocument(String id, Map<String, dynamic> data) {
+    final total = (data['totalCopies'] as num?)?.toInt() ?? 0;
+    return PhysicalBook(
+      id: id,
+      title: (data['title'] as String?)?.trim() ?? '',
+      subject: (data['subject'] as String?)?.trim() ?? '',
+      formLevel: (data['formLevel'] as String?)?.trim() ?? '',
+      code: (data['code'] as String?)?.trim().toUpperCase() ?? '',
+      shelf: (data['shelf'] as String?)?.trim().toUpperCase() ?? '',
+      totalCopies: total,
+      availableCopies: total,
+      replacementCostTzs: (data['replacementCostTzs'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
   PhysicalBook copyWith({int? totalCopies, int? availableCopies}) => PhysicalBook(
         id: id,
         title: title,
@@ -1218,6 +1249,7 @@ class BookLoan {
     required this.status,
     required this.fineTzs,
     required this.issuedBy,
+    this.issuedAt,
   });
 
   final String id;
@@ -1232,6 +1264,68 @@ class BookLoan {
   final double fineTzs;
   final String issuedBy;
 
+  /// When the copy left the shelf. Null for the demo register, which is seeded
+  /// with display labels rather than timestamps.
+  final DateTime? issuedAt;
+
+  /// Sort key for the register, newest first. Display-only loans fall back to 0.
+  int get issuedAtMillis => issuedAt?.millisecondsSinceEpoch ?? 0;
+
+  /// `book_loans/{id}` — one row per copy handed to one learner.
+  Map<String, dynamic> toDocument() => <String, dynamic>{
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'copyCode': copyCode,
+        'learnerId': learnerId,
+        'learnerName': learnerName,
+        'class': className,
+        'dueDateLabel': dueDateLabel,
+        'status': status,
+        'fineTzs': fineTzs,
+        'issuedBy': issuedBy,
+      };
+
+  /// Reads a stored timestamp without importing Cloud Firestore.
+  ///
+  /// The demo engine deliberately has no Firebase dependency — every test runs
+  /// without it — so a `Timestamp` is recognised by its own `toDate()` rather
+  /// than by type. An ISO string, epoch millis and DateTime all work too, which
+  /// is what a document written by a Cloud Function looks like.
+  static DateTime? readTimestamp(Object? value) {
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is String) return DateTime.tryParse(value);
+    try {
+      final dynamic candidate = value;
+      final converted = candidate?.toDate();
+      if (converted is DateTime) return converted;
+    } catch (_) {
+      // Not a timestamp; fall through to null rather than guessing.
+    }
+    return null;
+  }
+
+  factory BookLoan.fromDocument(String id, Map<String, dynamic> data) {
+    final issued = readTimestamp(data['createdAt']);
+    final rawFine = (data['fineTzs'] as num?)?.toDouble() ?? 0;
+    return BookLoan(
+      id: id,
+      bookId: (data['bookId'] as String?)?.trim() ?? '',
+      bookTitle: (data['bookTitle'] as String?)?.trim() ?? '',
+      copyCode: (data['copyCode'] as String?)?.trim() ?? '',
+      learnerId: (data['learnerId'] as String?)?.trim() ?? '',
+      learnerName: (data['learnerName'] as String?)?.trim() ?? '',
+      // The learner's class field is stored as `class` on students; the loan
+      // keeps the same word so a report can group by it without a second read.
+      className: (data['class'] as String?)?.trim() ?? '',
+      dueDateLabel: (data['dueDateLabel'] as String?)?.trim() ?? 'End of Term',
+      status: (data['status'] as String?)?.trim() ?? 'Borrowed',
+      fineTzs: rawFine,
+      issuedBy: (data['issuedBy'] as String?)?.trim() ?? '',
+      issuedAt: issued,
+    );
+  }
+
   BookLoan copyWith({String? status, double? fineTzs}) => BookLoan(
         id: id,
         bookId: bookId,
@@ -1244,6 +1338,7 @@ class BookLoan {
         status: status ?? this.status,
         fineTzs: fineTzs ?? this.fineTzs,
         issuedBy: issuedBy,
+        issuedAt: issuedAt,
       );
 }
 
@@ -2048,6 +2143,32 @@ class SchoolWorkspace extends ChangeNotifier {
       _syncStatus = SyncStatus.error;
       notifyListeners();
     }
+
+    // The physical TIE register. In live mode it is the school's, in demo mode
+    // it is the seeded one; either way the screens read the same two lists.
+    _roleSubs.add(
+      repo.watchPhysicalBooks().listen((books) {
+        if (_disposed || _liveRepo != repo) return;
+        _physicalBooks
+          ..clear()
+          ..addAll(books);
+        // Availability is derived, never trusted from the book row, so a loan
+        // returned on another device shows up here as shelf stock again.
+        _recomputeAvailableCopies();
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+
+    _roleSubs.add(
+      repo.watchBookLoans().listen((loans) {
+        if (_disposed || _liveRepo != repo) return;
+        _bookLoans
+          ..clear()
+          ..addAll(loans);
+        _recomputeAvailableCopies();
+        notifyListeners();
+      }, onError: onStreamError),
+    );
 
     _roleSubs.add(
       repo.watchIdentity().listen((id) {
@@ -3214,6 +3335,52 @@ class SchoolWorkspace extends ChangeNotifier {
   /*  Physical Library Books (TIE Textbooks Register & Borrowing)             */
   /* ------------------------------------------------------------------------ */
 
+  /// Copies on the shelf = copies owned − copies not on the shelf. A copy is
+  /// off the shelf while a learner holds it (`Borrowed`) and, once written off,
+  /// it never comes back (`Lost`); only a `Returned` copy is stock again.
+  /// Called after every change to a book or a loan, so the two registers — the
+  /// shelf count on this device and the loan register on every other — cannot
+  /// drift apart.
+  void _recomputeAvailableCopies() {
+    if (_physicalBooks.isEmpty) return;
+    final outByBook = <String, int>{};
+    for (final loan in _bookLoans) {
+      if (loan.status == 'Returned') continue;
+      outByBook[loan.bookId] = (outByBook[loan.bookId] ?? 0) + 1;
+    }
+    for (var i = 0; i < _physicalBooks.length; i++) {
+      final book = _physicalBooks[i];
+      final available = (book.totalCopies - (outByBook[book.id] ?? 0)).clamp(0, book.totalCopies);
+      if (available != book.availableCopies) {
+        _physicalBooks[i] = book.copyWith(availableCopies: available);
+      }
+    }
+  }
+
+  /// Sends a book to Firestore when a live repository is attached; the demo
+  /// workspace keeps it in memory, so both modes run the same code below.
+  void _syncBook(PhysicalBook book) {
+    final repo = _liveRepo;
+    if (repo == null) return;
+    unawaited(
+      repo.addPhysicalBook(book, actorUid: _activeStaff.uid).catchError((Object error) {
+        _lastSyncError = 'Could not save the book to the school register ($error).';
+        notifyListeners();
+      }),
+    );
+  }
+
+  void _syncLoan(BookLoan loan) {
+    final repo = _liveRepo;
+    if (repo == null) return;
+    unawaited(
+      repo.issueBookLoan(loan, actorUid: _activeStaff.uid).catchError((Object error) {
+        _lastSyncError = 'Could not issue the book on the school register ($error).';
+        notifyListeners();
+      }),
+    );
+  }
+
   PhysicalBook registerPhysicalBook({
     required String title,
     required String subject,
@@ -3222,9 +3389,10 @@ class SchoolWorkspace extends ChangeNotifier {
     required String shelf,
     required int totalCopies,
     required double replacementCostTzs,
+    String? id,
   }) {
     final book = PhysicalBook(
-      id: 'bk-${DateTime.now().millisecondsSinceEpoch}',
+      id: id ?? 'bk-${DateTime.now().millisecondsSinceEpoch}',
       title: title.trim(),
       subject: subject.trim(),
       formLevel: formLevel.trim(),
@@ -3235,6 +3403,7 @@ class SchoolWorkspace extends ChangeNotifier {
       replacementCostTzs: replacementCostTzs.clamp(0, 1000000),
     );
     _physicalBooks.insert(0, book);
+    _syncBook(book);
     _logAudit('Registered physical library book', '${book.title} (${book.totalCopies} copies · ${book.shelf})');
     notifyListeners();
     return book;
@@ -3250,23 +3419,30 @@ class SchoolWorkspace extends ChangeNotifier {
     if (idx == -1) return false;
     final book = _physicalBooks[idx];
     if (book.availableCopies <= 0) return false;
-    _physicalBooks[idx] = book.copyWith(availableCopies: book.availableCopies - 1);
-    _bookLoans.insert(
-      0,
-      BookLoan(
-        id: 'loan-${DateTime.now().millisecondsSinceEpoch}',
-        bookId: book.id,
-        bookTitle: book.title,
-        copyCode: copyCode.trim().isNotEmpty ? copyCode.trim().toUpperCase() : '${book.code}-0${book.borrowedCopies + 1}',
-        learnerId: learner.id,
-        learnerName: learner.name,
-        className: learner.className,
-        dueDateLabel: dueDateLabel.trim().isNotEmpty ? dueDateLabel.trim() : 'End of Term',
-        status: 'Borrowed',
-        fineTzs: 0,
-        issuedBy: _activeStaff.fullName,
-      ),
+    final copy = copyCode.trim().isNotEmpty
+        ? copyCode.trim().toUpperCase()
+        : '${book.code}-0${book.borrowedCopies + 1}';
+    // One document per copy: reissuing the same copy cannot leave two live
+    // loans for it, because the id is the copy, not the moment it was issued.
+    final loanId = '$bookId__$copy';
+    if (_bookLoans.any((l) => l.id == loanId && l.status != 'Returned')) return false;
+    final loan = BookLoan(
+      id: loanId,
+      bookId: book.id,
+      bookTitle: book.title,
+      copyCode: copy,
+      learnerId: learner.id,
+      learnerName: learner.name,
+      className: learner.className,
+      dueDateLabel: dueDateLabel.trim().isNotEmpty ? dueDateLabel.trim() : 'End of Term',
+      status: 'Borrowed',
+      fineTzs: 0,
+      issuedBy: _activeStaff.fullName,
+      issuedAt: DateTime.now(),
     );
+    _bookLoans.insert(0, loan);
+    _syncLoan(loan);
+    _recomputeAvailableCopies();
     _logAudit('Issued library book', '${book.title} -> ${learner.name} (${learner.id})');
     notifyListeners();
     return true;
@@ -3278,13 +3454,16 @@ class SchoolWorkspace extends ChangeNotifier {
     final loan = _bookLoans[idx];
     if (loan.status == 'Returned') return;
     _bookLoans[idx] = loan.copyWith(status: 'Returned', fineTzs: 0);
-    final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
-    if (bIdx != -1) {
-      final b = _physicalBooks[bIdx];
-      _physicalBooks[bIdx] = b.copyWith(
-        availableCopies: (b.availableCopies + 1).clamp(0, b.totalCopies),
+    final repo = _liveRepo;
+    if (repo != null) {
+      unawaited(
+        repo.returnBookLoan(loan.id, actorUid: _activeStaff.uid).catchError((Object error) {
+          _lastSyncError = 'Could not record the return on the school register ($error).';
+          notifyListeners();
+        }),
       );
     }
+    _recomputeAvailableCopies();
     _logAudit('Returned library book', '${loan.bookTitle} (${loan.learnerName})');
     notifyListeners();
   }
@@ -3296,6 +3475,15 @@ class SchoolWorkspace extends ChangeNotifier {
     final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
     final fine = bIdx != -1 ? _physicalBooks[bIdx].replacementCostTzs : 18000.0;
     _bookLoans[idx] = loan.copyWith(status: 'Lost', fineTzs: fine);
+    final repo = _liveRepo;
+    if (repo != null) {
+      unawaited(
+        repo.markBookLoanLost(loan.id, actorUid: _activeStaff.uid).catchError((Object error) {
+          _lastSyncError = 'Could not mark the book lost on the school register ($error).';
+          notifyListeners();
+        }),
+      );
+    }
     _logAudit('Marked library book lost', '${loan.bookTitle} (${loan.learnerName} · Fine TZS ${fine.round()})');
     notifyListeners();
   }

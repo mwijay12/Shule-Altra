@@ -1313,6 +1313,143 @@ class FirestoreSchoolRepository implements SchoolRepository {
     );
   }
 
+  // ── physical TIE books & loans ──────────────────────────────────────────
+  //
+  // The shapes below are the contract with web (`src/lib/library/loans.ts`):
+  // `physical_books/{bookId}` holds the copies and their replacement cost;
+  // `book_loans/{loanId}` holds one row per copy handed to one learner, and
+  // availableCopies is derived from the loans that are still out rather than
+  // stored twice, so the two cannot disagree. A loan id is
+  // `<bookId>__<copyCode>` so issuing the same copy twice cannot create two
+  // live loans for it.
+
+  @override
+  Stream<List<PhysicalBook>> watchPhysicalBooks() {
+    return _schoolRef
+        .collection('physical_books')
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+      _emitStatus(snap.metadata);
+      return snap.docs.map((doc) => PhysicalBook.fromDocument(doc.id, doc.data())).toList();
+    });
+  }
+
+  @override
+  Stream<List<BookLoan>> watchBookLoans() {
+    return _schoolRef.collection('book_loans').snapshots(includeMetadataChanges: true).map((snap) {
+      _emitStatus(snap.metadata);
+      final loans = snap.docs.map((doc) => BookLoan.fromDocument(doc.id, doc.data())).toList();
+      loans.sort((a, b) => b.issuedAtMillis.compareTo(a.issuedAtMillis));
+      return loans;
+    });
+  }
+
+  @override
+  Future<void> addPhysicalBook(PhysicalBook book, {required String actorUid}) async {
+    await _schoolRef.collection('physical_books').doc(book.id).set(<String, dynamic>{
+      ...book.toDocument(),
+      'registeredByUid': actorUid,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    _enqueueAudit(
+      action: 'create',
+      collection: 'physical_books',
+      documentId: book.id,
+      label: book.title,
+      changes: <Map<String, dynamic>>[
+        {'field': 'totalCopies', 'before': null, 'after': book.totalCopies},
+      ],
+      severity: 'info',
+    );
+  }
+
+  @override
+  Future<bool> issueBookLoan(BookLoan loan, {required String actorUid}) async {
+    final loanRef = _schoolRef.collection('book_loans').doc(loan.id);
+    final bookRef = _schoolRef.collection('physical_books').doc(loan.bookId);
+    var issued = false;
+    await _db.runTransaction((tx) async {
+      final bookSnap = await tx.get(bookRef);
+      if (!bookSnap.exists) return;
+      final existing = await tx.get(loanRef);
+      if (existing.exists && (existing.data()?['status'] as String? ?? '') != 'Returned') return;
+      tx.set(loanRef, <String, dynamic>{
+        ...loan.toDocument(),
+        'issuedByUid': actorUid,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      issued = true;
+    });
+    if (issued) {
+      _enqueueAudit(
+        action: 'create',
+        collection: 'book_loans',
+        documentId: loan.id,
+        label: '${loan.bookTitle} -> ${loan.learnerName}',
+        changes: <Map<String, dynamic>>[
+          {'field': 'copyCode', 'before': null, 'after': loan.copyCode},
+        ],
+        severity: 'info',
+      );
+    }
+    return issued;
+  }
+
+  @override
+  Future<void> returnBookLoan(String loanId, {required String actorUid}) async {
+    await _schoolRef.collection('book_loans').doc(loanId).set(<String, dynamic>{
+      'status': 'Returned',
+      'fineTzs': 0,
+      'returnedByUid': actorUid,
+      'returnedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    _enqueueAudit(
+      action: 'update',
+      collection: 'book_loans',
+      documentId: loanId,
+      label: 'Book returned',
+      changes: <Map<String, dynamic>>[
+        {'field': 'status', 'before': 'Borrowed', 'after': 'Returned'},
+      ],
+      severity: 'info',
+    );
+  }
+
+  @override
+  Future<void> markBookLoanLost(String loanId, {required String actorUid}) async {
+    final loanRef = _schoolRef.collection('book_loans').doc(loanId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(loanRef);
+      final data = snap.data();
+      if (data == null) return;
+      final bookId = _str(data['bookId']);
+      var fine = 0.0;
+      if (bookId.isNotEmpty) {
+        final bookSnap = await tx.get(_schoolRef.collection('physical_books').doc(bookId));
+        fine = _num(bookSnap.data()?['replacementCostTzs']) ?? 0;
+      }
+      tx.set(loanRef, <String, dynamic>{
+        'status': 'Lost',
+        'fineTzs': fine,
+        'lostReportedByUid': actorUid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    });
+    _enqueueAudit(
+      action: 'update',
+      collection: 'book_loans',
+      documentId: loanId,
+      label: 'Book marked lost',
+      changes: <Map<String, dynamic>>[
+        {'field': 'status', 'before': 'Borrowed', 'after': 'Lost'},
+      ],
+      severity: 'warning',
+    );
+  }
+
   @override
   Future<void> registerFcmToken({
     required String uid,

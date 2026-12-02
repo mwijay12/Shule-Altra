@@ -33,6 +33,8 @@ class _RecordingRepository implements SchoolRepository {
   final announcementsCtrl = StreamController<List<SchoolAnnouncement>>.broadcast();
   final examSessionsCtrl = StreamController<List<ExamSession>>.broadcast();
   final libraryCtrl = StreamController<List<LibraryItem>>.broadcast();
+  final physicalBooksCtrl = StreamController<List<PhysicalBook>>.broadcast();
+  final bookLoansCtrl = StreamController<List<BookLoan>>.broadcast();
 
   final List<String> subscribedStreams = <String>[];
   final List<Map<String, dynamic>> recordedCalls = <Map<String, dynamic>>[];
@@ -153,6 +155,50 @@ class _RecordingRepository implements SchoolRepository {
   Stream<List<LibraryItem>> watchLibraryItems() {
     subscribedStreams.add('library_items');
     return libraryCtrl.stream;
+  }
+
+  @override
+  Stream<List<PhysicalBook>> watchPhysicalBooks() {
+    subscribedStreams.add('physical_books');
+    return physicalBooksCtrl.stream;
+  }
+
+  @override
+  Stream<List<BookLoan>> watchBookLoans() {
+    subscribedStreams.add('book_loans');
+    return bookLoansCtrl.stream;
+  }
+
+  @override
+  Future<void> addPhysicalBook(PhysicalBook book, {required String actorUid}) async {
+    recordedCalls.add({
+      'op': 'addPhysicalBook',
+      'id': book.id,
+      'totalCopies': book.totalCopies,
+      'actorUid': actorUid,
+    });
+  }
+
+  @override
+  Future<bool> issueBookLoan(BookLoan loan, {required String actorUid}) async {
+    recordedCalls.add({
+      'op': 'issueBookLoan',
+      'id': loan.id,
+      'copyCode': loan.copyCode,
+      'learnerId': loan.learnerId,
+      'actorUid': actorUid,
+    });
+    return true;
+  }
+
+  @override
+  Future<void> returnBookLoan(String loanId, {required String actorUid}) async {
+    recordedCalls.add({'op': 'returnBookLoan', 'id': loanId, 'actorUid': actorUid});
+  }
+
+  @override
+  Future<void> markBookLoanLost(String loanId, {required String actorUid}) async {
+    recordedCalls.add({'op': 'markBookLoanLost', 'id': loanId, 'actorUid': actorUid});
   }
 
   @override
@@ -634,6 +680,114 @@ void main() {
       expect(workspace.isLive, isFalse);
       expect(workspace.syncStatus, SyncStatus.demo);
       expect(workspace.learners.length, 150);
+    });
+
+    test('issues, returns and writes off TIE books through the school register', () async {
+      final workspace = SchoolWorkspace();
+      addTearDown(workspace.dispose);
+      final repo = _RecordingRepository(
+        resolvedAccount: const DemoRoleAccount(
+          uid: 'u-teacher',
+          email: 'teacher@shule.pro',
+          fullName: 'TEACHER ONE',
+          role: 'TEACHER',
+          label: 'Teacher',
+          title: 'Academic Master',
+          department: 'Academics',
+          scope: 'Library keeping',
+        ),
+      );
+      await workspace.attachLiveRepository(repo, uid: 'u-teacher');
+      await pumpEventQueue();
+      expect(repo.subscribedStreams, contains('physical_books'));
+      expect(repo.subscribedStreams, contains('book_loans'));
+
+      // A book registered on the phone must reach the shared register, or the
+      // web library has nothing to show and the clearance page cannot see it.
+      final book = workspace.registerPhysicalBook(
+        title: 'TIE Biology Form 4',
+        subject: 'Biology',
+        formLevel: 'Form 4',
+        code: 'tie-bio-f4',
+        shelf: 'b2',
+        totalCopies: 3,
+        replacementCostTzs: 20000,
+      );
+      await pumpEventQueue();
+      expect(
+        repo.recordedCalls.any(
+          (c) => c['op'] == 'addPhysicalBook' && c['id'] == book.id && c['actorUid'] == 'u-teacher',
+        ),
+        isTrue,
+      );
+      expect(book.code, 'TIE-BIO-F4', reason: 'codes are compared upper-case everywhere');
+      expect(book.availableCopies, 3);
+
+      final learner = workspace.learners.first;
+      expect(
+        workspace.borrowPhysicalBook(
+          bookId: book.id,
+          learner: learner,
+          copyCode: 'TIE-BIO-F4-01',
+          dueDateLabel: 'End of Term',
+        ),
+        isTrue,
+      );
+      await pumpEventQueue();
+      final loan = workspace.bookLoans.single;
+      expect(loan.id, '${book.id}__TIE-BIO-F4-01', reason: 'one copy, one document');
+      expect(
+        repo.recordedCalls.any(
+          (c) => c['op'] == 'issueBookLoan' && c['id'] == loan.id && c['actorUid'] == 'u-teacher',
+        ),
+        isTrue,
+      );
+      expect(workspace.physicalBooks.single.availableCopies, 2);
+
+      // The same copy cannot be handed to a second learner while it is out.
+      expect(
+        workspace.borrowPhysicalBook(
+          bookId: book.id,
+          learner: workspace.learners[1],
+          copyCode: 'TIE-BIO-F4-01',
+          dueDateLabel: 'End of Term',
+        ),
+        isFalse,
+      );
+
+      workspace.returnPhysicalBook(loan.id);
+      await pumpEventQueue();
+      expect(
+        repo.recordedCalls.any((c) => c['op'] == 'returnBookLoan' && c['id'] == loan.id),
+        isTrue,
+      );
+      expect(workspace.physicalBooks.single.availableCopies, 3);
+      expect(workspace.unreturnedBooksFor(learner.id), isEmpty);
+
+      // A write-off costs the replacement price and shows up as an unpaid fine.
+      expect(
+        workspace.borrowPhysicalBook(
+          bookId: book.id,
+          learner: learner,
+          copyCode: 'TIE-BIO-F4-01',
+          dueDateLabel: 'End of Term',
+        ),
+        isTrue,
+      );
+      await pumpEventQueue();
+      final live = workspace.bookLoans.firstWhere((l) => l.status == 'Borrowed');
+      workspace.markBookLost(live.id);
+      await pumpEventQueue();
+      expect(
+        repo.recordedCalls.any((c) => c['op'] == 'markBookLoanLost' && c['id'] == live.id),
+        isTrue,
+      );
+      expect(workspace.unpaidBookFinesFor(learner.id), 20000);
+      // The lost copy left the school for good, so the shelf is short one book
+      // and the school still owes itself the replacement price.
+      expect(workspace.physicalBooks.single.availableCopies, 2);
+      expect(workspace.physicalBooks.single.borrowedCopies, 1);
+      expect(workspace.unreturnedBooksFor(learner.id).single.status, 'Lost');
     });
 
     test('triggers live alerts only for new remote announcements and syncs outbound broadcasts', () async {

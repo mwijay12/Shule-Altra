@@ -170,6 +170,25 @@ abstract class SchoolRepository {
     required String createdByUid,
   });
 
+  /// Physical TIE books and their loans.
+  ///
+  /// Mobile used to keep these in memory only, so a book registered on a phone
+  /// existed on that phone until the app closed — and the clearance desk, which
+  /// is what a parent is stopped by at the gate, could not see a loan from any
+  /// other device. These four writes and the two streams move the register into
+  /// `physical_books` and `book_loans`, which the web library reads.
+  Stream<List<PhysicalBook>> watchPhysicalBooks();
+
+  Stream<List<BookLoan>> watchBookLoans();
+
+  Future<void> addPhysicalBook(PhysicalBook book, {required String actorUid});
+
+  Future<bool> issueBookLoan(BookLoan loan, {required String actorUid});
+
+  Future<void> returnBookLoan(String loanId, {required String actorUid});
+
+  Future<void> markBookLoanLost(String loanId, {required String actorUid});
+
   Future<void> registerFcmToken({
     required String uid,
     required String token,
