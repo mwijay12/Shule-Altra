@@ -23,19 +23,40 @@ def escape(text: str) -> str:
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
+def failures(lines: list[str]) -> list[str]:
+    """One annotation per failing test, with the assertion right under its name.
+
+    GitHub shows annotations in file-line order, not in the order they were
+    printed, so a failure's own name and its Expected/Actual have to travel
+    together in one message or the reader has to match them up by hand.
+    """
+    out: list[str] = []
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if "[E]" not in stripped:
+            continue
+        detail = [stripped]
+        for follow in lines[index + 1 : index + 12]:
+            text = follow.strip()
+            if text.startswith(("Expected:", "Actual:", "Which:", "Test failed")):
+                detail.append(text)
+            elif detail[-1].startswith(("Expected:", "Actual:", "Which:")) and text:
+                break
+        out.append("::error::" + escape(" | ".join(detail))[:900])
+        if len(out) >= 25:
+            break
+    return out
+
+
 def report(lines: list[str]) -> list[str]:
     """The exact `::error::` commands for a failing test log."""
-    out: list[str] = []
-    for line in lines:
-        stripped = line.strip()
-        if "[E]" in stripped or stripped.startswith(("Expected:", "Actual:", "Which:")):
-            out.append("::error::" + escape(stripped)[:900])
-            if len(out) >= 40:
-                break
-
+    out = failures(lines)
+    # The summary is at the end of a Flutter test log, so the tail is what has
+    # the answers; the head is a list of tests that passed.
     body = "\n".join(lines)
-    for start in range(0, len(body), CHUNK):
-        out.append("::error::" + escape(body[start : start + CHUNK]))
+    chunks = [body[start : start + CHUNK] for start in range(0, len(body), CHUNK)]
+    for chunk in chunks[-4:]:
+        out.append("::error::" + escape(chunk))
     return out
 
 

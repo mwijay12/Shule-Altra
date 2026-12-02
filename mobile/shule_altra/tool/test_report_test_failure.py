@@ -36,3 +36,29 @@ class ReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FailureGroupingTest(unittest.TestCase):
+    def _report(self):
+        import report_test_failure
+
+        return report_test_failure
+
+    def test_failure_name_carries_its_assertion(self):
+        module = self._report()
+        lines = [
+            '00:01 +1: passing test',
+            '00:02 +1 -1: some_screen_test.dart: mic opens [E]',
+            'Expected: exactly one matching candidate',
+            'Actual: _TextContainingWidgetFinder:<Found 0>',
+            'Which: means none were found',
+            '00:03 +2 -1: Some tests failed.',
+        ]
+        out = module.failures(lines)
+        self.assertEqual(len(out), 1, 'only the failing test is annotated')
+        for fragment in ('mic opens', 'Expected:', 'Actual:', 'Which:'):
+            self.assertIn(fragment, out[0], 'the name and its reason travel together')
+
+    def test_no_failures_makes_no_failure_annotations(self):
+        module = self._report()
+        self.assertEqual(module.failures(['00:01 +1: all good']), [])
