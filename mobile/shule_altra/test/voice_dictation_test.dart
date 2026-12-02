@@ -22,20 +22,16 @@ class _FakeDictationChannel {
 
   final List<String> calls = <String>[];
   Object? startError;
-  MethodCallHandler? _handler;
-
-  void onCall(String method, MethodCallHandler handler) => _handler = handler;
 
   Future<Object?> _handle(MethodCall call) async {
     calls.add(call.method);
     if (call.method == 'start' && startError != null) throw startError!;
-    _handler?.call(call);
     return null;
   }
 
-  void emit(String method, Map<String, Object?> args) {
-    // The platform pushes these; the test plays the platform.
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+  /// Push a platform-to-Dart call, exactly as the Kotlin bridge would.
+  Future<void> emit(String method, Map<String, Object?> args) async {
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
       _channel.name,
       _channel.codec.encodeMethodCall(MethodCall(method, args)),
       (_) {},
@@ -68,14 +64,12 @@ void main() {
       expect(platform.calls, contains('start'));
       expect(dictation.isListening, isTrue);
 
-      platform.emit('level', {'level': 0.7});
-      platform.emit('words', {'text': 'how many learners'});
-      await Future<void>.delayed(Duration.zero);
+      await platform.emit('level', {'level': 0.7});
+      await platform.emit('words', {'text': 'how many learners'});
       expect(dictation.level, 0.7, reason: 'the wave follows the room, not a timer');
       expect(words, ['how many learners']);
 
-      platform.emit('done', {'text': 'how many learners are boarding'});
-      await Future<void>.delayed(Duration.zero);
+      await platform.emit('done', {'text': 'how many learners are boarding'});
       expect(done, 'how many learners are boarding');
       expect(dictation.isListening, isFalse);
 
@@ -95,8 +89,7 @@ void main() {
       // The same reason the platform reports mid-session becomes words.
       platform.startError = null;
       await dictation.start();
-      platform.emit('error', {'code': 'permission_denied', 'message': 'denied by user'});
-      await Future<void>.delayed(Duration.zero);
+      await platform.emit('error', {'code': 'permission_denied', 'message': 'denied by user'});
       expect(error?.reason, VoiceDictationUnavailable.permissionDenied);
       expect(error?.message, contains('Microphone permission'));
     });
@@ -164,14 +157,14 @@ void main() {
   });
 
   testWidgets('the hint tells the truth on a platform without dictation', (tester) async {
-    String? shown;
+    String? sent;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
         home: Scaffold(
           body: VoiceBar(
             voiceHint: VoiceDictationUnavailable.notOnThisPlatform.message,
-            onSubmit: (_) async => shown = 'sent',
+            onSubmit: (text) async => sent = text,
           ),
         ),
       ),
@@ -179,5 +172,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Start voice'));
     await tester.pumpAndSettle();
     expect(find.textContaining('phone app only'), findsOneWidget);
+    // Typing still works while the wave is open: dictation is additive.
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+    expect(sent, isNull);
   });
 }
