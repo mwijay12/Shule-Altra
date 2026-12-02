@@ -57,6 +57,11 @@ void main() {
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
 
+    // Temporary: the workflow only keeps the tail of its log, so the diagnosis
+    // has to be printed here, where it is guaranteed to be captured.
+    // ignore: avoid_print
+    print('DIAG after send -> ${visibleText(tester)}');
+
     expect(
       find.textContaining('Added "Physics" to Monday timetable at 15:15'),
       findsOneWidget,
