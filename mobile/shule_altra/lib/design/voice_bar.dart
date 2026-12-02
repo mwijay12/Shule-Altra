@@ -22,7 +22,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase, Ticker;
 
 import 'tokens.dart';
 
@@ -346,9 +346,6 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     _controller = TextEditingController(text: widget.value);
     _focusNode = widget.focusNode ?? FocusNode();
     _ticker = createTicker(_onTick);
-    // A bar that is already open on its first build (a rebuilt screen, a
-    // restored state) still needs its clock running.
-    _syncTicker();
   }
 
   @override
@@ -392,6 +389,9 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
   bool get _reduceMotion => _disableAnimations;
 
   void _onTick(Duration elapsed) {
+    // A start deferred out of a build is retried here, between frames, so an
+    // open field always gets its clock without ever starting one mid-frame.
+    if (_active && !_reduceMotion && !_ticker.isActive) _syncTicker();
     // The clock drives the painter; the flight list is only pruned once the
     // words are gone, so a frame never rebuilds the widget tree.
     _clock.advance(elapsed);
@@ -407,23 +407,16 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
   void _syncTicker() {
     final shouldRun = _active && !_reduceMotion;
     if (shouldRun && !_ticker.isActive) {
+      // Only start between frames. A ticker started while a frame is being
+      // built gets a start timestamp from that frame and can then be ticked
+      // with an earlier one, which trips Flutter's own
+      // `elapsedInSeconds >= 0.0`. Between frames, the next tick is strictly
+      // later and the animation is correct by construction.
+      if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.idle) {
+        return;
+      }
       _clock.reset();
-      // Start after the frame, never during it. A Ticker started from inside a
-      // build or a layout callback gets handed a frame timestamp that precedes
-      // the one it just used, and Flutter's own assertion
-      // (`elapsedInSeconds >= 0.0`) fails the test run rather than the screen.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        // 12 frames at 60Hz: far enough past the frame that scheduled this
-        // callback that its timestamp cannot precede the one the ticker would
-        // start from (Flutter asserts elapsedInSeconds >= 0.0 otherwise), and
-        // soon enough that a person opening the field sees motion immediately.
-        Future<void>.delayed(const Duration(milliseconds: 200), () {
-          if (!mounted) return;
-          if (_active && !_reduceMotion && !_ticker.isActive) _ticker.start();
-        });
-      });
-      WidgetsBinding.instance.scheduleFrame();
+      _ticker.start();
     } else if (!shouldRun && _ticker.isActive) {
       _ticker.stop();
       _clock.notify();
