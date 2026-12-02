@@ -250,8 +250,10 @@ const Color defaultMutedText = Color(0xFF475569);
 class VoiceBar extends StatefulWidget {
   const VoiceBar({
     super.key,
-    required this.value,
-    required this.onChanged,
+    // Optional: the bar owns its field. A caller only passes `value` when it
+    // wants to put text in from outside (a chip, a deep link).
+    this.value = '',
+    this.onChanged,
     this.onSubmit,
     this.state,
     this.onStateChange,
@@ -275,8 +277,10 @@ class VoiceBar extends StatefulWidget {
     this.voiceHint,
   });
 
+  /// Text to seed or replace the field with. The field is the bar's own; this
+  /// prop is a command from the caller, never a mirror of what was typed.
   final String value;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onChanged;
   /// Called on Enter or Send. A Future holds the thinking scanner until it settles.
   final Future<void> Function(String value)? onSubmit;
   final VoiceBarState? state;
@@ -466,7 +470,13 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     Future<void>.sync(() => onSubmit(text)).then(
       (_) {
         if (!mounted) return;
-        setState(() => _pending = false);
+        setState(() {
+          _pending = false;
+          // The prompt moved into the conversation, so the field empties. Only
+          // on success: a failed send restores what was typed.
+          if (_controller.text.trim() == text) _controller.clear();
+        });
+        widget.onChanged?.call('');
         _setState(VoiceBarState.idle);
       },
       onError: (Object failure) {
@@ -601,7 +611,7 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                       maxLength: widget.maxLength,
                       textInputAction: TextInputAction.send,
                       onChanged: (value) {
-                        widget.onChanged(value);
+                        widget.onChanged?.call(value);
                         setState(() => _submitError = null);
                       },
                       onSubmitted: (_) => _submit(),

@@ -43,7 +43,9 @@ class AiAssistantScreen extends StatefulWidget {
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   late final N8nAiService _service = widget._service ?? N8nAiService();
-  final TextEditingController _controller = TextEditingController();
+  // The composer is a VoiceBar, which owns its own field and controller. The
+  // screen used to keep a controller and clear it on send; the bar now empties
+  // itself after a successful reply, so there is one owner of that text.
   final ScrollController _scrollController = ScrollController();
 
   final List<_ChatBubbleItem> _items = [];
@@ -178,7 +180,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   @override
   void dispose() {
-    _controller.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -768,7 +769,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if (trimmed.isEmpty || _sending) return;
 
     ShuleHaptics.light();
-    _controller.clear();
 
     final localCommand = _tryExecuteCommand(trimmed);
     if (localCommand != null) {
@@ -1226,8 +1226,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   widget.embedded ? Space.dockClearance : Space.md,
                 ),
                 child: VoiceBar(
-                  value: _controller.text,
-                  onChanged: (value) => setState(() {}),
                   onSubmit: _send,
                   state: _barState,
                   onStateChange: (next) => setState(() => _barState = next),
