@@ -27,10 +27,8 @@ String visibleText(WidgetTester tester) {
 }
 
 Future<void> openAssistant(WidgetTester tester, SchoolWorkspace workspace) async {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 3;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
+  // Deliberately the default 800x600 surface: the composer has to remain usable
+  // on a short window, not only on a tall one.
   await tester.pumpWidget(
     MaterialApp(
       theme: buildTheme(Brightness.light),
@@ -54,8 +52,15 @@ void main() {
       reason: 'the composer must keep what was typed',
     );
 
+    // Temporary diagnosis: the workflow only keeps the tail of its log.
+    // ignore: avoid_print
+    print('DIAG before tap -> ${tester.getRect(find.byIcon(Icons.send_rounded))}');
+
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
+
+    // ignore: avoid_print
+    print('DIAG after send -> ${visibleText(tester)}');
 
     expect(
       find.textContaining('Added "Physics" to Monday timetable at 15:15'),
