@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
+import 'package:shule_altra_mobile/screens/campus_care.dart';
+import 'package:shule_altra_mobile/screens/modules.dart';
 
 /// Every string the screen is currently drawing, so a failure says what was on
 /// screen instead of only what was missing.
@@ -41,6 +43,17 @@ Future<void> openAssistant(WidgetTester tester, SchoolWorkspace workspace) async
 void main() {
   testWidgets('a typed lesson command is executed and answered in words', (tester) async {
     final workspace = SchoolWorkspace();
+    // Exactly what the shipped command-flow test does first: render two other
+    // screens in the same test, replacing the whole app each time.
+    for (final screen in <Widget>[
+      CampusCareScreen(workspace: workspace),
+      InventoryScreen(workspace: workspace),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(theme: buildTheme(Brightness.light), home: screen),
+      );
+      await tester.pumpAndSettle();
+    }
     await openAssistant(tester, workspace);
 
     // Same sequence the shipped command-flow test uses: tap the chip first,
@@ -56,6 +69,8 @@ void main() {
     print('DIAG field before tap -> ${tester.widget<TextField>(find.byType(TextField)).controller?.text}');
     // ignore: avoid_print
     print('DIAG send rect -> ${tester.getRect(find.byIcon(Icons.send_rounded))}');
+    // ignore: avoid_print
+    print('DIAG focus -> ${tester.binding.focusManager.primaryFocus}');
 
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
