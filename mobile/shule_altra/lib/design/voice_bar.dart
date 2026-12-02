@@ -515,7 +515,10 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     final showError = widget.error ?? _submitError;
     final muted = widget.muted;
     final status = switch (_state) {
-      VoiceBarState.listening => muted ? 'Listening, microphone muted' : 'Listening',
+      // A muted field is still open, but it is not reading the room; saying
+      // "Listening" there would be the one lie the bar cannot afford.
+      VoiceBarState.listening =>
+        muted ? 'Listening, microphone muted' : 'Listening, your words are being transcribed',
       VoiceBarState.thinking => 'Thinking',
       VoiceBarState.speaking => 'Speaking',
       VoiceBarState.idle => '',

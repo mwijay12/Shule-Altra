@@ -142,11 +142,12 @@ void main() {
     );
 
     await tester.tap(find.bySemanticsLabel('Start voice'));
-    await tester.pumpAndSettle();
+    // A listening field animates, so it never settles; pump a frame instead.
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
 
     phrase = 'which form has the lowest attendance';
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       'which form has the lowest attendance',
@@ -154,7 +155,8 @@ void main() {
     );
 
     await tester.testTextInput.receiveAction(TextInputAction.send);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
     expect(sent, 'which form has the lowest attendance');
   });
 
@@ -172,7 +174,7 @@ void main() {
       ),
     );
     await tester.tap(find.bySemanticsLabel('Start voice'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('phone app only'), findsOneWidget);
     // Typing still works while the wave is open: dictation is additive.
     await tester.enterText(find.byType(TextField), 'hello');

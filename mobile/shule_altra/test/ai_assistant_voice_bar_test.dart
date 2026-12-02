@@ -40,10 +40,10 @@ void main() {
     await tester.pump();
     expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
-    // A widget test has no recogniser; the screen must say that in words rather
-    // than open a wave that will never move.
+    // A widget test has no recogniser and no bridge; the screen must say that
+    // in words rather than open a wave that will never move.
     expect(
-      find.textContaining('phone app only'),
+      find.textContaining('speech recogniser'),
       findsOneWidget,
       reason: 'dictation is unavailable here and the field says so',
     );
@@ -51,7 +51,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Close voice mode'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
-    expect(find.textContaining('phone app only'), findsNothing);
+    expect(find.textContaining('speech recogniser'), findsNothing);
   });
 
   testWidgets('muting swaps the control and stops the meter', (tester) async {
@@ -61,10 +61,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Mute microphone'));
     await tester.pump();
     expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
-    // Only the muted line remains: the bar must not claim to be listening to a
-    // room it has just stopped reading.
-    expect(find.textContaining('Listening,'), findsOneWidget);
-    expect(find.text('Listening'), findsNothing);
+    // The state line is spoken, not painted: it is the Semantics value, and it
+    // must say the room is no longer being read.
+    final semantics = tester.getSemantics(find.bySemanticsLabel('Ask Shule Altra AI'));
+    expect(semantics.value, contains('muted'));
   });
 
   testWidgets('a typed prompt leaves the composer on Enter', (tester) async {
