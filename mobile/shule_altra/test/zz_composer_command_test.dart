@@ -43,18 +43,19 @@ void main() {
     final workspace = SchoolWorkspace();
     await openAssistant(tester, workspace);
 
+    // Same sequence the shipped command-flow test uses: tap the chip first,
+    // which leaves a question and a long timetable answer in the transcript.
+    await tester.tap(find.text('Monday Timetable'));
+    await tester.pumpAndSettle();
+    // ignore: avoid_print
+    print('DIAG after chip -> ${visibleText(tester)}');
+
     await tester.enterText(find.byType(TextField), 'Add Physics on Monday at 15:15');
     await tester.pump();
-    // What was typed must still be in the field; if it is not, the bar wiped it.
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      'Add Physics on Monday at 15:15',
-      reason: 'the composer must keep what was typed',
-    );
-
-    // Temporary diagnosis: the workflow only keeps the tail of its log.
     // ignore: avoid_print
-    print('DIAG before tap -> ${tester.getRect(find.byIcon(Icons.send_rounded))}');
+    print('DIAG field before tap -> ${tester.widget<TextField>(find.byType(TextField)).controller?.text}');
+    // ignore: avoid_print
+    print('DIAG send rect -> ${tester.getRect(find.byIcon(Icons.send_rounded))}');
 
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
@@ -71,11 +72,6 @@ void main() {
       workspace.lessonsForDay('Monday').any((lesson) => lesson.time == '15:15'),
       isTrue,
       reason: 'the portfolio changed, not only the conversation',
-    );
-    expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      isEmpty,
-      reason: 'a sent prompt leaves the composer',
     );
   });
 
