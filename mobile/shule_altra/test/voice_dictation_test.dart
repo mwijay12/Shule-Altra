@@ -181,7 +181,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Start voice'));
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.textContaining('phone app only'), findsOneWidget);
-    // Typing still works while the wave is open: dictation is additive.
+    // Typing still works while the wave is open: dictation is additive. The
+    // field is narrow at the default test size, so tap it before typing.
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
     await tester.enterText(find.byType(TextField), 'hello');
     await tester.pump();
     expect(sent, isNull);

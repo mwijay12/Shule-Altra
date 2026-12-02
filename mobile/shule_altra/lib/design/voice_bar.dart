@@ -414,7 +414,14 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
       // (`elapsedInSeconds >= 0.0`) fails the test run rather than the screen.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_active && !_reduceMotion && !_ticker.isActive) _ticker.start();
+        // 12 frames at 60Hz: far enough past the frame that scheduled this
+        // callback that its timestamp cannot precede the one the ticker would
+        // start from (Flutter asserts elapsedInSeconds >= 0.0 otherwise), and
+        // soon enough that a person opening the field sees motion immediately.
+        Future<void>.delayed(const Duration(milliseconds: 200), () {
+          if (!mounted) return;
+          if (_active && !_reduceMotion && !_ticker.isActive) _ticker.start();
+        });
       });
       WidgetsBinding.instance.scheduleFrame();
     } else if (!shouldRun && _ticker.isActive) {
