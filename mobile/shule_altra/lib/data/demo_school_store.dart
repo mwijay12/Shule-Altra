@@ -456,6 +456,47 @@ class RoleAccess {
     return 'VIEWER';
   }
 
+  /// Full administration. Named rather than being the switch's `_` arm: the
+  /// dangerous default is least privilege, so anything unrecognised lands on
+  /// [viewer] below, not here.
+  static const RoleAccess administrator = RoleAccess(
+    role: 'ADMIN',
+    canViewAcademics: true,
+    canViewFinance: true,
+    canViewHostels: true,
+    canViewTransport: true,
+    canViewCanteen: true,
+    canManageStaff: true,
+    canEnrolLearners: true,
+    canViewAnalytics: true,
+    canViewInventory: true,
+    canViewAudit: true,
+    canBroadcast: true,
+    canPrintReportCards: true,
+    canPrintFeeDocs: true,
+    canPrintIdCards: true,
+    summary: 'Full administration: staff & role management, academics, finance & operations',
+  );
+
+  static const RoleAccess viewer = RoleAccess(
+    role: 'VIEWER',
+    canViewAcademics: false,
+    canViewFinance: false,
+    canViewHostels: false,
+    canViewTransport: true,
+    canViewCanteen: false,
+    canManageStaff: false,
+    canEnrolLearners: false,
+    canViewAnalytics: true,
+    canViewInventory: false,
+    canViewAudit: false,
+    canBroadcast: false,
+    canPrintReportCards: false,
+    canPrintFeeDocs: false,
+    canPrintIdCards: false,
+    summary: 'Read-only visitor: timetable, routes and analytics',
+  );
+
   static RoleAccess forRole(String role) => switch (canonicalRole(role)) {
         'HOSTEL' => const RoleAccess(
             role: 'HOSTEL',
@@ -547,24 +588,8 @@ class RoleAccess {
             canPrintIdCards: true,
             summary: 'School food store, cooking gas/mkaa, suppliers, meals & tuckshop only',
           ),
-        _ => const RoleAccess(
-            role: 'ADMIN',
-            canViewAcademics: true,
-            canViewFinance: true,
-            canViewHostels: true,
-            canViewTransport: true,
-            canViewCanteen: true,
-            canManageStaff: true,
-            canEnrolLearners: true,
-            canViewAnalytics: true,
-            canViewInventory: true,
-            canViewAudit: true,
-            canBroadcast: true,
-            canPrintReportCards: true,
-            canPrintFeeDocs: true,
-            canPrintIdCards: true,
-            summary: 'Full administration: staff & role management, academics, finance & operations',
-          ),
+        'ADMIN' || 'SUPER_ADMIN' => administrator,
+        _ => viewer,
       };
 }
 

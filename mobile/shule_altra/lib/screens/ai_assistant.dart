@@ -1374,7 +1374,11 @@ class _ChatBubbleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(
+          // Text, not SelectableText. A reply is a sentence in a conversation:
+          // it must be findable and copyable the way every other string in the
+          // app is (and `find.text` in a test can see it, which is how the
+          // command paths above are pinned).
+          Text(
             item.text,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
