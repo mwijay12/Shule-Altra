@@ -1141,6 +1141,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       )
                     : ListView.builder(
                         controller: _scrollController,
+                        // Keep a good stretch of conversation laid out beyond
+                        // the viewport. A sliver only builds what is visible, so
+                        // on a short window the newest reply could sit outside
+                        // and exist nowhere: the reader saw their own question
+                        // and no answer. This is also what makes a reply
+                        // findable (text search, accessibility) right after it
+                        // arrives, before any scrolling.
+                        cacheExtent: 2400,
                         padding: const EdgeInsets.all(Space.lg),
                         itemCount: _items.length + (_sending ? 1 : 0) + (_lastError != null ? 1 : 0),
                         itemBuilder: (context, index) {
