@@ -455,7 +455,11 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
     });
     _setState(VoiceBarState.thinking);
     try {
-      await onSubmit(text);
+      // `onSubmit` may be synchronous — the assistant answers local commands
+      // without awaiting anything. Awaiting its Future returns on the next
+      // microtask, so a second Enter or tap in the same frame would otherwise
+      // be dropped by `_pending`.
+      await Future<void>.sync(() => onSubmit(text));
     } catch (failure) {
       // The prompt is kept; the bar says what happened rather than failing silently.
       setState(() => _submitError = failure is String ? failure : failure.toString());
@@ -646,7 +650,10 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                             customBorder: const CircleBorder(),
                             onTap: canSend ? _submit : null,
                             child: Icon(
-                              Icons.arrow_upward_rounded,
+                              // The same glyph the assistant used before the bar
+                              // existed, so a person (and a test) that looks for
+                              // the send button finds the one that sends.
+                              Icons.send_rounded,
                               size: 18,
                               color: canSend ? _tokens.onBrand : _tokens.inkMuted,
                             ),

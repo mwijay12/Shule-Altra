@@ -49,13 +49,13 @@ final List<Object?> _fixture = <Object?>[
   'not an object',
   {
     'kind': 'CRDB',
-    'number': 'x' * (kMaxPaymentNumber + 1),
+    'number': 'x'.padRight(kMaxPaymentNumber + 1, 'x'),
     'accountName': 'SHULE ALTRA',
   },
   {
     'kind': 'NBC',
     'number': '0123 4567 8901',
-    'accountName': 'y' * (kMaxPaymentHolder + 1),
+    'accountName': 'y'.padRight(kMaxPaymentHolder + 1, 'y'),
   },
 ];
 
