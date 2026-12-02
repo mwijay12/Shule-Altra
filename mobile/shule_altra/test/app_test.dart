@@ -256,11 +256,12 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Shule Guide'),
+      find.text('Food, Kitchen & Suppliers'),
       240,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Shule Guide'), findsOneWidget);
+    expect(find.text('Food, Kitchen & Suppliers'), findsOneWidget);
+    expect(find.text('Shule Guide'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('Sign out'),

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../data/demo_school_store.dart';
+import '../design/card_art.dart';
 import '../design/doodles.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
@@ -16,6 +17,7 @@ import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
 import 'campus.dart';
+import 'campus_care.dart';
 import 'learner_detail.dart';
 import 'modules.dart';
 import 'reports.dart';
@@ -187,7 +189,7 @@ class HomeScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             BrandBar(
-              subtitle: SchoolProfile.schoolName.toUpperCase(),
+              subtitle: workspace.identity.name.toUpperCase(),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -275,16 +277,18 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.lg),
-            BrandPanel(
+            ShuleLumenHeroCard(
               eyebrow: sw
                   ? 'DAWATI LA USIMAMIZI · ${SchoolProfile.termLabel.toUpperCase()}'
                   : 'COMMAND DECK · ${SchoolProfile.termLabel.toUpperCase()}',
               title: '${timeGreetingFor(sw: sw)}, ${staff.label}',
               body: sw
-                  ? '${SchoolProfile.schoolName} · wanafunzi ${workspace.learners.length} (bweni ${workspace.boarderCount}, kutwa ${workspace.dayScholarCount}), mahudhurio ${workspace.attendanceRate.toStringAsFixed(1)}%, salio ${formatTzs(workspace.totalOutstandingFees)}.'
-                  : '${SchoolProfile.schoolName} · ${workspace.learners.length} learners (${workspace.boarderCount} boarders, ${workspace.dayScholarCount} day), ${workspace.attendanceRate.toStringAsFixed(1)}% register presence, ${formatTzs(workspace.totalOutstandingFees)} outstanding.',
+                  ? '${workspace.identity.shortName} · wanafunzi ${workspace.learners.length} (bweni ${workspace.boarderCount}, kutwa ${workspace.dayScholarCount}), mahudhurio ${workspace.attendanceRate.toStringAsFixed(1)}%, salio ${formatTzs(workspace.totalOutstandingFees)}.'
+                  : '${workspace.identity.shortName} · ${workspace.learners.length} learners (${workspace.boarderCount} boarders, ${workspace.dayScholarCount} day), ${workspace.attendanceRate.toStringAsFixed(1)}% register presence, ${formatTzs(workspace.totalOutstandingFees)} outstanding.',
               actionLabel: sw ? 'Fungua Wanafunzi' : 'Open Learners',
               onAction: onOpenLearners,
+              secondaryLabel: sw ? 'Maktaba' : 'Maktaba',
+              onSecondaryAction: () => onOpenSchoolDay(SchoolDayTab.library),
             ),
             if (workspace.canPreviewRoles) ...[
               const SizedBox(height: Space.md),
@@ -363,25 +367,31 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: ShuleGlassCard(
-                      padding: const EdgeInsets.all(Space.md),
-                      onTap: onOpenLearners,
-                      child: MetricBlock(
-                        value: '${workspace.learners.length}',
-                        label: 'Enrolled',
-                        caption: '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
+                    child: ShuleArtSurface(
+                      motif: CardArtMotif.orbits,
+                      child: ShuleGlassCard(
+                        padding: const EdgeInsets.all(Space.md),
+                        onTap: onOpenLearners,
+                        child: MetricBlock(
+                          value: '${workspace.learners.length}',
+                          label: 'Enrolled',
+                          caption: '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: ShuleGlassCard(
-                      padding: const EdgeInsets.all(Space.md),
-                      onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
-                      child: MetricBlock(
-                        value: '${workspace.attendanceRate.toStringAsFixed(1)}%',
-                        label: 'Presence',
-                        caption: '${workspace.absentCount} absent today',
+                    child: ShuleArtSurface(
+                      motif: CardArtMotif.ribbon,
+                      child: ShuleGlassCard(
+                        padding: const EdgeInsets.all(Space.md),
+                        onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
+                        child: MetricBlock(
+                          value: '${workspace.attendanceRate.toStringAsFixed(1)}%',
+                          label: 'Presence',
+                          caption: '${workspace.absentCount} absent today',
+                        ),
                       ),
                     ),
                   ),
@@ -394,27 +404,33 @@ class HomeScreen extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: ShuleGlassCard(
-                      padding: const EdgeInsets.all(Space.md),
-                      onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
-                      child: MetricBlock(
-                        value: formatTzs(workspace.totalOutstandingFees),
-                        label: sw ? 'Salio la Ada' : 'Outstanding',
-                        caption: sw
-                            ? 'Wanafunzi ${workspace.learnersWithBalanceCount}'
-                            : '${workspace.learnersWithBalanceCount} learners',
+                    child: ShuleArtSurface(
+                      motif: CardArtMotif.bars,
+                      child: ShuleGlassCard(
+                        padding: const EdgeInsets.all(Space.md),
+                        onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
+                        child: MetricBlock(
+                          value: formatTzs(workspace.totalOutstandingFees),
+                          label: sw ? 'Salio la Ada' : 'Outstanding',
+                          caption: sw
+                              ? 'Wanafunzi ${workspace.learnersWithBalanceCount}'
+                              : '${workspace.learnersWithBalanceCount} learners',
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: ShuleGlassCard(
-                      padding: const EdgeInsets.all(Space.md),
-                      onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
-                      child: MetricBlock(
-                        value: '${workspace.feeCollectionRate.toStringAsFixed(1)}%',
-                        label: 'Fee Collection',
-                        caption: '${workspace.verifiedReceiptCount} verified receipts',
+                    child: ShuleArtSurface(
+                      motif: CardArtMotif.sparkles,
+                      child: ShuleGlassCard(
+                        padding: const EdgeInsets.all(Space.md),
+                        onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
+                        child: MetricBlock(
+                          value: '${workspace.feeCollectionRate.toStringAsFixed(1)}%',
+                          label: 'Fee Collection',
+                          caption: '${workspace.verifiedReceiptCount} verified receipts',
+                        ),
                       ),
                     ),
                   ),
@@ -644,8 +660,23 @@ class HomeScreen extends StatelessWidget {
                     doodle: Doodle.reportCard,
                     icon: Icons.workspace_premium_rounded,
                     title: 'Academics',
-                    caption: 'NECTA scores & divisions',
+                    caption: 'NECTA GPA, marks & divisions',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.academics),
+                  ),
+                  FeatureTile(
+                    doodle: Doodle.book,
+                    icon: Icons.menu_book_rounded,
+                    title: 'Maktaba',
+                    caption:
+                        '${workspace.libraryItems.length} files · ${workspace.physicalBooks.length} TIE books',
+                    onTap: () => onOpenSchoolDay(SchoolDayTab.library),
+                  ),
+                  FeatureTile(
+                    doodle: Doodle.sparkles,
+                    icon: Icons.assignment_ind_rounded,
+                    title: 'Teacher Duties',
+                    caption: 'Class teacher, clubs & TOD log',
+                    onTap: () => onOpenSchoolDay(SchoolDayTab.duties),
                   ),
                   FeatureTile(
                     doodle: Doodle.sparkles,
@@ -658,7 +689,7 @@ class HomeScreen extends StatelessWidget {
                     doodle: Doodle.reportCard,
                     icon: Icons.analytics_outlined,
                     title: 'Analytics',
-                    caption: 'By-class balances & trends',
+                    caption: 'Role-scoped live metrics',
                     onTap: () => _push(context, AnalyticsScreen(workspace: workspace)),
                   ),
                   FeatureTile(
@@ -670,17 +701,26 @@ class HomeScreen extends StatelessWidget {
                   ),
                   FeatureTile(
                     doodle: Doodle.receipt,
-                    icon: Icons.restaurant_rounded,
-                    title: 'Canteen POS',
-                    caption: 'Student cards & baskets',
+                    icon: Icons.soup_kitchen_rounded,
+                    title: 'Food & Kitchen',
+                    caption: 'Rations, menu, gas/mkaa & suppliers',
                     onTap: () => _push(context, CanteenScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Inventory',
-                    caption: '${workspace.assets.length} school assets & stock',
+                    icon: Icons.build_circle_outlined,
+                    title: 'Facilities & Labs',
+                    caption:
+                        '${workspace.facilities.length} spaces · ${workspace.openMaintenanceCount} open faults',
                     onTap: () => _push(context, InventoryScreen(workspace: workspace)),
+                  ),
+                  FeatureTile(
+                    doodle: Doodle.sparkles,
+                    icon: Icons.local_hospital_outlined,
+                    title: 'Sick Bay & Gate',
+                    caption:
+                        '${workspace.activeSickBayCount} sick bay · ${workspace.activeGateOutCount} gate out',
+                    onTap: () => _push(context, CampusCareScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,
@@ -688,13 +728,6 @@ class HomeScreen extends StatelessWidget {
                     title: 'Hostels & Fleet',
                     caption: '5 wings · 5 bus routes · 16 staff',
                     onTap: () => _push(context, CampusScreen(workspace: workspace)),
-                  ),
-                  FeatureTile(
-                    doodle: Doodle.sparkles,
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Shule Guide',
-                    caption: 'Ask live school register',
-                    onTap: () => _push(context, ShuleGuideScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.reportCard,

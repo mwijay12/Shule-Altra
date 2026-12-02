@@ -89,7 +89,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
         .collection('staff')
         .doc(uid)
         .snapshots(includeMetadataChanges: true)
-        .map((snap) {
+        .asyncMap((snap) async {
       _emitStatus(snap.metadata);
       final data = snap.data();
       if (isOwner) {
@@ -102,12 +102,22 @@ class FirestoreSchoolRepository implements SchoolRepository {
           title: _str(data?['title'], fallback: 'Install Owner'),
           department: _str(data?['department'], fallback: 'Administration'),
           scope: 'Full school governance',
+          subjectSpecialty: _str(data?['subjectSpecialty'], fallback: 'Administration'),
         );
         _actor = account;
         return account;
       }
 
       if (!snap.exists || data == null) {
+        // Check if Admin pre-authorized this verified email via `staff_invites/{email}`
+        // so teachers/staff can sign in effortlessly via Google Sign-In or Email!
+        if (emailVerified && normalizedEmail.isNotEmpty) {
+          final claimed = await _tryClaimStaffInvite(uid: uid, normalizedEmail: normalizedEmail);
+          if (claimed != null) {
+            _actor = claimed;
+            return claimed;
+          }
+        }
         _actor = null;
         return null;
       }
@@ -127,10 +137,69 @@ class FirestoreSchoolRepository implements SchoolRepository {
         title: _str(data['title'], fallback: _labelForRole(role)),
         department: _str(data['department'], fallback: 'General'),
         scope: RoleAccess.forRole(role).summary,
+        subjectSpecialty: _str(data['subjectSpecialty'], fallback: _str(data['notes'])),
       );
       _actor = account;
       return account;
     });
+  }
+
+  /// Claims a pre-authorized `staff_invites/{normalizedEmail}` document into
+  /// `staff/{uid}` strictly adhering to `validStaffInviteClaim` in `firestore.rules`.
+  Future<DemoRoleAccount?> _tryClaimStaffInvite({
+    required String uid,
+    required String normalizedEmail,
+  }) async {
+    try {
+      final inviteSnap = await _schoolRef
+          .collection('staff_invites')
+          .doc(normalizedEmail)
+          .get();
+      final invite = inviteSnap.data();
+      if (!inviteSnap.exists || invite == null) return null;
+      final active = invite['active'] is bool ? invite['active'] as bool : false;
+      if (!active) return null;
+
+      final role = _str(invite['role'], fallback: 'TEACHER').toUpperCase();
+      if (role == 'SUPER_ADMIN') return null;
+      final fullName = _str(invite['fullName'], fallback: normalizedEmail.toUpperCase());
+      final department = _str(invite['department'], fallback: 'General');
+      final title = _str(invite['title'], fallback: _labelForRole(role));
+      final staffNo = _str(invite['staffNo']);
+      final phone = _str(invite['phone']);
+      final todayIso = DateTime.now().toIso8601String().split('T').first;
+
+      await _schoolRef.collection('staff').doc(uid).set(<String, dynamic>{
+        'id': uid,
+        'role': role,
+        'email': normalizedEmail,
+        'active': true,
+        'department': department,
+        'title': title,
+        'fullName': fullName,
+        'claimedFromInvite': true,
+        if (staffNo.isNotEmpty) 'staffNo': staffNo,
+        if (phone.isNotEmpty) 'phone': phone,
+        'joinedDate': todayIso,
+        'createdAt': FieldValue.serverTimestamp(),
+        'claimedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      return DemoRoleAccount(
+        uid: uid,
+        email: normalizedEmail,
+        fullName: fullName,
+        role: role,
+        label: _labelForRole(role),
+        title: title,
+        department: department,
+        scope: RoleAccess.forRole(role).summary,
+        subjectSpecialty: _str(invite['notes']),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -175,6 +244,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
           totalPaid: _num(data['totalPaid']) ?? 0,
           conductPoints: _int(data['conductPoints']) ?? 100,
           hostel: _str(data['hostel']),
+          hostelRoom: _str(data['hostelRoom']),
           route: _str(data['route']),
           lastAttendanceUpdate: _str(data['lastAttendanceUpdate'], fallback: '08:15'),
           gender: _str(data['gender'], fallback: 'Female'),
@@ -492,6 +562,125 @@ class FirestoreSchoolRepository implements SchoolRepository {
         );
       }).toList();
     });
+  }
+
+  @override
+  Stream<List<ExamSession>> watchExamSessions() {
+    return _schoolRef
+        .collection('exam_sessions')
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+      _emitStatus(snap.metadata);
+      return snap.docs.map((doc) {
+        final data = doc.data();
+        final pub = _parseTimestamp(data['publishedAt']);
+        return ExamSession(
+          id: doc.id,
+          academicYear: _str(data['academicYear'], fallback: '2026'),
+          term: _str(data['term'], fallback: 'Term 2'),
+          examType: _str(data['examType'], fallback: 'Annual'),
+          status: _str(data['status'], fallback: 'open_entry'),
+          title: _str(data['title'], fallback: doc.id),
+          publishedBy: _str(data['publishedBy']),
+          publishedAtLabel: pub != null ? _formatDateLabel(pub) : '',
+        );
+      }).toList()
+        ..sort((a, b) => b.id.compareTo(a.id));
+    });
+  }
+
+  @override
+  Stream<List<LibraryItem>> watchLibraryItems() {
+    return _schoolRef
+        .collection('library_items')
+        .orderBy('createdAt', descending: true)
+        .limit(80)
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+      _emitStatus(snap.metadata);
+      return snap.docs.map((doc) {
+        final data = doc.data();
+        return LibraryItem(
+          id: doc.id,
+          title: _str(data['title'], fallback: 'Study resource'),
+          category: _str(data['category'], fallback: 'past_paper'),
+          examLevel: _str(data['examLevel'], fallback: 'CSEE'),
+          subject: _str(data['subject'], fallback: 'General'),
+          year: _int(data['year']) ?? DateTime.now().year,
+          fileKey: _str(data['fileKey']),
+          fileUrl: _str(data['fileUrl']),
+          fileSizeBytes: _int(data['fileSizeBytes']) ?? 0,
+          markingSchemeId: _str(data['markingSchemeId']),
+          summaryText: _str(data['summaryText']),
+          uploadedBy: _str(data['uploadedBy'], fallback: 'School Staff'),
+        );
+      }).toList();
+    });
+  }
+
+  @override
+  Future<void> saveExamSession(ExamSession session, {required String actorUid}) async {
+    final payload = <String, dynamic>{
+      'academicYear': session.academicYear,
+      'term': session.term,
+      'examType': session.examType,
+      'status': session.status,
+      'title': session.title,
+      'updatedByUid': actorUid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (session.status == 'published' || session.status == 'locked') {
+      payload['publishedBy'] = session.publishedBy.isNotEmpty
+          ? session.publishedBy
+          : (_actor?.fullName ?? 'Administrator');
+      payload['publishedAt'] = FieldValue.serverTimestamp();
+    }
+    await _schoolRef.collection('exam_sessions').doc(session.id).set(
+          payload,
+          SetOptions(merge: true),
+        );
+    _enqueueAudit(
+      action: session.status == 'published' ? 'publish' : 'update',
+      collection: 'exam_sessions',
+      documentId: session.id,
+      label: session.title,
+      changes: <Map<String, dynamic>>[
+        {'field': 'status', 'before': null, 'after': session.status},
+      ],
+      severity: 'info',
+      summary: 'Updated exam session ${session.title} to ${session.status}.',
+    );
+  }
+
+  @override
+  Future<void> addLibraryItem(LibraryItem item, {required String uploadedByUid}) async {
+    final docRef = _schoolRef.collection('library_items').doc(item.id);
+    await docRef.set(<String, dynamic>{
+      'title': item.title,
+      'category': item.category,
+      'examLevel': item.examLevel,
+      'subject': item.subject,
+      'year': item.year,
+      'fileKey': item.fileKey,
+      'fileUrl': item.fileUrl,
+      'fileSizeBytes': item.fileSizeBytes,
+      'markingSchemeId': item.markingSchemeId,
+      'summaryText': item.summaryText,
+      'uploadedBy': item.uploadedBy,
+      'uploadedByUid': uploadedByUid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    _enqueueAudit(
+      action: 'create',
+      collection: 'library_items',
+      documentId: item.id,
+      label: item.title,
+      changes: <Map<String, dynamic>>[
+        {'field': 'category', 'before': null, 'after': item.category},
+      ],
+      severity: 'info',
+      summary: 'Published ${item.title} (${item.examLevel} · ${item.subject}) to Maktaba.',
+    );
   }
 
   /* ------------------------------------------------------------------------ */
@@ -1042,19 +1231,42 @@ class FirestoreSchoolRepository implements SchoolRepository {
 
   @override
   Future<void> addStaffMember(StaffMember member) async {
-    await _schoolRef.collection('staff').doc(member.id).set(<String, dynamic>{
+    final normalizedEmail = member.email.trim().toLowerCase();
+    final batch = _db.batch();
+    batch.set(_schoolRef.collection('staff').doc(member.id), <String, dynamic>{
       'id': member.id,
       'staffNo': member.staffNo,
       'fullName': member.fullName,
       'role': member.role,
       'department': member.department,
       'title': member.title,
-      'email': member.email,
+      'email': normalizedEmail,
       'phone': member.phone,
+      'subjectSpecialty': member.subjectSpecialty,
       'active': member.active,
       'joinedDate': DateTime.now().toIso8601String().split('T').first,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    // Also write a verified-email pre-authorization invite doc matching
+    // `validStaffInvite` in `firestore.rules` so Google Sign-In auto-assigns role!
+    if (normalizedEmail.contains('@') && (_actor?.uid.isNotEmpty ?? false)) {
+      batch.set(_schoolRef.collection('staff_invites').doc(normalizedEmail), <String, dynamic>{
+        'email': normalizedEmail,
+        'fullName': member.fullName,
+        'role': member.role,
+        'department': member.department,
+        'title': member.title,
+        'active': member.active,
+        'invitedByUid': _actor!.uid,
+        'invitedBy': _actor!.fullName,
+        if (member.phone.isNotEmpty) 'phone': member.phone,
+        if (member.staffNo.isNotEmpty) 'staffNo': member.staffNo,
+        if (member.subjectSpecialty.isNotEmpty) 'notes': member.subjectSpecialty,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
     _enqueueAudit(
       action: 'create',
       collection: 'staff',
@@ -1062,7 +1274,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
       label: member.fullName,
       changes: const <Map<String, dynamic>>[],
       severity: 'critical',
-      summary: 'Added staff member ${member.fullName} (${member.role}).',
+      summary: 'Authorized staff member ${member.fullName} (${member.role} · $normalizedEmail).',
     );
   }
 

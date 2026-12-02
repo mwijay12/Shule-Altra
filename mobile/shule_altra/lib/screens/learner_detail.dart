@@ -72,53 +72,101 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
   Future<void> _printReportCard(Learner learner) async {
     final scores = widget.workspace.scoresFor(learner.id);
     final result = widget.workspace.resultFor(learner.id);
-    final ok = await ShulePdfService.printDocument(
-      name: 'ReportCard_${learner.id}.pdf',
-      build: () => ShulePdfService.buildReportCardPdf(
-        learner: learner,
-        scores: scores,
-        result: result,
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s report card.'
-          : 'PDF generated. Connect a printer or open on an Android device to print.',
+    Future<Uint8List> builder() => ShulePdfService.buildReportCardPdf(
+          learner: learner,
+          scores: scores,
+          result: result,
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'NECTA Report Card',
+      subtitle: '${learner.name} · ${learner.className} ${learner.stream}',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'ReportCard_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s report card PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'ReportCard_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s report card.'
+              : 'PDF generated. Connect a printer or open on an Android device to print.',
+        );
+      },
     );
   }
 
   Future<void> _printFeeStatement(Learner learner) async {
-    final ok = await ShulePdfService.printDocument(
-      name: 'FeeStatement_${learner.id}.pdf',
-      build: () => ShulePdfService.buildFeeStatementPdf(
-        learner: learner,
-        annualFee: widget.workspace.annualFeeFor(learner),
-        paid: widget.workspace.paidFor(learner),
-        transactions: widget.workspace.transactions,
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s fee statement.'
-          : 'Fee statement ready on Android print devices.',
+    Future<Uint8List> builder() => ShulePdfService.buildFeeStatementPdf(
+          learner: learner,
+          annualFee: widget.workspace.annualFeeFor(learner),
+          paid: widget.workspace.paidFor(learner),
+          transactions: widget.workspace.transactions,
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'Student Fee Statement',
+      subtitle: '${learner.name} · ${learner.id}',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'FeeStatement_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s fee statement PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'FeeStatement_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s fee statement.'
+              : 'Fee statement ready on Android print devices.',
+        );
+      },
     );
   }
 
   Future<void> _printIdCard(Learner learner) async {
-    final ok = await ShulePdfService.printDocument(
-      name: 'StudentID_${learner.id}.pdf',
-      build: () => ShulePdfService.buildStudentIdCardPdf(
-        learner: learner,
-        photoBytes: widget.workspace.photoFor(learner.id),
-      ),
-    );
-    if (!mounted) return;
-    setState(
-      () => _statusNote = ok
-          ? 'Opened print dialog for ${learner.name}\'s Student ID.'
-          : 'Student ID PDF ready on Android print devices.',
+    Future<Uint8List> builder() => ShulePdfService.buildStudentIdCardPdf(
+          learner: learner,
+          photoBytes: widget.workspace.photoFor(learner.id),
+        );
+    await showShulePdfActionSheet(
+      context: context,
+      title: 'Student ID Card',
+      subtitle: '${learner.name} · ISO ID-1 Vector PDF',
+      onShare: () async {
+        await ShulePdfService.shareDocument(
+          name: 'StudentID_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s Student ID PDF.');
+      },
+      onPrint: () async {
+        final ok = await ShulePdfService.printDocument(
+          name: 'StudentID_${learner.id}.pdf',
+          build: builder,
+        );
+        if (!mounted) return;
+        setState(
+          () => _statusNote = ok
+              ? 'Opened print dialog for ${learner.name}\'s Student ID.'
+              : 'Student ID PDF ready on Android print devices.',
+        );
+      },
     );
   }
 
@@ -518,6 +566,87 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                             ),
                         ],
                       ),
+                    ),
+                  ],
+                  // 4-Department Auto Student Clearance (Admin, Bursar & Academic Teachers)
+                  if (access.canViewAcademics || access.canViewFinance) ...[
+                    const SizedBox(height: Space.md),
+                    Builder(
+                      builder: (context) {
+                        final clearance = widget.workspace.clearanceFor(learner);
+                        return ShuleGlassCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '4-Dept Auto Clearance',
+                                      style: Theme.of(context).textTheme.titleMedium,
+                                    ),
+                                  ),
+                                  StatusPill(
+                                    label: clearance.allCleared ? 'CLEARED' : 'PENDING',
+                                    background: (clearance.allCleared ? tokens.success : tokens.warning)
+                                        .withValues(alpha: 0.16),
+                                    foreground: clearance.allCleared ? tokens.success : tokens.warning,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: Space.xs),
+                              FactRow(
+                                label: '1. Bursar / Fees',
+                                value: clearance.feesCleared
+                                    ? 'Cleared'
+                                    : (access.canViewFinance
+                                        ? 'Pending (${formatTzs(clearance.feeBalance)})'
+                                        : 'Pending review'),
+                              ),
+                              FactRow(
+                                label: '2. Library (TIE Books)',
+                                value: clearance.libraryCleared
+                                    ? 'Cleared'
+                                    : '${clearance.unreturnedBookCount} unreturned',
+                              ),
+                              FactRow(
+                                label: '3. Gate Pass / Campus',
+                                value: clearance.gateCleared ? 'Cleared' : 'Out on Exeat',
+                              ),
+                              FactRow(
+                                label: '4. Conduct Score',
+                                value: '${clearance.conductPoints}/100 (${clearance.conductCleared ? 'Cleared' : 'Review'})',
+                              ),
+                              if (access.canPrintReportCards || access.canPrintFeeDocs) ...[
+                                const SizedBox(height: Space.sm),
+                                OutlinedButton.icon(
+                                  onPressed: () => showShulePdfActionSheet(
+                                    context: context,
+                                    title: 'Student Clearance Certificate',
+                                    subtitle: '${learner.name} · 4-Department Clearance Form',
+                                    onShare: () => ShulePdfService.shareDocument(
+                                      name: 'Clearance_${learner.id}.pdf',
+                                      build: () => ShulePdfService.buildClearanceCertificatePdf(
+                                        learner: learner,
+                                        clearance: clearance,
+                                      ),
+                                    ),
+                                    onPrint: () => ShulePdfService.printDocument(
+                                      name: 'Clearance_${learner.id}.pdf',
+                                      build: () => ShulePdfService.buildClearanceCertificatePdf(
+                                        learner: learner,
+                                        clearance: clearance,
+                                      ),
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.verified_outlined, size: 18),
+                                  label: const Text('Share / Print Clearance PDF'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ],

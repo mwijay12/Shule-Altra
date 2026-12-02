@@ -61,6 +61,9 @@ class N8nAiService {
     required String actor,
     String schoolId = 'school-001',
     List<AiChatTurn> history = const [],
+    String? studyLevel,
+    String? paperContext,
+    String? schoolContext,
   }) async {
     final inspection = inspectMobilePromptSecurity(message);
     final endpoint = _endpoint;
@@ -94,6 +97,21 @@ class N8nAiService {
       );
     }
 
+    final cleanLevel = (studyLevel ?? '').trim();
+    final cleanPaper = (paperContext ?? '').trim();
+    final cleanSchool = (schoolContext ?? '').trim();
+    final composedMessage = StringBuffer();
+    if (cleanSchool.isNotEmpty) {
+      composedMessage.writeln('[Live School Snapshot:\n$cleanSchool]');
+    }
+    if (cleanLevel.isNotEmpty) {
+      composedMessage.writeln('[Study Level: $cleanLevel]');
+    }
+    if (cleanPaper.isNotEmpty) {
+      composedMessage.writeln('[Active Maktaba Paper: $cleanPaper]');
+    }
+    composedMessage.write(inspection.normalized);
+
     try {
       final response = await _postJson(
         endpoint,
@@ -106,7 +124,10 @@ class N8nAiService {
           'schoolId': schoolId,
           'role': role,
           'actor': actor,
-          'message': inspection.normalized,
+          if (cleanLevel.isNotEmpty) 'studyLevel': cleanLevel,
+          if (cleanPaper.isNotEmpty) 'paperContext': cleanPaper,
+          if (cleanSchool.isNotEmpty) 'schoolContext': cleanSchool,
+          'message': composedMessage.toString(),
           'history': history
               .take(8)
               .map((turn) => turn.toJson())

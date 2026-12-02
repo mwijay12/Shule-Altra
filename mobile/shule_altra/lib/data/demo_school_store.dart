@@ -14,9 +14,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../design/widgets.dart';
+import '../services/device_services.dart';
+import '../services/n8n_ai_service.dart';
 import 'demo_account.g.dart';
 import 'demo_credentials.dart';
 import 'learner.dart';
+import 'sample_timetable.dart';
 import 'school_repository.dart';
 
 enum SyncStatus { demo, synced, syncing, offline, error }
@@ -131,6 +135,7 @@ class DemoRoleAccount {
     required this.title,
     required this.department,
     required this.scope,
+    this.subjectSpecialty = '',
   });
 
   final String uid;
@@ -141,6 +146,7 @@ class DemoRoleAccount {
   final String title;
   final String department;
   final String scope;
+  final String subjectSpecialty;
 }
 
 @immutable
@@ -154,6 +160,7 @@ class LearnerExtra {
     required this.route,
     required this.lastAttendanceUpdate,
     required this.gender,
+    this.hostelRoom = '',
   });
 
   final double expectedFee;
@@ -164,10 +171,13 @@ class LearnerExtra {
   final String route;
   final String lastAttendanceUpdate;
   final String gender;
+  final String hostelRoom;
 
   LearnerExtra copyWith({
     double? totalPaid,
     int? conductPoints,
+    String? hostel,
+    String? hostelRoom,
     String? lastAttendanceUpdate,
   }) =>
       LearnerExtra(
@@ -175,10 +185,11 @@ class LearnerExtra {
         arrears: arrears,
         totalPaid: totalPaid ?? this.totalPaid,
         conductPoints: conductPoints ?? this.conductPoints,
-        hostel: hostel,
+        hostel: hostel ?? this.hostel,
         route: route,
         lastAttendanceUpdate: lastAttendanceUpdate ?? this.lastAttendanceUpdate,
         gender: gender,
+        hostelRoom: hostelRoom ?? this.hostelRoom,
       );
 }
 
@@ -194,6 +205,7 @@ class StaffMember {
     required this.email,
     required this.phone,
     required this.active,
+    this.subjectSpecialty = '',
   });
 
   final String id;
@@ -205,6 +217,7 @@ class StaffMember {
   final String email;
   final String phone;
   final bool active;
+  final String subjectSpecialty;
 
   StaffMember copyWith({
     String? fullName,
@@ -214,6 +227,7 @@ class StaffMember {
     String? email,
     String? phone,
     bool? active,
+    String? subjectSpecialty,
   }) =>
       StaffMember(
         id: id,
@@ -225,6 +239,7 @@ class StaffMember {
         email: email ?? this.email,
         phone: phone ?? this.phone,
         active: active ?? this.active,
+        subjectSpecialty: subjectSpecialty ?? this.subjectSpecialty,
       );
 }
 
@@ -285,14 +300,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: true,
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Hostel wings, boarders, roll call & emergency guardian contacts only',
+            summary: 'Hostel wings, boarders, roll call & boarding analytics only',
           ),
         'TRANSPORT' => const RoleAccess(
             role: 'TRANSPORT',
@@ -303,14 +318,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: false,
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Bus corridors, day riders, pickup contacts & manifests only',
+            summary: 'Bus corridors, boarding checklists, manifests & route analytics only',
           ),
         'TEACHER' => const RoleAccess(
             role: 'TEACHER',
@@ -321,14 +336,14 @@ class RoleAccess {
             canViewCanteen: false,
             canManageStaff: false,
             canEnrolLearners: false,
-            canViewAnalytics: false,
+            canViewAnalytics: true,
             canViewInventory: false,
             canViewAudit: false,
             canBroadcast: true,
             canPrintReportCards: true,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'NECTA academics, attendance, timetable & report cards only',
+            summary: 'NECTA academics, duties, attendance, timetable & academic analytics only',
           ),
         'BURSAR' => const RoleAccess(
             role: 'BURSAR',
@@ -364,7 +379,7 @@ class RoleAccess {
             canPrintReportCards: false,
             canPrintFeeDocs: false,
             canPrintIdCards: true,
-            summary: 'Canteen POS checkout, student meal cards & daily basket sales only',
+            summary: 'School food store, cooking gas/mkaa, suppliers, meals & tuckshop only',
           ),
         _ => const RoleAccess(
             role: 'ADMIN',
@@ -608,6 +623,633 @@ class NectaDivisionResult {
   final String division;
 }
 
+@immutable
+class ExamSession {
+  const ExamSession({
+    required this.id,
+    required this.academicYear,
+    required this.term,
+    required this.examType,
+    required this.status,
+    required this.title,
+    this.publishedBy = '',
+    this.publishedAtLabel = '',
+  });
+
+  final String id;
+  final String academicYear;
+  final String term;
+  final String examType;
+  final String status; // 'open_entry' | 'published' | 'locked'
+  final String title;
+  final String publishedBy;
+  final String publishedAtLabel;
+
+  ExamSession copyWith({
+    String? status,
+    String? title,
+    String? publishedBy,
+    String? publishedAtLabel,
+  }) =>
+      ExamSession(
+        id: id,
+        academicYear: academicYear,
+        term: term,
+        examType: examType,
+        status: status ?? this.status,
+        title: title ?? this.title,
+        publishedBy: publishedBy ?? this.publishedBy,
+        publishedAtLabel: publishedAtLabel ?? this.publishedAtLabel,
+      );
+}
+
+@immutable
+class LibraryItem {
+  const LibraryItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.examLevel,
+    required this.subject,
+    required this.year,
+    this.fileKey = '',
+    this.fileUrl = '',
+    this.fileSizeBytes = 0,
+    this.markingSchemeId = '',
+    this.summaryText = '',
+    this.uploadedBy = 'Academic Office',
+  });
+
+  final String id;
+  final String title;
+  final String category; // 'past_paper' | 'marking_scheme' | 'notes' | 'syllabus'
+  final String examLevel; // 'Form 1–4' | 'FTNA' | 'CSEE' | 'ACSEE'
+  final String subject;
+  final int year;
+  final String fileKey;
+  final String fileUrl;
+  final int fileSizeBytes;
+  final String markingSchemeId;
+  final String summaryText;
+  final String uploadedBy;
+
+  String get categoryLabel => switch (category) {
+        'past_paper' => 'Past Paper',
+        'marking_scheme' => 'Marking Scheme',
+        'notes' => 'Revision Notes',
+        'syllabus' => 'Syllabus',
+        _ => category,
+      };
+
+  String get formattedSize {
+    if (fileSizeBytes <= 0) return 'Offline note';
+    if (fileSizeBytes >= 1024 * 1024) {
+      return '${(fileSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(fileSizeBytes / 1024).round()} KB';
+  }
+}
+
+@immutable
+class SubjectPerformance {
+  const SubjectPerformance({
+    required this.subject,
+    required this.average,
+    required this.grade,
+    required this.gradedCount,
+    required this.passRate,
+  });
+
+  final String subject;
+  final double average;
+  final String grade;
+  final int gradedCount;
+  final double passRate;
+}
+
+@immutable
+class TeacherSubjectLoad {
+  const TeacherSubjectLoad({
+    required this.className,
+    required this.subject,
+    required this.periodsPerWeek,
+  });
+
+  final String className;
+  final String subject;
+  final int periodsPerWeek;
+}
+
+@immutable
+class TeacherDutyProfile {
+  const TeacherDutyProfile({
+    required this.classTeacherClass,
+    required this.classTeacherStream,
+    required this.dutyTitle,
+    required this.assignedSubjects,
+  });
+
+  final String classTeacherClass;
+  final String classTeacherStream;
+  final String dutyTitle;
+  final List<TeacherSubjectLoad> assignedSubjects;
+
+  String get classLabel => '$classTeacherClass$classTeacherStream';
+}
+
+@immutable
+class SchoolClub {
+  const SchoolClub({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.patron,
+    required this.meetingSlot,
+    required this.memberIds,
+    this.latestNote = '',
+  });
+
+  final String id;
+  final String name;
+  final String category;
+  final String patron;
+  final String meetingSlot;
+  final List<String> memberIds;
+  final String latestNote;
+
+  SchoolClub copyWith({
+    List<String>? memberIds,
+    String? latestNote,
+  }) =>
+      SchoolClub(
+        id: id,
+        name: name,
+        category: category,
+        patron: patron,
+        meetingSlot: meetingSlot,
+        memberIds: memberIds ?? this.memberIds,
+        latestNote: latestNote ?? this.latestNote,
+      );
+}
+
+@immutable
+class TodLogEntry {
+  const TodLogEntry({
+    required this.id,
+    required this.slot,
+    required this.note,
+    required this.status,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String slot;
+  final String note;
+  final String status; // 'Normal' | 'Attention' | 'Resolved'
+  final String recordedBy;
+  final String timeLabel;
+}
+
+@immutable
+class LearnerConductNote {
+  const LearnerConductNote({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.pointsDelta,
+    required this.category,
+    required this.note,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final int pointsDelta;
+  final String category;
+  final String note;
+  final String recordedBy;
+  final String timeLabel;
+}
+
+@immutable
+class FoodStockItem {
+  const FoodStockItem({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.quantity,
+    required this.unit,
+    required this.reorderThreshold,
+    required this.unitCostTzs,
+    required this.lastUpdated,
+  });
+
+  final String id;
+  final String name;
+  final String category; // 'Grain' | 'Fuel' | 'Oil & Spices' | 'Produce'
+  final double quantity;
+  final String unit; // 'kg' | 'Litres' | 'Cylinders' | 'Bags'
+  final double reorderThreshold;
+  final double unitCostTzs;
+  final String lastUpdated;
+
+  bool get isLowStock => quantity <= reorderThreshold;
+
+  FoodStockItem copyWith({double? quantity, String? lastUpdated}) => FoodStockItem(
+        id: id,
+        name: name,
+        category: category,
+        quantity: quantity ?? this.quantity,
+        unit: unit,
+        reorderThreshold: reorderThreshold,
+        unitCostTzs: unitCostTzs,
+        lastUpdated: lastUpdated ?? this.lastUpdated,
+      );
+}
+
+@immutable
+class FoodSupplierDelivery {
+  const FoodSupplierDelivery({
+    required this.id,
+    required this.supplierName,
+    required this.supplierPhone,
+    required this.itemName,
+    required this.quantity,
+    required this.unit,
+    required this.totalCostTzs,
+    required this.status,
+    required this.dateLabel,
+  });
+
+  final String id;
+  final String supplierName;
+  final String supplierPhone;
+  final String itemName;
+  final double quantity;
+  final String unit;
+  final double totalCostTzs;
+  final String status; // 'Paid' | 'Pending Invoice'
+  final String dateLabel;
+
+  FoodSupplierDelivery copyWith({String? status}) => FoodSupplierDelivery(
+        id: id,
+        supplierName: supplierName,
+        supplierPhone: supplierPhone,
+        itemName: itemName,
+        quantity: quantity,
+        unit: unit,
+        totalCostTzs: totalCostTzs,
+        status: status ?? this.status,
+        dateLabel: dateLabel,
+      );
+}
+
+@immutable
+class MealServiceLog {
+  const MealServiceLog({
+    required this.id,
+    required this.meal,
+    required this.menu,
+    required this.servedCount,
+    required this.expectedCount,
+    required this.dateLabel,
+    required this.recordedBy,
+  });
+
+  final String id;
+  final String meal; // 'Breakfast' | 'Lunch' | 'Dinner'
+  final String menu;
+  final int servedCount;
+  final int expectedCount;
+  final String dateLabel;
+  final String recordedBy;
+}
+
+@immutable
+class FoodIssueRecord {
+  const FoodIssueRecord({
+    required this.id,
+    required this.stockId,
+    required this.itemName,
+    required this.amount,
+    required this.unit,
+    required this.mealLabel,
+    required this.issuedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String stockId;
+  final String itemName;
+  final double amount;
+  final String unit;
+  final String mealLabel;
+  final String issuedBy;
+  final String timeLabel;
+}
+
+@immutable
+class WeeklyMenuDay {
+  const WeeklyMenuDay({
+    required this.day,
+    required this.breakfast,
+    required this.lunch,
+    required this.dinner,
+  });
+
+  final String day;
+  final String breakfast;
+  final String lunch;
+  final String dinner;
+
+  WeeklyMenuDay copyWith({String? breakfast, String? lunch, String? dinner}) =>
+      WeeklyMenuDay(
+        day: day,
+        breakfast: breakfast ?? this.breakfast,
+        lunch: lunch ?? this.lunch,
+        dinner: dinner ?? this.dinner,
+      );
+}
+
+@immutable
+class PhysicalBook {
+  const PhysicalBook({
+    required this.id,
+    required this.title,
+    required this.subject,
+    required this.formLevel,
+    required this.code,
+    required this.shelf,
+    required this.totalCopies,
+    required this.availableCopies,
+    required this.replacementCostTzs,
+  });
+
+  final String id;
+  final String title;
+  final String subject;
+  final String formLevel;
+  final String code;
+  final String shelf;
+  final int totalCopies;
+  final int availableCopies;
+  final double replacementCostTzs;
+
+  int get borrowedCopies => (totalCopies - availableCopies).clamp(0, totalCopies);
+
+  PhysicalBook copyWith({int? totalCopies, int? availableCopies}) => PhysicalBook(
+        id: id,
+        title: title,
+        subject: subject,
+        formLevel: formLevel,
+        code: code,
+        shelf: shelf,
+        totalCopies: totalCopies ?? this.totalCopies,
+        availableCopies: availableCopies ?? this.availableCopies,
+        replacementCostTzs: replacementCostTzs,
+      );
+}
+
+@immutable
+class BookLoan {
+  const BookLoan({
+    required this.id,
+    required this.bookId,
+    required this.bookTitle,
+    required this.copyCode,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.dueDateLabel,
+    required this.status,
+    required this.fineTzs,
+    required this.issuedBy,
+  });
+
+  final String id;
+  final String bookId;
+  final String bookTitle;
+  final String copyCode;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String dueDateLabel;
+  final String status; // 'Borrowed' | 'Returned' | 'Lost'
+  final double fineTzs;
+  final String issuedBy;
+
+  BookLoan copyWith({String? status, double? fineTzs}) => BookLoan(
+        id: id,
+        bookId: bookId,
+        bookTitle: bookTitle,
+        copyCode: copyCode,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        dueDateLabel: dueDateLabel,
+        status: status ?? this.status,
+        fineTzs: fineTzs ?? this.fineTzs,
+        issuedBy: issuedBy,
+      );
+}
+
+@immutable
+class CampusFacility {
+  const CampusFacility({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.capacity,
+    required this.status,
+    this.nextBooking = '',
+  });
+
+  final String id;
+  final String name;
+  final String type; // 'Lab' | 'Classroom' | 'Dormitory' | 'Hall' | 'Utility'
+  final int capacity;
+  final String status; // 'Ready' | 'Needs Repair' | 'Under Maintenance'
+  final String nextBooking;
+
+  CampusFacility copyWith({String? status, String? nextBooking}) => CampusFacility(
+        id: id,
+        name: name,
+        type: type,
+        capacity: capacity,
+        status: status ?? this.status,
+        nextBooking: nextBooking ?? this.nextBooking,
+      );
+}
+
+@immutable
+class MaintenanceTicket {
+  const MaintenanceTicket({
+    required this.id,
+    required this.facilityName,
+    required this.issue,
+    required this.priority,
+    required this.assignedFundi,
+    required this.estimatedCostTzs,
+    required this.status,
+    required this.reportedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String facilityName;
+  final String issue;
+  final String priority; // 'Urgent' | 'Normal'
+  final String assignedFundi;
+  final double estimatedCostTzs;
+  final String status; // 'Open' | 'In Progress' | 'Fixed'
+  final String reportedBy;
+  final String timeLabel;
+
+  MaintenanceTicket copyWith({String? status}) => MaintenanceTicket(
+        id: id,
+        facilityName: facilityName,
+        issue: issue,
+        priority: priority,
+        assignedFundi: assignedFundi,
+        estimatedCostTzs: estimatedCostTzs,
+        status: status ?? this.status,
+        reportedBy: reportedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class SickBayVisit {
+  const SickBayVisit({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.symptoms,
+    required this.treatment,
+    required this.disposition,
+    required this.parentNotified,
+    required this.recordedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String symptoms;
+  final String treatment;
+  final String disposition; // 'Resting' | 'Returned to Class' | 'Hospital Referral'
+  final bool parentNotified;
+  final String recordedBy;
+  final String timeLabel;
+
+  SickBayVisit copyWith({String? disposition, bool? parentNotified}) => SickBayVisit(
+        id: id,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        symptoms: symptoms,
+        treatment: treatment,
+        disposition: disposition ?? this.disposition,
+        parentNotified: parentNotified ?? this.parentNotified,
+        recordedBy: recordedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class GatePassRecord {
+  const GatePassRecord({
+    required this.id,
+    required this.learnerId,
+    required this.learnerName,
+    required this.className,
+    required this.reason,
+    required this.escortName,
+    required this.escortPhone,
+    required this.status,
+    required this.approvedBy,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String learnerId;
+  final String learnerName;
+  final String className;
+  final String reason;
+  final String escortName;
+  final String escortPhone;
+  final String status; // 'Approved' | 'Checked Out' | 'Returned'
+  final String approvedBy;
+  final String timeLabel;
+
+  GatePassRecord copyWith({String? status}) => GatePassRecord(
+        id: id,
+        learnerId: learnerId,
+        learnerName: learnerName,
+        className: className,
+        reason: reason,
+        escortName: escortName,
+        escortPhone: escortPhone,
+        status: status ?? this.status,
+        approvedBy: approvedBy,
+        timeLabel: timeLabel,
+      );
+}
+
+@immutable
+class StudentClearanceStatus {
+  const StudentClearanceStatus({
+    required this.feesCleared,
+    required this.libraryCleared,
+    required this.gateCleared,
+    required this.conductCleared,
+    required this.feeBalance,
+    required this.unreturnedBookCount,
+    required this.bookFineTzs,
+    required this.conductPoints,
+  });
+
+  final bool feesCleared;
+  final bool libraryCleared;
+  final bool gateCleared;
+  final bool conductCleared;
+  final double feeBalance;
+  final int unreturnedBookCount;
+  final double bookFineTzs;
+  final int conductPoints;
+
+  bool get allCleared => feesCleared && libraryCleared && gateCleared && conductCleared;
+  int get clearedCount =>
+      (feesCleared ? 1 : 0) +
+      (libraryCleared ? 1 : 0) +
+      (gateCleared ? 1 : 0) +
+      (conductCleared ? 1 : 0);
+}
+
+@immutable
+class DormInspectionEntry {
+  const DormInspectionEntry({
+    required this.id,
+    required this.wingName,
+    required this.cleanliness,
+    required this.note,
+    required this.inspector,
+    required this.timeLabel,
+  });
+
+  final String id;
+  final String wingName;
+  final String cleanliness; // 'Excellent' | 'Satisfactory' | 'Needs Attention'
+  final String note;
+  final String inspector;
+  final String timeLabel;
+}
+
 /// NECTA CSEE O-Level grading logic matching `src/lib/necta-logic.ts`.
 abstract final class NectaGrading {
   static const List<String> subjects = <String>[
@@ -737,10 +1379,10 @@ abstract final class SchoolProfile {
       email: 'canteen@shule.pro',
       fullName: 'MARIAM HASSAN',
       role: 'CANTEEN',
-      label: 'Canteen',
-      title: 'Canteen Manager',
-      department: 'Catering & POS',
-      scope: 'Student cards · Baskets · Daily sales',
+      label: 'Food & Kitchen',
+      title: 'Food & Kitchen Manager',
+      department: 'Food, Store & Catering',
+      scope: 'Dry store · Gas & Mkaa · Suppliers · Meals',
     ),
   ];
 
@@ -781,22 +1423,22 @@ abstract final class SchoolProfile {
   ];
 
   static const List<StaffMember> staffRoster = <StaffMember>[
-    StaffMember(id: 'demo-admin', staffNo: 'ALT-STF-2026-001', fullName: 'DR. JOSEPHAT MWAKALINGA', role: 'ADMIN', department: 'Administration', title: 'Head Master', email: 'admin@shule.pro', phone: '+255 712 410 100', active: true),
-    StaffMember(id: 'demo-teacher', staffNo: 'ALT-STF-2026-002', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master', email: 'teacher@shule.pro', phone: '+255 754 220 315', active: true),
-    StaffMember(id: 'demo-bursar', staffNo: 'ALT-STF-2026-003', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro', phone: '+255 765 890 421', active: true),
-    StaffMember(id: 'demo-accountant', staffNo: 'ALT-STF-2026-004', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro', phone: '+255 714 550 201', active: true),
-    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. ELIZABETH MUSHI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Boarding Master', email: 'warden@shule.pro', phone: '+255 784 311 089', active: true),
-    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'BAKARI SAID', role: 'TRANSPORT', department: 'Campus Transport', title: 'Fleet Coordinator', email: 'transport@shule.pro', phone: '+255 712 333 444', active: true),
-    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MARIAM HASSAN', role: 'CANTEEN', department: 'Catering & POS', title: 'Canteen Manager', email: 'canteen@shule.pro', phone: '+255 756 914 203', active: true),
-    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.ac.tz', phone: '+255 742 781 664', active: true),
-    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@shulealtra.ac.tz', phone: '+255 788 129 440', active: true),
-    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@shulealtra.ac.tz', phone: '+255 755 301 921', active: true),
-    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.ac.tz', phone: '+255 717 624 880', active: true),
-    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.ac.tz', phone: '+255 768 109 412', active: true),
-    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.ac.tz', phone: '+255 782 440 715', active: true),
-    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@shulealtra.ac.tz', phone: '+255 719 882 301', active: false),
-    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.ac.tz', phone: '+255 744 217 990', active: true),
-    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Girls Wing Warden', email: 'a.mwangosi@shulealtra.ac.tz', phone: '+255 758 903 114', active: true),
+    StaffMember(id: 'demo-admin', staffNo: 'ALT-STF-2026-001', fullName: 'DR. JOSEPHAT MWAKALINGA', role: 'ADMIN', department: 'Administration', title: 'Head Master', email: 'admin@shule.pro', phone: '+255 712 410 100', active: true, subjectSpecialty: 'Administration'),
+    StaffMember(id: 'demo-teacher', staffNo: 'ALT-STF-2026-002', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master · Physics', email: 'teacher@shule.pro', phone: '+255 754 220 315', active: true, subjectSpecialty: 'Physics'),
+    StaffMember(id: 'demo-bursar', staffNo: 'ALT-STF-2026-003', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro', phone: '+255 765 890 421', active: true, subjectSpecialty: 'Finance & Accounts'),
+    StaffMember(id: 'demo-accountant', staffNo: 'ALT-STF-2026-004', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro', phone: '+255 714 550 201', active: true, subjectSpecialty: 'Fee Reconciliation'),
+    StaffMember(id: 'staff-005', staffNo: 'ALT-STF-2026-005', fullName: 'MWL. ELIZABETH MUSHI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Boarding Master', email: 'warden@shule.pro', phone: '+255 784 311 089', active: true, subjectSpecialty: 'Boarding & Welfare'),
+    StaffMember(id: 'staff-006', staffNo: 'ALT-STF-2026-006', fullName: 'BAKARI SAID', role: 'TRANSPORT', department: 'Campus Transport', title: 'Fleet Coordinator', email: 'transport@shule.pro', phone: '+255 712 333 444', active: true, subjectSpecialty: 'School Transport'),
+    StaffMember(id: 'staff-007', staffNo: 'ALT-STF-2026-007', fullName: 'MARIAM HASSAN', role: 'CANTEEN', department: 'Food & Catering', title: 'Food & Kitchen Manager', email: 'canteen@shule.pro', phone: '+255 756 914 203', active: true, subjectSpecialty: 'Food, Rations & Suppliers'),
+    StaffMember(id: 'staff-008', staffNo: 'ALT-STF-2026-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.ac.tz', phone: '+255 742 781 664', active: true, subjectSpecialty: 'Chemistry'),
+    StaffMember(id: 'staff-009', staffNo: 'ALT-STF-2026-009', fullName: 'MWL. BARAKA MSUYA', role: 'TEACHER', department: 'Languages', title: 'Kiswahili Master', email: 'b.msuya@shulealtra.ac.tz', phone: '+255 788 129 440', active: true, subjectSpecialty: 'Kiswahili'),
+    StaffMember(id: 'staff-010', staffNo: 'ALT-STF-2026-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History & Civics Mistress', email: 'u.materu@shulealtra.ac.tz', phone: '+255 755 301 921', active: true, subjectSpecialty: 'History'),
+    StaffMember(id: 'staff-011', staffNo: 'ALT-STF-2026-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.ac.tz', phone: '+255 717 624 880', active: true, subjectSpecialty: 'Commerce'),
+    StaffMember(id: 'staff-012', staffNo: 'ALT-STF-2026-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.ac.tz', phone: '+255 768 109 412', active: true, subjectSpecialty: 'English'),
+    StaffMember(id: 'staff-013', staffNo: 'ALT-STF-2026-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.ac.tz', phone: '+255 782 440 715', active: true, subjectSpecialty: 'Mathematics'),
+    StaffMember(id: 'staff-014', staffNo: 'ALT-STF-2026-014', fullName: 'MWL. KELVIN LEMA', role: 'TEACHER', department: 'Humanities', title: 'Geography & Civics Master', email: 'k.lema@shulealtra.ac.tz', phone: '+255 719 882 301', active: true, subjectSpecialty: 'Geography'),
+    StaffMember(id: 'staff-015', staffNo: 'ALT-STF-2026-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.ac.tz', phone: '+255 744 217 990', active: true, subjectSpecialty: 'Biology'),
+    StaffMember(id: 'staff-016', staffNo: 'ALT-STF-2026-016', fullName: 'MWL. ASHA MWANGOSI', role: 'HOSTEL', department: 'Boarding & Hostels', title: 'Girls Wing Matron', email: 'a.mwangosi@shulealtra.ac.tz', phone: '+255 758 903 114', active: true, subjectSpecialty: 'Boarding & Sick Bay'),
   ];
 }
 
@@ -828,6 +1470,21 @@ class SchoolWorkspace extends ChangeNotifier {
     'Urio', 'Minja', 'Swai', 'Mosha', 'Kivuyo', 'Laizer', 'Sanare',
   ];
 
+  static const List<String> attendanceSessions = <String>[
+    'Morning 07:30',
+    'Afternoon 14:00',
+    'Evening Prep',
+  ];
+  static const List<String> formLevels = <String>['Form 1', 'Form 2', 'Form 3', 'Form 4'];
+  static const List<String> streamNames = <String>['A', 'B', 'C'];
+  static const List<String> weekDays = <String>[
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+  ];
+
   DemoRoleAccount _authenticatedStaff = SchoolProfile.demoRoles.first;
   DemoRoleAccount _activeStaff = SchoolProfile.demoRoles.first;
   final List<Learner> _learners = <Learner>[];
@@ -835,6 +1492,12 @@ class SchoolWorkspace extends ChangeNotifier {
   final Map<String, Uint8List> _photos = <String, Uint8List>{};
   final Map<String, Map<String, int>> _scores = <String, Map<String, int>>{};
   final Map<String, String> _attendance = <String, String>{};
+  final Map<String, Map<String, String>> _attendanceBySession =
+      <String, Map<String, String>>{
+    'Morning 07:30': <String, String>{},
+    'Afternoon 14:00': <String, String>{},
+    'Evening Prep': <String, String>{},
+  };
   final List<FeeTransaction> _transactions = <FeeTransaction>[];
   final List<SchoolAsset> _assets = <SchoolAsset>[];
   final List<CanteenSale> _canteenSales = <CanteenSale>[];
@@ -842,6 +1505,40 @@ class SchoolWorkspace extends ChangeNotifier {
   final List<SchoolAnnouncement> _announcements = <SchoolAnnouncement>[];
   final List<AuditEntry> _auditTrail = <AuditEntry>[];
   final List<StaffMember> _staff = <StaffMember>[];
+  final List<ExamSession> _examSessions = <ExamSession>[];
+  final List<LibraryItem> _libraryItems = <LibraryItem>[];
+  final List<SchoolClub> _clubs = <SchoolClub>[];
+  final List<TodLogEntry> _todLogs = <TodLogEntry>[];
+  final List<LearnerConductNote> _conductNotes = <LearnerConductNote>[];
+  final Map<String, String> _classTeacherRemarks = <String, String>{};
+  final List<FoodStockItem> _foodStock = <FoodStockItem>[];
+  final List<FoodSupplierDelivery> _foodDeliveries = <FoodSupplierDelivery>[];
+  final List<MealServiceLog> _mealLogs = <MealServiceLog>[];
+  final List<FoodIssueRecord> _foodIssues = <FoodIssueRecord>[];
+  final List<WeeklyMenuDay> _weeklyMenu = <WeeklyMenuDay>[];
+  final List<PhysicalBook> _physicalBooks = <PhysicalBook>[];
+  final List<BookLoan> _bookLoans = <BookLoan>[];
+  final List<CampusFacility> _facilities = <CampusFacility>[];
+  final List<MaintenanceTicket> _maintenanceTickets = <MaintenanceTicket>[];
+  final List<SickBayVisit> _sickBayVisits = <SickBayVisit>[];
+  final List<GatePassRecord> _gatePasses = <GatePassRecord>[];
+  final List<DormInspectionEntry> _dormInspections = <DormInspectionEntry>[];
+  final Map<String, String> _boarderRooms = <String, String>{};
+  final Map<String, String> _busBoarding = <String, String>{};
+  final Map<String, String> _routeTripStatus = <String, String>{};
+  final Map<String, List<SampleLesson>> _timetableByKey = <String, List<SampleLesson>>{};
+  LibraryItem? _aiPaperContext;
+  String _activeTerm = 'Term 2';
+  String _activeExamType = 'Annual';
+  String _activeAcademicYear = '2026';
+  bool _isSandboxTester = false;
+  String _sandboxVisitorName = '';
+  String _sandboxVisitorEmail = '';
+  bool _isPitchCustomized = false;
+  Uint8List? _customLogoBytes;
+  bool _teacherIsAcademicMaster = false;
+  bool _demoModulesEnabled = true;
+  String _aiSubjectSpecialty = '';
 
   SchoolRepository? _liveRepo;
   SyncStatus _syncStatus = SyncStatus.demo;
@@ -852,6 +1549,7 @@ class SchoolWorkspace extends ChangeNotifier {
   String? _lastSyncError;
   final List<StreamSubscription<dynamic>> _coreSubs = <StreamSubscription<dynamic>>[];
   final List<StreamSubscription<dynamic>> _roleSubs = <StreamSubscription<dynamic>>[];
+  StreamSubscription<Map<String, Map<String, int>>>? _gradesSub;
   final Set<String> _seenAnnouncementIds = <String>{};
   bool _announcementsInitialized = false;
   final Set<String> _seenTransactionIds = <String>{};
@@ -884,6 +1582,192 @@ class SchoolWorkspace extends ChangeNotifier {
   List<SchoolAnnouncement> get announcements => List.unmodifiable(_announcements);
   List<AuditEntry> get auditTrail => List.unmodifiable(_auditTrail);
   int get unreadAnnouncements => _announcements.where((a) => a.unread).length;
+  String get activeTerm => _activeTerm;
+  String get activeExamType => _activeExamType;
+  String get activeAcademicYear => _activeAcademicYear;
+  List<ExamSession> get examSessions => List.unmodifiable(_examSessions);
+  List<LibraryItem> get libraryItems => List.unmodifiable(_libraryItems);
+  List<SchoolClub> get clubs => List.unmodifiable(_clubs);
+  List<TodLogEntry> get todLogs => List.unmodifiable(_todLogs);
+  List<LearnerConductNote> get conductNotes => List.unmodifiable(_conductNotes);
+  List<FoodStockItem> get foodStock => List.unmodifiable(_foodStock);
+  List<FoodSupplierDelivery> get foodDeliveries => List.unmodifiable(_foodDeliveries);
+  List<MealServiceLog> get mealLogs => List.unmodifiable(_mealLogs);
+  List<FoodIssueRecord> get foodIssues => List.unmodifiable(_foodIssues);
+  List<WeeklyMenuDay> get weeklyMenu => List.unmodifiable(_weeklyMenu);
+  List<PhysicalBook> get physicalBooks => List.unmodifiable(_physicalBooks);
+  List<BookLoan> get bookLoans => List.unmodifiable(_bookLoans);
+  List<CampusFacility> get facilities => List.unmodifiable(_facilities);
+  List<MaintenanceTicket> get maintenanceTickets => List.unmodifiable(_maintenanceTickets);
+  List<SickBayVisit> get sickBayVisits => List.unmodifiable(_sickBayVisits);
+  List<GatePassRecord> get gatePasses => List.unmodifiable(_gatePasses);
+  List<DormInspectionEntry> get dormInspections => List.unmodifiable(_dormInspections);
+  bool get demoModulesEnabled => _demoModulesEnabled;
+  String get activeSubjectSpecialty {
+    if (_aiSubjectSpecialty.isNotEmpty) return _aiSubjectSpecialty;
+    if (_activeStaff.subjectSpecialty.isNotEmpty) return _activeStaff.subjectSpecialty;
+    return switch (_activeStaff.role) {
+      'ADMIN' => 'School Administration',
+      'BURSAR' || 'ACCOUNTANT' => 'Finance & Accounts',
+      'HOSTEL' => 'Boarding & Welfare',
+      'TRANSPORT' => 'School Transport',
+      'CANTEEN' => 'Food, Rations & Suppliers',
+      'TEACHER' => 'Physics & Mathematics',
+      _ => 'General',
+    };
+  }
+
+  void setAiSubjectSpecialty(String specialty) {
+    final clean = specialty.trim();
+    if (_aiSubjectSpecialty == clean) return;
+    _aiSubjectSpecialty = clean;
+    notifyListeners();
+  }
+
+  List<StaffMember> get subjectTeachers => _staff
+      .where((s) => s.active && (s.role == 'TEACHER' || s.subjectSpecialty.isNotEmpty))
+      .toList();
+
+  StaffMember? defaultTeacherForSubject(String subject) {
+    final lower = subject.toLowerCase();
+    for (final s in _staff) {
+      if (!s.active || s.role != 'TEACHER') continue;
+      if (s.subjectSpecialty.toLowerCase() == lower ||
+          s.title.toLowerCase().contains(lower)) {
+        return s;
+      }
+    }
+    for (final s in SchoolProfile.staffRoster) {
+      if (s.role == 'TEACHER' &&
+          (s.subjectSpecialty.toLowerCase() == lower ||
+              s.title.toLowerCase().contains(lower))) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// Wipes local pitch/demo operational records so a newly onboarded school
+  /// client starts with a clean production slate (Admin only).
+  void wipeOperationalDemoData() {
+    _demoModulesEnabled = false;
+    _foodStock.clear();
+    _foodDeliveries.clear();
+    _mealLogs.clear();
+    _foodIssues.clear();
+    _weeklyMenu.clear();
+    _physicalBooks.clear();
+    _bookLoans.clear();
+    _facilities.clear();
+    _maintenanceTickets.clear();
+    _sickBayVisits.clear();
+    _gatePasses.clear();
+    _dormInspections.clear();
+    _clubs.clear();
+    _todLogs.clear();
+    _conductNotes.clear();
+    _logAudit('Wiped operational demo data', 'Clean production client slate enabled');
+    notifyListeners();
+  }
+
+  /// Restores realistic Tanzanian operational demo data across Food/Fuel/Menu,
+  /// Physical TIE Library, Facilities, Sick Bay, Gate Pass, Hostels & Timetables.
+  void restoreOperationalDemoData() {
+    _demoModulesEnabled = true;
+    _seedOperationalDemoModules();
+    _logAudit('Restored operational demo data', 'Pitch & showcase data active');
+    notifyListeners();
+  }
+  int get openMaintenanceCount =>
+      _maintenanceTickets.where((t) => t.status != 'Fixed').length;
+  int get activeBookLoansCount =>
+      _bookLoans.where((l) => l.status == 'Borrowed').length;
+  int get activeSickBayCount =>
+      _sickBayVisits.where((v) => v.disposition == 'Resting').length;
+  int get activeGateOutCount =>
+      _gatePasses.where((g) => g.status == 'Checked Out').length;
+  int get lowFoodStockCount => _foodStock.where((s) => s.isLowStock).length;
+  double get totalFoodSpendTzs =>
+      _foodDeliveries.fold<double>(0, (sum, d) => sum + d.totalCostTzs);
+  double get pendingFoodInvoicesTzs => _foodDeliveries
+      .where((d) => d.status != 'Paid')
+      .fold<double>(0, (sum, d) => sum + d.totalCostTzs);
+  LibraryItem? get aiPaperContext => _aiPaperContext;
+  bool get isSandboxTester => _isSandboxTester;
+  String get sandboxVisitorName => _sandboxVisitorName;
+  String get sandboxVisitorEmail => _sandboxVisitorEmail;
+  bool get isPitchCustomized => _isPitchCustomized;
+  Uint8List? get customLogoBytes => _customLogoBytes;
+  bool get isAcademicMaster =>
+      _activeStaff.role == 'ADMIN' || _teacherIsAcademicMaster;
+
+  void setTeacherAcademicMasterMode(bool value) {
+    if (_teacherIsAcademicMaster == value) return;
+    _teacherIsAcademicMaster = value;
+    notifyListeners();
+  }
+
+  /// Subject teachers can only edit marks & attach past exams for their own
+  /// assigned subjects unless they are Admin or toggled as Academic Master.
+  bool canEditSubjectFor(String className, String subject) {
+    if (isAcademicMaster) return true;
+    if (!access.canViewAcademics) return false;
+    final assigned = teacherDutyProfile.assignedSubjects;
+    return assigned.any((s) => s.subject == subject);
+  }
+
+  Set<String> get allowedTeacherSubjects {
+    if (isAcademicMaster) return NectaGrading.subjects.toSet();
+    return teacherDutyProfile.assignedSubjects.map((s) => s.subject).toSet();
+  }
+
+  TeacherDutyProfile get teacherDutyProfile {
+    if (_activeStaff.role == 'TEACHER') {
+      return const TeacherDutyProfile(
+        classTeacherClass: 'Form 4',
+        classTeacherStream: 'A',
+        dutyTitle: 'Class Teacher (Form 4A) · Science Master · TOD Week 8',
+        assignedSubjects: <TeacherSubjectLoad>[
+          TeacherSubjectLoad(className: 'Form 4', subject: 'Physics', periodsPerWeek: 6),
+          TeacherSubjectLoad(className: 'Form 3', subject: 'Mathematics', periodsPerWeek: 6),
+          TeacherSubjectLoad(className: 'Form 2', subject: 'Physics', periodsPerWeek: 4),
+        ],
+      );
+    }
+    return const TeacherDutyProfile(
+      classTeacherClass: 'Form 4',
+      classTeacherStream: 'A',
+      dutyTitle: 'Head Master Supervision · All Classes, Clubs & TOD Log',
+      assignedSubjects: <TeacherSubjectLoad>[
+        TeacherSubjectLoad(className: 'Form 4', subject: 'Physics', periodsPerWeek: 6),
+        TeacherSubjectLoad(className: 'Form 4', subject: 'Mathematics', periodsPerWeek: 6),
+        TeacherSubjectLoad(className: 'Form 3', subject: 'Chemistry', periodsPerWeek: 5),
+      ],
+    );
+  }
+
+  String get activeExamSessionId =>
+      '${_activeAcademicYear}_${_activeTerm.toLowerCase().replaceAll(' ', '')}_${_activeExamType.toLowerCase().replaceAll('-', '').replaceAll(' ', '')}';
+
+  ExamSession get activeExamSession {
+    for (final s in _examSessions) {
+      if (s.academicYear == _activeAcademicYear &&
+          s.term == _activeTerm &&
+          s.examType == _activeExamType) {
+        return s;
+      }
+    }
+    return ExamSession(
+      id: activeExamSessionId,
+      academicYear: _activeAcademicYear,
+      term: _activeTerm,
+      examType: _activeExamType,
+      status: 'open_entry',
+      title: '$_activeTerm $_activeExamType Examinations $_activeAcademicYear',
+    );
+  }
+
+  bool get isActiveExamLocked => activeExamSession.status == 'locked';
 
   /// Connects [SchoolWorkspace] to a live [SchoolRepository] and starts
   /// role-scoped real-time two-way sync. Returns the resolved staff profile,
@@ -901,6 +1785,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _clearAllData();
     _hostels = <HostelWing>[];
     _routes = <TransportRoute>[];
+    if (_demoModulesEnabled) {
+      _seedOperationalDemoModules();
+    }
     notifyListeners();
 
     _coreSubs.add(
@@ -958,6 +1845,8 @@ class SchoolWorkspace extends ChangeNotifier {
       unawaited(sub.cancel());
     }
     _roleSubs.clear();
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = null;
 
     final roleAccess = RoleAccess.forRole(role);
     final todayIso = DateTime.now().toIso8601String().split('T').first;
@@ -973,6 +1862,7 @@ class SchoolWorkspace extends ChangeNotifier {
       repo.watchIdentity().listen((id) {
         if (_disposed || _liveRepo != repo) return;
         _identity = id;
+        ShulePdfService.activeIdentity = id;
         notifyListeners();
       }, onError: onStreamError),
     );
@@ -988,7 +1878,19 @@ class SchoolWorkspace extends ChangeNotifier {
           _extras[r.learner.id] = r.extra;
           if (r.learner.attendanceStatus.isNotEmpty) {
             _attendance[r.learner.id] = r.learner.attendanceStatus;
+            _attendanceBySession['Morning 07:30']![r.learner.id] = r.learner.attendanceStatus;
+            _attendanceBySession['Afternoon 14:00']!.putIfAbsent(
+              r.learner.id,
+              () => r.learner.attendanceStatus,
+            );
+            _attendanceBySession['Evening Prep']!.putIfAbsent(
+              r.learner.id,
+              () => r.learner.attendanceStatus,
+            );
           }
+        }
+        if (_demoModulesEnabled) {
+          _seedStudentLinkedDemoModules();
         }
         notifyListeners();
       }, onError: onStreamError),
@@ -1004,15 +1906,7 @@ class SchoolWorkspace extends ChangeNotifier {
           notifyListeners();
         }, onError: onStreamError),
       );
-      _roleSubs.add(
-        repo.watchGrades().listen((gradeMap) {
-          if (_disposed || _liveRepo != repo) return;
-          _scores
-            ..clear()
-            ..addAll(gradeMap);
-          notifyListeners();
-        }, onError: onStreamError),
-      );
+      _subscribeGrades(repo, onStreamError);
       if (role.toUpperCase() == 'TEACHER') {
         _roleSubs.add(
           repo.watchTeachingAssignments(uid).listen((set) {
@@ -1158,6 +2052,46 @@ class SchoolWorkspace extends ChangeNotifier {
         notifyListeners();
       }, onError: onStreamError),
     );
+
+    _roleSubs.add(
+      repo.watchExamSessions().listen((sessions) {
+        if (_disposed || _liveRepo != repo) return;
+        _examSessions
+          ..clear()
+          ..addAll(sessions);
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+
+    _roleSubs.add(
+      repo.watchLibraryItems().listen((items) {
+        if (_disposed || _liveRepo != repo) return;
+        _libraryItems
+          ..clear()
+          ..addAll(items);
+        notifyListeners();
+      }, onError: onStreamError),
+    );
+  }
+
+  void _subscribeGrades(
+    SchoolRepository repo,
+    void Function(Object error) onStreamError,
+  ) {
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = repo
+        .watchGrades(
+          term: _activeTerm,
+          examType: _activeExamType,
+          academicYear: _activeAcademicYear,
+        )
+        .listen((gradeMap) {
+      if (_disposed || _liveRepo != repo) return;
+      _scores
+        ..clear()
+        ..addAll(gradeMap);
+      notifyListeners();
+    }, onError: onStreamError);
   }
 
   /// Tears down all active live Firestore stream subscriptions and optionally
@@ -1166,6 +2100,8 @@ class SchoolWorkspace extends ChangeNotifier {
     bool reseedDemo = true,
     bool clearError = true,
   }) async {
+    await _gradesSub?.cancel();
+    _gradesSub = null;
     for (final sub in _roleSubs) {
       await sub.cancel();
     }
@@ -1179,6 +2115,14 @@ class SchoolWorkspace extends ChangeNotifier {
     _liveRepo = null;
     _teachingAssignments.clear();
     _identity = SchoolIdentity.fallback;
+    ShulePdfService.activeIdentity = _identity;
+    _customLogoBytes = null;
+    ShulePdfService.activeLogoBytes = null;
+    ShuleLogoMark.customLogoBytes = null;
+    _isSandboxTester = false;
+    _sandboxVisitorName = '';
+    _sandboxVisitorEmail = '';
+    _isPitchCustomized = false;
     _syncStatus = SyncStatus.demo;
     if (clearError) {
       _lastSyncError = null;
@@ -1204,6 +2148,9 @@ class SchoolWorkspace extends ChangeNotifier {
     _photos.clear();
     _scores.clear();
     _attendance.clear();
+    for (final m in _attendanceBySession.values) {
+      m.clear();
+    }
     _transactions.clear();
     _assets.clear();
     _canteenSales.clear();
@@ -1211,6 +2158,29 @@ class SchoolWorkspace extends ChangeNotifier {
     _announcements.clear();
     _auditTrail.clear();
     _staff.clear();
+    _examSessions.clear();
+    _libraryItems.clear();
+    _clubs.clear();
+    _todLogs.clear();
+    _conductNotes.clear();
+    _classTeacherRemarks.clear();
+    _foodStock.clear();
+    _foodDeliveries.clear();
+    _mealLogs.clear();
+    _foodIssues.clear();
+    _weeklyMenu.clear();
+    _physicalBooks.clear();
+    _bookLoans.clear();
+    _facilities.clear();
+    _maintenanceTickets.clear();
+    _sickBayVisits.clear();
+    _gatePasses.clear();
+    _dormInspections.clear();
+    _boarderRooms.clear();
+    _busBoarding.clear();
+    _routeTripStatus.clear();
+    _timetableByKey.clear();
+    _aiPaperContext = null;
     _seenAnnouncementIds.clear();
     _announcementsInitialized = false;
     _seenTransactionIds.clear();
@@ -1220,6 +2190,8 @@ class SchoolWorkspace extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_gradesSub?.cancel());
+    _gradesSub = null;
     for (final sub in _roleSubs) {
       unawaited(sub.cancel());
     }
@@ -1273,7 +2245,8 @@ class SchoolWorkspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Admin people-management: add a new staff account and log to audit trail.
+  /// Admin people-management: add a new staff account (and pre-authorize their
+  /// Google / Email role invite) and log to audit trail.
   StaffMember addStaffMember({
     required String fullName,
     required String role,
@@ -1281,6 +2254,7 @@ class SchoolWorkspace extends ChangeNotifier {
     required String title,
     required String email,
     required String phone,
+    String subjectSpecialty = '',
   }) {
     final nextNum = _staff.length + 1;
     final member = StaffMember(
@@ -1293,9 +2267,13 @@ class SchoolWorkspace extends ChangeNotifier {
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       active: true,
+      subjectSpecialty: subjectSpecialty.trim(),
     );
     _staff.insert(0, member);
-    _logAudit('Added staff account', '${member.fullName} (${member.role} · ${member.department})');
+    _logAudit(
+      'Authorized staff account',
+      '${member.fullName} (${member.role}${member.subjectSpecialty.isNotEmpty ? ' · ${member.subjectSpecialty}' : ''} · ${member.email})',
+    );
     notifyListeners();
     _runLiveWrite((repo) => repo.addStaffMember(member));
     return member;
@@ -1369,33 +2347,74 @@ class SchoolWorkspace extends ChangeNotifier {
     _runLiveWrite((repo) => repo.uploadStudentPhoto(studentId: learnerId, bytes: bytes));
   }
 
-  String attendanceFor(String learnerId) => _attendance[learnerId] ?? 'Present';
+  String attendanceFor(String learnerId, {String? session}) {
+    final sess = session ?? 'Morning 07:30';
+    final sessionMap = _attendanceBySession[sess];
+    if (sessionMap != null && sessionMap.containsKey(learnerId)) {
+      return sessionMap[learnerId]!;
+    }
+    return _attendance[learnerId] ?? 'Present';
+  }
 
-  void setAttendance(String learnerId, String status) {
-    _attendance[learnerId] = status;
+  /// Smart truancy ("Mkwepa Vipindi") detector: learner checked in during
+  /// Morning 07:30 (Present or Late) but vanished in Afternoon or Evening Prep.
+  bool isTruant(String learnerId) {
+    final morning = attendanceFor(learnerId, session: 'Morning 07:30');
+    if (morning == 'Absent') return false;
+    final afternoon = attendanceFor(learnerId, session: 'Afternoon 14:00');
+    final evening = attendanceFor(learnerId, session: 'Evening Prep');
+    return afternoon == 'Absent' || evening == 'Absent';
+  }
+
+  List<Learner> get truantLearners => _learners.where((l) => isTruant(l.id)).toList();
+  int get truantCount => _learners.where((l) => isTruant(l.id)).length;
+
+  int presentCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Present').length;
+  int lateCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Late').length;
+  int absentCountFor(String session) =>
+      _learners.where((l) => attendanceFor(l.id, session: session) == 'Absent').length;
+  double attendanceRateFor(String session) => _learners.isEmpty
+      ? 0
+      : ((presentCountFor(session) + lateCountFor(session)) / _learners.length) * 100;
+
+  void setAttendance(
+    String learnerId,
+    String status, {
+    String session = 'Morning 07:30',
+  }) {
+    (_attendanceBySession[session] ??= <String, String>{})[learnerId] = status;
+    if (session == 'Morning 07:30') {
+      _attendance[learnerId] = status;
+    }
     final idx = _learners.indexWhere((row) => row.id == learnerId);
     Learner? updated;
     if (idx != -1) {
       final current = _learners[idx];
-      updated = Learner(
-        id: current.id,
-        name: current.name,
-        className: current.className,
-        status: current.status,
-        guardianName: current.guardianName,
-        guardianPhone: current.guardianPhone,
-        guardianEmail: current.guardianEmail,
-        balance: current.balance,
-        type: current.type,
-        stream: current.stream,
-        attendanceStatus: status,
-        photoUrl: current.photoUrl,
-      );
-      _learners[idx] = updated;
-      _logAudit('Marked attendance $status', '${current.name} (${current.id})');
+      if (session == 'Morning 07:30') {
+        updated = Learner(
+          id: current.id,
+          name: current.name,
+          className: current.className,
+          status: current.status,
+          guardianName: current.guardianName,
+          guardianPhone: current.guardianPhone,
+          guardianEmail: current.guardianEmail,
+          balance: current.balance,
+          type: current.type,
+          stream: current.stream,
+          attendanceStatus: status,
+          photoUrl: current.photoUrl,
+        );
+        _learners[idx] = updated;
+      } else {
+        updated = current;
+      }
+      _logAudit('Marked attendance $status ($session)', '${current.name} (${current.id})');
     }
     notifyListeners();
-    if (updated != null) {
+    if (updated != null && session == 'Morning 07:30') {
       final todayIso = DateTime.now().toIso8601String().split('T').first;
       final target = updated;
       _runLiveWrite(
@@ -1411,35 +2430,48 @@ class SchoolWorkspace extends ChangeNotifier {
     }
   }
 
-  void markClassPresent(String className) {
+  void markClassPresent(
+    String className, {
+    String session = 'Morning 07:30',
+    String stream = 'All',
+  }) {
     var count = 0;
     final targets = <Learner>[];
+    final sessionMap = _attendanceBySession[session] ??= <String, String>{};
     for (var i = 0; i < _learners.length; i++) {
       final row = _learners[i];
-      if (className == 'All' || row.className == className) {
-        _attendance[row.id] = 'Present';
-        final next = Learner(
-          id: row.id,
-          name: row.name,
-          className: row.className,
-          status: row.status,
-          guardianName: row.guardianName,
-          guardianPhone: row.guardianPhone,
-          guardianEmail: row.guardianEmail,
-          balance: row.balance,
-          type: row.type,
-          stream: row.stream,
-          attendanceStatus: 'Present',
-          photoUrl: row.photoUrl,
-        );
-        _learners[i] = next;
-        targets.add(next);
+      final matchClass = className == 'All' || row.className == className;
+      final matchStream = stream == 'All' || row.stream == stream;
+      if (matchClass && matchStream) {
+        sessionMap[row.id] = 'Present';
+        if (session == 'Morning 07:30') {
+          _attendance[row.id] = 'Present';
+          final next = Learner(
+            id: row.id,
+            name: row.name,
+            className: row.className,
+            status: row.status,
+            guardianName: row.guardianName,
+            guardianPhone: row.guardianPhone,
+            guardianEmail: row.guardianEmail,
+            balance: row.balance,
+            type: row.type,
+            stream: row.stream,
+            attendanceStatus: 'Present',
+            photoUrl: row.photoUrl,
+          );
+          _learners[i] = next;
+          targets.add(next);
+        }
         count++;
       }
     }
-    _logAudit('Marked matching present', '$className ($count learners)');
+    _logAudit(
+      'Marked matching present ($session)',
+      '$className${stream != 'All' ? ' Stream $stream' : ''} ($count learners)',
+    );
     notifyListeners();
-    if (targets.isNotEmpty) {
+    if (targets.isNotEmpty && session == 'Morning 07:30') {
       final todayIso = DateTime.now().toIso8601String().split('T').first;
       _runLiveWrite(
         (repo) => repo.markClassPresent(
@@ -1449,6 +2481,79 @@ class SchoolWorkspace extends ChangeNotifier {
         ),
       );
     }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Hostel Warden Management (Room Allocation, Transfers & Inspections)     */
+  /* ------------------------------------------------------------------------ */
+
+  String boarderRoomFor(String learnerId) {
+    final explicit = _boarderRooms[learnerId];
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    final fromExtra = extraFor(learnerId).hostelRoom;
+    if (fromExtra.isNotEmpty) return fromExtra;
+    final hash = learnerId.hashCode.abs();
+    final room = (hash % 18) + 1;
+    final bed = (hash % 4) + 1;
+    return 'Room ${room.toString().padLeft(2, '0')} · Bed $bed';
+  }
+
+  List<Learner> boardersInWing(String wingName) => _learners
+      .where((l) => l.type == 'Boarder' && extraFor(l.id).hostel == wingName)
+      .toList();
+
+  void transferBoarderHostel({
+    required String learnerId,
+    required String targetHostel,
+    String? roomNumber,
+  }) {
+    final idx = _learners.indexWhere((l) => l.id == learnerId);
+    if (idx == -1) return;
+    final learner = _learners[idx];
+    final prev = extraFor(learnerId);
+    final nextRoom = (roomNumber != null && roomNumber.trim().isNotEmpty)
+        ? roomNumber.trim()
+        : boarderRoomFor(learnerId);
+    _extras[learnerId] = prev.copyWith(
+      hostel: targetHostel,
+      hostelRoom: nextRoom,
+    );
+    _boarderRooms[learnerId] = nextRoom;
+    _logAudit(
+      'Transferred boarder hostel',
+      '${learner.name}: ${prev.hostel.isEmpty ? 'Unassigned' : prev.hostel} -> $targetHostel ($nextRoom)',
+    );
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.updateStudentDetails(
+        studentId: learnerId,
+        patch: <String, dynamic>{
+          'hostel': targetHostel,
+          'hostelRoom': nextRoom,
+        },
+      ),
+    );
+  }
+
+  void recordDormInspection({
+    required String wingName,
+    required String cleanliness,
+    required String note,
+  }) {
+    if (note.trim().isEmpty) return;
+    _dormInspections.insert(
+      0,
+      DormInspectionEntry(
+        id: 'insp-${DateTime.now().millisecondsSinceEpoch}',
+        wingName: wingName,
+        cleanliness: cleanliness,
+        note: note.trim(),
+        inspector: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Logged dorm inspection ($cleanliness)', '$wingName · ${note.trim()}');
+    notifyListeners();
   }
 
   int get boarderCount => _learners.where((l) => l.type == 'Boarder').length;
@@ -1523,19 +2628,1065 @@ class SchoolWorkspace extends ChangeNotifier {
   NectaDivisionResult resultFor(String learnerId) =>
       NectaGrading.evaluate(_scores[learnerId] ?? const <String, int>{});
 
+  /// Switches the active examination window (`Term 1/2/3` × `Mid-Term/Terminal/Annual/Mock`).
+  /// In live mode, re-subscribes the Firestore `grades` stream immediately.
+  void setActiveExam({
+    required String term,
+    required String examType,
+    String? academicYear,
+  }) {
+    final nextYear = academicYear ?? _activeAcademicYear;
+    if (_activeTerm == term &&
+        _activeExamType == examType &&
+        _activeAcademicYear == nextYear) {
+      return;
+    }
+    _activeTerm = term;
+    _activeExamType = examType;
+    _activeAcademicYear = nextYear;
+
+    final repo = _liveRepo;
+    if (repo != null && RoleAccess.forRole(_authenticatedStaff.role).canViewAcademics) {
+      _subscribeGrades(repo, (Object error) {
+        if (_disposed || _liveRepo != repo) return;
+        _lastSyncError = error.toString();
+        _syncStatus = SyncStatus.error;
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Official NECTA 4-decimal GPA across all graded learners in [className] (1.0000 = A, 5.0000 = F).
+  double classGpaFor(String className) {
+    final classLearners = _learners.where((l) => l.className == className);
+    var totalPts = 0;
+    var subjectCount = 0;
+    for (final l in classLearners) {
+      final map = _scores[l.id];
+      if (map == null || map.isEmpty) continue;
+      for (final score in map.values) {
+        totalPts += NectaGrading.gradePoints(score);
+        subjectCount++;
+      }
+    }
+    if (subjectCount == 0) return 0.0;
+    return totalPts / subjectCount;
+  }
+
+  /// Counts Division I, II, III, IV, and 0 across [className].
+  Map<String, int> divisionCountsFor(String className) {
+    final counts = <String, int>{'I': 0, 'II': 0, 'III': 0, 'IV': 0, '0': 0};
+    for (final l in _learners.where((row) => row.className == className)) {
+      final res = resultFor(l.id);
+      switch (res.division) {
+        case 'Division I':
+          counts['I'] = (counts['I'] ?? 0) + 1;
+        case 'Division II':
+          counts['II'] = (counts['II'] ?? 0) + 1;
+        case 'Division III':
+          counts['III'] = (counts['III'] ?? 0) + 1;
+        case 'Division IV':
+          counts['IV'] = (counts['IV'] ?? 0) + 1;
+        case 'Division 0':
+          counts['0'] = (counts['0'] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// Per-subject mean score, NECTA letter grade, and pass rate (>= 30%) for [className].
+  List<SubjectPerformance> subjectPerformanceFor(String className) {
+    final buckets = <String, List<int>>{};
+    for (final l in _learners.where((row) => row.className == className)) {
+      final map = _scores[l.id];
+      if (map == null) continue;
+      for (final entry in map.entries) {
+        buckets.putIfAbsent(entry.key, () => <int>[]).add(entry.value);
+      }
+    }
+    final list = buckets.entries.map((entry) {
+      final vals = entry.value;
+      final avg = vals.reduce((a, b) => a + b) / vals.length;
+      final passed = vals.where((v) => v >= 30).length;
+      return SubjectPerformance(
+        subject: entry.key,
+        average: avg,
+        grade: NectaGrading.gradeLetter(avg.round()),
+        gradedCount: vals.length,
+        passRate: (passed / vals.length) * 100,
+      );
+    }).toList()
+      ..sort((a, b) => b.average.compareTo(a.average));
+    return list;
+  }
+
+  /// Admin publishes or locks the active examination window across Web + Mobile,
+  /// optionally notifying EC2 n8n when running in live Firestore mode.
+  void publishActiveExamSession({bool lock = false}) {
+    if (!isActualAdmin && !access.canManageStaff) return;
+    final current = activeExamSession;
+    final nextStatus = lock ? 'locked' : 'published';
+    final updated = current.copyWith(
+      status: nextStatus,
+      publishedBy: _activeStaff.fullName,
+      publishedAtLabel: 'Today',
+    );
+    final idx = _examSessions.indexWhere((s) => s.id == updated.id);
+    if (idx != -1) {
+      _examSessions[idx] = updated;
+    } else {
+      _examSessions.insert(0, updated);
+    }
+    _logAudit(
+      lock ? 'Locked exam session' : 'Published exam results',
+      '${updated.title} (${updated.term} · ${updated.examType})',
+    );
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.saveExamSession(updated, actorUid: _authenticatedStaff.uid),
+    );
+    if (isLive && !lock) {
+      final f4Gpa = classGpaFor('Form 4');
+      unawaited(
+        N8nAiService().dispatchSchoolEvent(
+          eventType: 'exam_results_published',
+          role: _activeStaff.role,
+          actor: _activeStaff.fullName,
+          notifyOwner: true,
+          data: {
+            'sessionId': updated.id,
+            'title': updated.title,
+            'term': updated.term,
+            'examType': updated.examType,
+            'academicYear': updated.academicYear,
+            'form4Gpa': f4Gpa.toStringAsFixed(4),
+          },
+        ),
+      );
+    }
+  }
+
+  /// Admin reopens a published or locked exam session for mark entry.
+  void reopenActiveExamSession() {
+    if (!isActualAdmin && !access.canManageStaff) return;
+    final current = activeExamSession;
+    final updated = current.copyWith(status: 'open_entry');
+    final idx = _examSessions.indexWhere((s) => s.id == updated.id);
+    if (idx != -1) {
+      _examSessions[idx] = updated;
+    } else {
+      _examSessions.insert(0, updated);
+    }
+    _logAudit('Reopened exam entry', updated.title);
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.saveExamSession(updated, actorUid: _authenticatedStaff.uid),
+    );
+  }
+
+  /// Adds a study resource (past paper, marking scheme, notes, or syllabus) to Maktaba.
+  void addLibraryResource(LibraryItem item) {
+    _libraryItems.insert(0, item);
+    _logAudit('Added Maktaba resource', '${item.title} (${item.examLevel} · ${item.subject})');
+    notifyListeners();
+    _runLiveWrite(
+      (repo) => repo.addLibraryItem(item, uploadedByUid: _authenticatedStaff.uid),
+    );
+  }
+
+  /// Pins or clears a Maktaba past paper / note as active context inside the AI tab.
+  void setAiPaperContext(LibraryItem? item) {
+    if (_aiPaperContext?.id == item?.id) return;
+    _aiPaperContext = item;
+    notifyListeners();
+  }
+
+  /// Launches a zero-DB-pollution interactive Sandbox session for any visitor
+  /// signing in with Google who is not on the live school staff roster, and
+  /// optionally dispatches a non-blocking Altraware lead alert to EC2 n8n.
+  Future<void> enterGoogleSandbox({
+    required String name,
+    required String email,
+    bool notifyLeadHub = true,
+  }) async {
+    await detachLiveRepository(reseedDemo: true);
+    final cleanName = name.trim().isNotEmpty ? name.trim() : 'School Visitor';
+    final cleanEmail = email.trim().toLowerCase();
+    _isSandboxTester = true;
+    _sandboxVisitorName = cleanName;
+    _sandboxVisitorEmail = cleanEmail;
+    final sandboxAdmin = DemoRoleAccount(
+      uid: 'sandbox-${cleanEmail.hashCode.abs()}',
+      email: cleanEmail.isNotEmpty ? cleanEmail : 'visitor@sandbox.shulealtra.tz',
+      fullName: cleanName.toUpperCase(),
+      role: 'ADMIN',
+      label: '$cleanName (Sandbox)',
+      title: 'Guest Evaluator',
+      department: 'Interactive Sandbox',
+      scope: 'Local device preview · zero live DB writes',
+    );
+    _authenticatedStaff = sandboxAdmin;
+    _activeStaff = sandboxAdmin;
+    _logAudit('Entered Google Sandbox', '$cleanName ($cleanEmail)');
+    notifyListeners();
+
+    if (notifyLeadHub && cleanEmail.isNotEmpty) {
+      unawaited(
+        N8nAiService().dispatchSchoolEvent(
+          eventType: 'sandbox_tester_login',
+          role: 'SANDBOX_VISITOR',
+          actor: cleanName,
+          notifyOwner: true,
+          data: {
+            'visitorName': cleanName,
+            'visitorEmail': cleanEmail,
+            'platform': 'android',
+            'schoolNamePreview': _identity.name,
+          },
+        ),
+      );
+    }
+  }
+
+  /// 5-Minute White-Label Pitch Studio: swaps school branding & logo locally on
+  /// the device (including printed PDF Report Cards & Fee Receipts!) without
+  /// touching live Firestore data.
+  void customizePitchIdentity({
+    required String name,
+    String? motto,
+    String? district,
+    String? region,
+    String? centerId,
+    Uint8List? logoBytes,
+  }) {
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) return;
+    _identity = SchoolIdentity(
+      name: cleanName.toUpperCase(),
+      shortName: cleanName,
+      motto: (motto != null && motto.trim().isNotEmpty) ? motto.trim() : _identity.motto,
+      address: _identity.address,
+      district: (district != null && district.trim().isNotEmpty) ? district.trim() : _identity.district,
+      region: (region != null && region.trim().isNotEmpty) ? region.trim() : _identity.region,
+      contactEmail: _identity.contactEmail,
+      contactPhone: _identity.contactPhone,
+      centerId: (centerId != null && centerId.trim().isNotEmpty) ? centerId.trim() : _identity.centerId,
+    );
+    if (logoBytes != null && logoBytes.isNotEmpty) {
+      _customLogoBytes = logoBytes;
+      ShulePdfService.activeLogoBytes = logoBytes;
+      ShuleLogoMark.customLogoBytes = logoBytes;
+    }
+    ShulePdfService.activeIdentity = _identity;
+    _isPitchCustomized = true;
+    _logAudit('White-Label Pitch Preview', '${_identity.shortName} (${_identity.locationLabel})');
+    notifyListeners();
+  }
+
+  /// Restores default Shule Altra identity & logo after a white-label pitch demo.
+  void resetPitchIdentity() {
+    _identity = SchoolIdentity.fallback;
+    ShulePdfService.activeIdentity = _identity;
+    _customLogoBytes = null;
+    ShulePdfService.activeLogoBytes = null;
+    ShuleLogoMark.customLogoBytes = null;
+    _isPitchCustomized = false;
+    notifyListeners();
+  }
+
+  /// Batch-saves marks across many learners (500+ roster scroll or Excel/CSV import).
+  int bulkUpdateScores({
+    required String subject,
+    required Map<String, int> scoresByLearnerId,
+  }) {
+    if (isActiveExamLocked && !isActualAdmin) return 0;
+    var updated = 0;
+    for (final entry in scoresByLearnerId.entries) {
+      final idx = _learners.indexWhere((l) => l.id == entry.key);
+      if (idx == -1) continue;
+      final student = _learners[idx];
+      if (!canEditSubjectFor(student.className, subject)) continue;
+      final clamped = entry.value.clamp(0, 100);
+      final current = Map<String, int>.from(_scores[student.id] ?? const <String, int>{});
+      current[subject] = clamped;
+      _scores[student.id] = current;
+      updated++;
+      _runLiveWrite(
+        (repo) => repo.recordGrade(
+          studentId: student.id,
+          studentName: student.name,
+          className: student.className,
+          subject: subject,
+          score: clamped,
+          term: _activeTerm,
+          examType: _activeExamType,
+          academicYear: _activeAcademicYear,
+          recordedBy: _activeStaff.fullName,
+          recordedByUid: _activeStaff.uid,
+        ),
+      );
+    }
+    if (updated > 0) {
+      _logAudit('Bulk-imported $subject marks', '$updated learners ($_activeTerm · $_activeExamType)');
+      notifyListeners();
+    }
+    return updated;
+  }
+
+  /// Simple practical Transport boarding checklist (no complex GPS tracking).
+  String busBoardingFor(String learnerId) => _busBoarding[learnerId] ?? 'Boarded';
+
+  void setBusBoarding(String learnerId, String status) {
+    _busBoarding[learnerId] = status;
+    _logAudit('Bus boarding status ($status)', learnerId);
+    notifyListeners();
+  }
+
+  String routeTripStatusFor(String routeName) =>
+      _routeTripStatus[routeName] ?? 'At School';
+
+  void setRouteTripStatus(String routeName, String status) {
+    _routeTripStatus[routeName] = status;
+    _logAudit('Updated bus route status', '$routeName -> $status');
+    notifyListeners();
+  }
+
+  /// Estimates daily consumption rate for a kitchen staple based on current
+  /// enrolled learners (Day + Boarding school ration standard).
+  double dailyUsageFor(FoodStockItem item) {
+    final diners = _learners.isEmpty ? 150 : _learners.length;
+    final lower = item.name.toLowerCase();
+    if (lower.contains('mchele') || lower.contains('rice')) return diners * 0.18;
+    if (lower.contains('maharage') || lower.contains('bean')) return diners * 0.10;
+    if (lower.contains('sembe') || lower.contains('unga')) return diners * 0.16;
+    if (lower.contains('mafuta') || lower.contains('oil')) return diners * 0.03;
+    if (lower.contains('sukari') || lower.contains('sugar')) return diners * 0.035;
+    if (item.unit == 'Cylinders') return 0.35;
+    if (item.unit == 'Bags') return 0.8;
+    return (item.reorderThreshold / 5).clamp(1.0, 50.0);
+  }
+
+  /// Estimated days of kitchen stock remaining before stockout.
+  int daysRemainingFor(FoodStockItem item) {
+    final rate = dailyUsageFor(item);
+    if (rate <= 0) return 99;
+    return (item.quantity / rate).floor().clamp(0, 365);
+  }
+
+  /// Food & Kitchen store, fuel (Gas/Mkaa), suppliers, menu, and daily meals logic.
+  void issueFoodStock({
+    required String stockId,
+    required double amount,
+    required String mealLabel,
+  }) {
+    final idx = _foodStock.indexWhere((s) => s.id == stockId);
+    if (idx == -1 || amount <= 0) return;
+    final item = _foodStock[idx];
+    final nextQty = (item.quantity - amount).clamp(0.0, double.infinity);
+    _foodStock[idx] = item.copyWith(quantity: nextQty, lastUpdated: 'Just now');
+    _foodIssues.insert(
+      0,
+      FoodIssueRecord(
+        id: 'iss-${DateTime.now().millisecondsSinceEpoch}',
+        stockId: item.id,
+        itemName: item.name,
+        amount: amount,
+        unit: item.unit,
+        mealLabel: mealLabel,
+        issuedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Issued kitchen stock', '${amount.toStringAsFixed(1)} ${item.unit} ${item.name} ($mealLabel)');
+    notifyListeners();
+  }
+
+  void updateMenuDay({
+    required String day,
+    required String breakfast,
+    required String lunch,
+    required String dinner,
+  }) {
+    final idx = _weeklyMenu.indexWhere((d) => d.day == day);
+    if (idx == -1) return;
+    _weeklyMenu[idx] = _weeklyMenu[idx].copyWith(
+      breakfast: breakfast.trim(),
+      lunch: lunch.trim(),
+      dinner: dinner.trim(),
+    );
+    _logAudit('Updated weekly school menu', day);
+    notifyListeners();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Physical Library Books (TIE Textbooks Register & Borrowing)             */
+  /* ------------------------------------------------------------------------ */
+
+  PhysicalBook registerPhysicalBook({
+    required String title,
+    required String subject,
+    required String formLevel,
+    required String code,
+    required String shelf,
+    required int totalCopies,
+    required double replacementCostTzs,
+  }) {
+    final book = PhysicalBook(
+      id: 'bk-${DateTime.now().millisecondsSinceEpoch}',
+      title: title.trim(),
+      subject: subject.trim(),
+      formLevel: formLevel.trim(),
+      code: code.trim().toUpperCase(),
+      shelf: shelf.trim().toUpperCase(),
+      totalCopies: totalCopies.clamp(1, 5000),
+      availableCopies: totalCopies.clamp(1, 5000),
+      replacementCostTzs: replacementCostTzs.clamp(0, 1000000),
+    );
+    _physicalBooks.insert(0, book);
+    _logAudit('Registered physical library book', '${book.title} (${book.totalCopies} copies · ${book.shelf})');
+    notifyListeners();
+    return book;
+  }
+
+  bool borrowPhysicalBook({
+    required String bookId,
+    required Learner learner,
+    required String copyCode,
+    required String dueDateLabel,
+  }) {
+    final idx = _physicalBooks.indexWhere((b) => b.id == bookId);
+    if (idx == -1) return false;
+    final book = _physicalBooks[idx];
+    if (book.availableCopies <= 0) return false;
+    _physicalBooks[idx] = book.copyWith(availableCopies: book.availableCopies - 1);
+    _bookLoans.insert(
+      0,
+      BookLoan(
+        id: 'loan-${DateTime.now().millisecondsSinceEpoch}',
+        bookId: book.id,
+        bookTitle: book.title,
+        copyCode: copyCode.trim().isNotEmpty ? copyCode.trim().toUpperCase() : '${book.code}-0${book.borrowedCopies + 1}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        dueDateLabel: dueDateLabel.trim().isNotEmpty ? dueDateLabel.trim() : 'End of Term',
+        status: 'Borrowed',
+        fineTzs: 0,
+        issuedBy: _activeStaff.fullName,
+      ),
+    );
+    _logAudit('Issued library book', '${book.title} -> ${learner.name} (${learner.id})');
+    notifyListeners();
+    return true;
+  }
+
+  void returnPhysicalBook(String loanId) {
+    final idx = _bookLoans.indexWhere((l) => l.id == loanId);
+    if (idx == -1) return;
+    final loan = _bookLoans[idx];
+    if (loan.status == 'Returned') return;
+    _bookLoans[idx] = loan.copyWith(status: 'Returned', fineTzs: 0);
+    final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
+    if (bIdx != -1) {
+      final b = _physicalBooks[bIdx];
+      _physicalBooks[bIdx] = b.copyWith(
+        availableCopies: (b.availableCopies + 1).clamp(0, b.totalCopies),
+      );
+    }
+    _logAudit('Returned library book', '${loan.bookTitle} (${loan.learnerName})');
+    notifyListeners();
+  }
+
+  void markBookLost(String loanId) {
+    final idx = _bookLoans.indexWhere((l) => l.id == loanId);
+    if (idx == -1) return;
+    final loan = _bookLoans[idx];
+    final bIdx = _physicalBooks.indexWhere((b) => b.id == loan.bookId);
+    final fine = bIdx != -1 ? _physicalBooks[bIdx].replacementCostTzs : 18000.0;
+    _bookLoans[idx] = loan.copyWith(status: 'Lost', fineTzs: fine);
+    _logAudit('Marked library book lost', '${loan.bookTitle} (${loan.learnerName} · Fine TZS ${fine.round()})');
+    notifyListeners();
+  }
+
+  List<BookLoan> unreturnedBooksFor(String learnerId) => _bookLoans
+      .where((l) => l.learnerId == learnerId && l.status != 'Returned')
+      .toList();
+
+  double unpaidBookFinesFor(String learnerId) => _bookLoans
+      .where((l) => l.learnerId == learnerId && l.status == 'Lost')
+      .fold<double>(0, (s, l) => s + l.fineTzs);
+
+  /* ------------------------------------------------------------------------ */
+  /*  Facilities, Labs & Maintenance Ticketing                                */
+  /* ------------------------------------------------------------------------ */
+
+  void updateFacilityStatus(String id, String status, {String? nextBooking}) {
+    final idx = _facilities.indexWhere((f) => f.id == id);
+    if (idx == -1) return;
+    _facilities[idx] = _facilities[idx].copyWith(
+      status: status,
+      nextBooking: nextBooking,
+    );
+    _logAudit('Updated facility status', '${_facilities[idx].name} -> $status');
+    notifyListeners();
+  }
+
+  void reportMaintenanceTicket({
+    required String facilityName,
+    required String issue,
+    String priority = 'Normal',
+    String assignedFundi = 'Campus Maintenance Team',
+    double estimatedCostTzs = 0,
+  }) {
+    if (issue.trim().isEmpty) return;
+    _maintenanceTickets.insert(
+      0,
+      MaintenanceTicket(
+        id: 'mnt-${DateTime.now().millisecondsSinceEpoch}',
+        facilityName: facilityName,
+        issue: issue.trim(),
+        priority: priority,
+        assignedFundi: assignedFundi.trim().isNotEmpty ? assignedFundi.trim() : 'Campus Fundi',
+        estimatedCostTzs: estimatedCostTzs,
+        status: 'Open',
+        reportedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    final fIdx = _facilities.indexWhere((f) => f.name == facilityName);
+    if (fIdx != -1) {
+      _facilities[fIdx] = _facilities[fIdx].copyWith(status: 'Needs Repair');
+    }
+    _logAudit('Reported facility fault ($priority)', '$facilityName · ${issue.trim()}');
+    notifyListeners();
+  }
+
+  void updateMaintenanceStatus(String ticketId, String status) {
+    final idx = _maintenanceTickets.indexWhere((t) => t.id == ticketId);
+    if (idx == -1) return;
+    final t = _maintenanceTickets[idx];
+    _maintenanceTickets[idx] = t.copyWith(status: status);
+    if (status == 'Fixed') {
+      final fIdx = _facilities.indexWhere((f) => f.name == t.facilityName);
+      if (fIdx != -1) {
+        _facilities[fIdx] = _facilities[fIdx].copyWith(status: 'Ready');
+      }
+    }
+    _logAudit('Maintenance ticket -> $status', '${t.facilityName} · ${t.issue}');
+    notifyListeners();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Sick Bay (Zahanati) & Gate Pass / Exeat                                 */
+  /* ------------------------------------------------------------------------ */
+
+  void recordSickBayVisit({
+    required Learner learner,
+    required String symptoms,
+    required String treatment,
+    String disposition = 'Resting',
+    bool parentNotified = true,
+  }) {
+    if (symptoms.trim().isEmpty) return;
+    _sickBayVisits.insert(
+      0,
+      SickBayVisit(
+        id: 'sick-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        symptoms: symptoms.trim(),
+        treatment: treatment.trim(),
+        disposition: disposition,
+        parentNotified: parentNotified,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Recorded Sick Bay visit', '${learner.name} · ${symptoms.trim()} ($disposition)');
+    notifyListeners();
+  }
+
+  void updateSickBayDisposition(String visitId, String disposition) {
+    final idx = _sickBayVisits.indexWhere((v) => v.id == visitId);
+    if (idx == -1) return;
+    _sickBayVisits[idx] = _sickBayVisits[idx].copyWith(disposition: disposition);
+    _logAudit('Updated Sick Bay status', '${_sickBayVisits[idx].learnerName} -> $disposition');
+    notifyListeners();
+  }
+
+  void issueGatePass({
+    required Learner learner,
+    required String reason,
+    required String escortName,
+    required String escortPhone,
+  }) {
+    if (reason.trim().isEmpty) return;
+    _gatePasses.insert(
+      0,
+      GatePassRecord(
+        id: 'gp-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        className: learner.className,
+        reason: reason.trim(),
+        escortName: escortName.trim().isNotEmpty ? escortName.trim() : learner.guardianName,
+        escortPhone: escortPhone.trim().isNotEmpty ? escortPhone.trim() : learner.guardianPhone,
+        status: 'Approved',
+        approvedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Issued Gate Pass', '${learner.name} · ${reason.trim()}');
+    notifyListeners();
+  }
+
+  void updateGatePassStatus(String passId, String status) {
+    final idx = _gatePasses.indexWhere((g) => g.id == passId);
+    if (idx == -1) return;
+    _gatePasses[idx] = _gatePasses[idx].copyWith(status: status);
+    _logAudit('Gate Pass -> $status', _gatePasses[idx].learnerName);
+    notifyListeners();
+  }
+
+  List<GatePassRecord> activeGatePassesFor(String learnerId) => _gatePasses
+      .where((g) => g.learnerId == learnerId && g.status == 'Checked Out')
+      .toList();
+
+  /* ------------------------------------------------------------------------ */
+  /*  4-Department Auto Student Clearance                                     */
+  /* ------------------------------------------------------------------------ */
+
+  StudentClearanceStatus clearanceFor(Learner learner) {
+    final feeBalance = learner.balance ?? 0;
+    final unreturned = unreturnedBooksFor(learner.id);
+    final fines = unpaidBookFinesFor(learner.id);
+    final outAtGate = activeGatePassesFor(learner.id);
+    final conduct = extraFor(learner.id).conductPoints;
+
+    return StudentClearanceStatus(
+      feesCleared: feeBalance <= 0,
+      libraryCleared: unreturned.isEmpty && fines <= 0,
+      gateCleared: outAtGate.isEmpty,
+      conductCleared: conduct >= 60,
+      feeBalance: feeBalance,
+      unreturnedBookCount: unreturned.length,
+      bookFineTzs: fines,
+      conductPoints: conduct,
+    );
+  }
+
+  void recordFoodDelivery({
+    required String supplierName,
+    required String supplierPhone,
+    required String itemName,
+    required double quantity,
+    required String unit,
+    required double totalCostTzs,
+    String status = 'Paid',
+    String category = 'Grain',
+  }) {
+    if (supplierName.trim().isEmpty || itemName.trim().isEmpty || quantity <= 0) return;
+    _foodDeliveries.insert(
+      0,
+      FoodSupplierDelivery(
+        id: 'del-${DateTime.now().millisecondsSinceEpoch}',
+        supplierName: supplierName.trim(),
+        supplierPhone: supplierPhone.trim(),
+        itemName: itemName.trim(),
+        quantity: quantity,
+        unit: unit,
+        totalCostTzs: totalCostTzs,
+        status: status,
+        dateLabel: 'Today',
+      ),
+    );
+    final matchIdx = _foodStock.indexWhere(
+      (s) => s.name.toLowerCase().contains(itemName.trim().toLowerCase()) ||
+          itemName.trim().toLowerCase().contains(s.name.split(' ').first.toLowerCase()),
+    );
+    if (matchIdx != -1) {
+      final existing = _foodStock[matchIdx];
+      _foodStock[matchIdx] = existing.copyWith(
+        quantity: existing.quantity + quantity,
+        lastUpdated: 'Today',
+      );
+    } else {
+      _foodStock.insert(
+        0,
+        FoodStockItem(
+          id: 'stk-${DateTime.now().millisecondsSinceEpoch}',
+          name: itemName.trim(),
+          category: category,
+          quantity: quantity,
+          unit: unit,
+          reorderThreshold: (quantity * 0.25).clamp(1.0, 100.0),
+          unitCostTzs: quantity > 0 ? totalCostTzs / quantity : totalCostTzs,
+          lastUpdated: 'Today',
+        ),
+      );
+    }
+    _logAudit('Recorded food supplier delivery', '$supplierName · ${quantity.toStringAsFixed(0)} $unit $itemName');
+    notifyListeners();
+  }
+
+  void markDeliveryPaid(String deliveryId) {
+    final idx = _foodDeliveries.indexWhere((d) => d.id == deliveryId);
+    if (idx == -1) return;
+    _foodDeliveries[idx] = _foodDeliveries[idx].copyWith(status: 'Paid');
+    _logAudit('Settled food supplier invoice', _foodDeliveries[idx].supplierName);
+    notifyListeners();
+  }
+
+  void recordMealService({
+    required String meal,
+    required String menu,
+    required int servedCount,
+    int? expectedCount,
+  }) {
+    _mealLogs.insert(
+      0,
+      MealServiceLog(
+        id: 'meal-${DateTime.now().millisecondsSinceEpoch}',
+        meal: meal,
+        menu: menu.trim().isNotEmpty ? menu.trim() : 'Standard school meal',
+        servedCount: servedCount,
+        expectedCount: expectedCount ?? _learners.length,
+        dateLabel: 'Today',
+        recordedBy: _activeStaff.fullName,
+      ),
+    );
+    _logAudit('Recorded meal service', '$meal · $servedCount plates ($menu)');
+    notifyListeners();
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /*  Multi-Class & Multi-Stream Editable Timetable (Form 1–4 × Streams A–C)  */
+  /* ------------------------------------------------------------------------ */
+
+  static String _ttKey(String className, String stream, String day) =>
+      '$className|$stream|$day';
+
+  /// Generates a realistic, clash-minimized Mon–Fri timetable for any
+  /// [className] + [stream] using real named O-Level subject teachers.
+  List<SampleLesson> _defaultLessonsFor(String className, String stream, String day) {
+    const slots = <String>[
+      '08:00 - 08:40',
+      '08:40 - 09:20',
+      '09:20 - 10:00',
+      '10:20 - 11:00',
+      '11:00 - 11:40',
+      '11:40 - 12:20',
+      '12:20 - 13:00',
+      '14:00 - 14:40',
+    ];
+    const teacherBySubject = <String, String>{
+      'Mathematics': 'Mwl. Said Ngowi',
+      'Physics': 'Mwl. Neema Kessy',
+      'Chemistry': 'Mwl. Zainab Ally',
+      'Biology': 'Mwl. Godfrey Urio',
+      'Kiswahili': 'Mwl. Baraka Msuya',
+      'English': 'Mwl. Lightness Kivuyo',
+      'Geography': 'Mwl. Kelvin Lema',
+      'History': 'Mwl. Upendo Materu',
+      'Civics': 'Mwl. Upendo Materu',
+      'Commerce': 'Mwl. Frank Shayo',
+    };
+    final dayIdx = weekDays.indexOf(day).clamp(0, 4);
+    final formIdx = formLevels.indexOf(className).clamp(0, 3);
+    final streamIdx = streamNames.indexOf(stream).clamp(0, 2);
+    final offset = (dayIdx * 3 + formIdx * 2 + streamIdx) % NectaGrading.subjects.length;
+
+    // Preserve distinct weekday profiles (e.g., Form 4A Tuesday focuses on
+    // Humanities, Languages & Sciences without repeating Monday's Mathematics).
+    final daySubjects = (className == 'Form 4' && stream == 'A' && day == 'Tuesday')
+        ? const <String>[
+            'History',
+            'Kiswahili',
+            'Biology',
+            'Chemistry',
+            'English',
+            'Geography',
+            'Civics',
+            'Commerce',
+          ]
+        : <String>[
+            for (var i = 0; i < slots.length; i++)
+              NectaGrading.subjects[(offset + i) % NectaGrading.subjects.length],
+          ];
+
+    return <SampleLesson>[
+      for (var i = 0; i < slots.length; i++)
+        () {
+          final subj = daySubjects[i];
+          final assigned = defaultTeacherForSubject(subj)?.fullName ??
+              teacherBySubject[subj] ??
+              'Subject Master';
+          return (time: slots[i], subject: subj, teacher: assigned);
+        }(),
+    ];
+  }
+
+  /// Timetable lessons for a specific [className], [stream], and [day].
+  List<SampleLesson> lessonsForDay(
+    String day, {
+    String className = 'Form 4',
+    String stream = 'A',
+  }) {
+    final key = _ttKey(className, stream, day);
+    final list = _timetableByKey[key];
+    if (list != null) return List.unmodifiable(list);
+    return List.unmodifiable(_defaultLessonsFor(className, stream, day));
+  }
+
+  void addTimetableLesson(
+    String day,
+    SampleLesson slot, {
+    String className = 'Form 4',
+    String stream = 'A',
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
+    current.add(slot);
+    current.sort((a, b) => a.time.compareTo(b.time));
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Added timetable slot',
+      '$className$stream · $day · ${slot.time} ${slot.subject} (${slot.teacher})',
+    );
+    notifyListeners();
+  }
+
+  void updateTimetableLesson({
+    required String className,
+    required String stream,
+    required String day,
+    required int index,
+    required SampleLesson updated,
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
+    if (index < 0 || index >= current.length) return;
+    current[index] = updated;
+    current.sort((a, b) => a.time.compareTo(b.time));
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Edited timetable slot',
+      '$className$stream · $day · ${updated.time} ${updated.subject} (${updated.teacher})',
+    );
+    notifyListeners();
+  }
+
+  void deleteTimetableLesson({
+    required String className,
+    required String stream,
+    required String day,
+    required int index,
+  }) {
+    final key = _ttKey(className, stream, day);
+    final current = List<SampleLesson>.of(
+      lessonsForDay(day, className: className, stream: stream),
+    );
+    if (index < 0 || index >= current.length) return;
+    final removed = current.removeAt(index);
+    _timetableByKey[key] = current;
+    _logAudit(
+      'Removed timetable slot',
+      '$className$stream · $day · ${removed.time} ${removed.subject}',
+    );
+    notifyListeners();
+  }
+
+  /// Checks if [teacher] is already assigned to another class/stream at the
+  /// exact same [day] and [time], preventing double-booking!
+  String? teacherClashWarning({
+    required String day,
+    required String time,
+    required String teacher,
+    required String excludeClassName,
+    required String excludeStream,
+  }) {
+    final normTeacher = teacher.trim().toLowerCase();
+    final normTime = time.trim();
+    if (normTeacher.isEmpty || normTime.isEmpty) return null;
+    for (final form in formLevels) {
+      for (final st in streamNames) {
+        if (form == excludeClassName && st == excludeStream) continue;
+        final list = lessonsForDay(day, className: form, stream: st);
+        for (final slot in list) {
+          if (slot.time.trim() == normTime &&
+              slot.teacher.trim().toLowerCase() == normTeacher) {
+            return '$teacher is already teaching ${slot.subject} in $form $st at $normTime on $day.';
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Builds a concise, RBAC-safe, profession-aware live operational snapshot
+  /// fed directly into Shule Altra AI so every staff member (Admin, Kiswahili
+  /// Teacher, Maths Teacher, Kitchen Manager, Hostel Warden, Bursar) receives
+  /// tailored expert guidance.
+  String buildAiSchoolContext() {
+    final buf = StringBuffer()
+      ..writeln('School: ${_identity.shortName} (${_identity.locationLabel}, Centre ${_identity.centerId})')
+      ..writeln('Active User Role: ${_activeStaff.label} (${_activeStaff.role} · ${_activeStaff.department})')
+      ..writeln('Professional Specialty: $activeSubjectSpecialty — tailor tone, examples, lesson plans, and recommendations directly for this exact specialty in Tanzania.')
+      ..writeln('Register: ${_learners.length} learners ($boarderCount boarders, $dayScholarCount day). Morning attendance: ${attendanceRate.toStringAsFixed(1)}% ($presentCount present, $lateCount late, $absentCount absent). Afternoon/Prep truants (wakwepa vipindi): $truantCount.');
+    if (access.canViewAcademics) {
+      final f4Gpa = classGpaFor('Form 4');
+      final f4Divs = divisionCountsFor('Form 4');
+      buf.writeln('Academics ($_activeTerm $_activeExamType $_activeAcademicYear · ${activeExamSession.status}): Form 4 GPA ${f4Gpa.toStringAsFixed(4)}, Div I=${f4Divs['I']}, II=${f4Divs['II']}, III=${f4Divs['III']}, IV=${f4Divs['IV']}, 0=${f4Divs['0']}. Digital Maktaba: ${_libraryItems.length} files. Physical TIE Library: ${_physicalBooks.length} titles, $activeBookLoansCount books currently borrowed. Clubs: ${_clubs.length}. TOD logs: ${_todLogs.length}.');
+    }
+    if (access.canViewFinance) {
+      buf.writeln('Finance: Collected TZS ${totalCollectedFees.round()}, Outstanding TZS ${totalOutstandingFees.round()} (${feeCollectionRate.toStringAsFixed(1)}%), $learnersWithBalanceCount learners with balance, $pendingReceiptCount pending receipts, $disputedReceiptCount disputed.');
+    }
+    if (access.canViewCanteen) {
+      final lowItems = _foodStock.where((s) => s.isLowStock).map((s) => '${s.name} (${s.quantity.toStringAsFixed(0)} ${s.unit}, ~${daysRemainingFor(s)}d left)').join(', ');
+      final todayMenu = _weeklyMenu.isNotEmpty ? '${_weeklyMenu.first.lunch} / ${_weeklyMenu.first.dinner}' : '';
+      buf.writeln('Food & Kitchen: ${_foodStock.length} staples tracked, $lowFoodStockCount low-stock alerts${lowItems.isNotEmpty ? ' ($lowItems)' : ''}, Food supplier spend TZS ${totalFoodSpendTzs.round()}, Pending invoices TZS ${pendingFoodInvoicesTzs.round()}. Menu: $todayMenu.');
+    }
+    if (access.canViewInventory) {
+      buf.writeln('Facilities & Maintenance: ${_facilities.length} rooms/labs, $openMaintenanceCount open maintenance tickets.');
+    }
+    buf.writeln('Campus Care: $activeSickBayCount in Sick Bay, $activeGateOutCount learners currently checked out on Gate Pass.');
+    if (access.canViewHostels) {
+      buf.writeln('Hostels: ${_hostels.length} wings housing $boarderCount boarders, ${_dormInspections.length} dorm inspections logged.');
+    }
+    if (access.canViewTransport) {
+      buf.writeln('Transport: ${_routes.length} bus corridors serving $dayScholarCount day riders.');
+    }
+    return buf.toString().trim();
+  }
+
+  /// Class Teacher Report Card remark for a learner.
+  String classTeacherRemarkFor(String learnerId) {
+    final custom = _classTeacherRemarks[learnerId];
+    if (custom != null && custom.trim().isNotEmpty) return custom;
+    final res = resultFor(learnerId);
+    return switch (res.division) {
+      'Division I' => 'Excellent academic discipline and leadership. Keep aiming for top NECTA honors.',
+      'Division II' => 'Strong term performance. Focused revision in core sciences will lift into Division I.',
+      'Division III' => 'Steady effort shown; regular remedial practice recommended in weak subjects.',
+      'Division IV' => 'Needs closer academic supervision and evening prep follow-up with subject teachers.',
+      _ => 'Requires urgent parent-teacher academic review and daily attendance monitoring.',
+    };
+  }
+
+  void setClassTeacherRemark(String learnerId, String remark) {
+    final clean = remark.trim();
+    if (clean.isEmpty) return;
+    _classTeacherRemarks[learnerId] = clean;
+    _logAudit('Updated Class Teacher remark', learnerId);
+    notifyListeners();
+  }
+
+  /// Records a Teacher on Duty (TOD) school supervision logbook entry.
+  void addTodLog({
+    required String slot,
+    required String note,
+    String status = 'Normal',
+  }) {
+    final cleanNote = note.trim();
+    if (cleanNote.isEmpty) return;
+    _todLogs.insert(
+      0,
+      TodLogEntry(
+        id: 'tod-${DateTime.now().millisecondsSinceEpoch}',
+        slot: slot,
+        note: cleanNote,
+        status: status,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit('Logged TOD entry ($status)', '$slot · $cleanNote');
+    notifyListeners();
+  }
+
+  /// Records a student commendation (+5) or caution (-5) and updates conduct points.
+  void addConductNote({
+    required Learner learner,
+    required int pointsDelta,
+    required String category,
+    required String note,
+  }) {
+    final cleanNote = note.trim();
+    if (cleanNote.isEmpty) return;
+    final prev = extraFor(learner.id);
+    final nextPts = (prev.conductPoints + pointsDelta).clamp(0, 100);
+    _extras[learner.id] = prev.copyWith(conductPoints: nextPts);
+    _conductNotes.insert(
+      0,
+      LearnerConductNote(
+        id: 'cond-${DateTime.now().millisecondsSinceEpoch}',
+        learnerId: learner.id,
+        learnerName: learner.name,
+        pointsDelta: pointsDelta,
+        category: category,
+        note: cleanNote,
+        recordedBy: _activeStaff.fullName,
+        timeLabel: 'Just now',
+      ),
+    );
+    _logAudit(
+      pointsDelta >= 0 ? 'Awarded conduct commendation' : 'Logged conduct caution',
+      '${learner.name} (${pointsDelta >= 0 ? '+$pointsDelta' : '$pointsDelta'} pts · $category)',
+    );
+    notifyListeners();
+  }
+
+  /// Logs a club/sports patron activity update for a school club.
+  void logClubSession({required String clubId, required String note}) {
+    final idx = _clubs.indexWhere((c) => c.id == clubId);
+    if (idx == -1 || note.trim().isEmpty) return;
+    final club = _clubs[idx];
+    _clubs[idx] = club.copyWith(latestNote: note.trim());
+    _logAudit('Logged club session', '${club.name} · ${note.trim()}');
+    notifyListeners();
+  }
+
+  /// Adds or removes a learner from a school club roster.
+  void toggleClubMember({required String clubId, required String learnerId}) {
+    final idx = _clubs.indexWhere((c) => c.id == clubId);
+    if (idx == -1) return;
+    final club = _clubs[idx];
+    final nextMembers = List<String>.of(club.memberIds);
+    if (nextMembers.contains(learnerId)) {
+      nextMembers.remove(learnerId);
+    } else {
+      nextMembers.add(learnerId);
+    }
+    _clubs[idx] = club.copyWith(memberIds: nextMembers);
+    notifyListeners();
+  }
+
   void updateScore(
     String learnerId,
     String subject,
     int score, {
-    String term = 'Term 2',
-    String examType = 'Annual',
-    String academicYear = '2026',
+    String? term,
+    String? examType,
+    String? academicYear,
   }) {
+    if (isActiveExamLocked && !isActualAdmin) return;
+    final resolvedTerm = term ?? _activeTerm;
+    final resolvedExamType = examType ?? _activeExamType;
+    final resolvedYear = academicYear ?? _activeAcademicYear;
     final clamped = score.clamp(0, 100);
     final current = Map<String, int>.from(_scores[learnerId] ?? const <String, int>{});
     current[subject] = clamped;
     _scores[learnerId] = current;
-    _logAudit('Updated $subject score to $clamped%', learnerId);
+    _logAudit(
+      'Updated $subject score to $clamped% ($resolvedTerm · $resolvedExamType)',
+      learnerId,
+    );
     notifyListeners();
 
     final idx = _learners.indexWhere((l) => l.id == learnerId);
@@ -1548,9 +3699,9 @@ class SchoolWorkspace extends ChangeNotifier {
           className: student.className,
           subject: subject,
           score: clamped,
-          term: term,
-          examType: examType,
-          academicYear: academicYear,
+          term: resolvedTerm,
+          examType: resolvedExamType,
+          academicYear: resolvedYear,
           recordedBy: _activeStaff.fullName,
           recordedByUid: _activeStaff.uid,
         ),
@@ -2180,5 +4331,673 @@ class SchoolWorkspace extends ChangeNotifier {
         timeLabel: '2 days ago',
       ),
     ]);
+
+    _examSessions.addAll(const <ExamSession>[
+      ExamSession(
+        id: '2026_term2_annual',
+        academicYear: '2026',
+        term: 'Term 2',
+        examType: 'Annual',
+        status: 'open_entry',
+        title: 'Term 2 Annual Examinations 2026',
+      ),
+      ExamSession(
+        id: '2026_term1_midterm',
+        academicYear: '2026',
+        term: 'Term 1',
+        examType: 'Mid-Term',
+        status: 'published',
+        title: 'Term 1 Mid-Term Examinations 2026',
+        publishedBy: 'DR. JOSEPHAT MWAKALINGA',
+        publishedAtLabel: '14/04/2026',
+      ),
+    ]);
+
+    _libraryItems.addAll(const <LibraryItem>[
+      LibraryItem(
+        id: 'lib-csee-2025-phy-1',
+        title: 'CSEE 2025: Physics Paper 1 (031/1)',
+        category: 'past_paper',
+        examLevel: 'CSEE',
+        subject: 'Physics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/physics-paper-1.pdf',
+        fileSizeBytes: 842000,
+        markingSchemeId: 'lib-csee-2025-phy-1-ms',
+        summaryText:
+            'Section A covers Archimedes principle, Newton laws, and refraction through glass prisms. Section B covers Ohm law circuits, transformers, radioactive half-life, and wave interference. Section C tests calorimetry and electromagnetic induction.',
+        uploadedBy: 'MWL. DEOGRATIUS MUSHI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-phy-1-ms',
+        title: 'CSEE 2025: Physics Paper 1 — Marking Scheme',
+        category: 'marking_scheme',
+        examLevel: 'CSEE',
+        subject: 'Physics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/physics-paper-1-ms.pdf',
+        fileSizeBytes: 512000,
+        summaryText:
+            'Full NECTA step-by-step marking allocation: formula (1 mark), correct substitution with SI units (1 mark), final answer with units (1 mark). Includes worked solutions for transformer efficiency (92%) and half-life decay curves.',
+        uploadedBy: 'MWL. DEOGRATIUS MUSHI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-math-1',
+        title: 'CSEE 2025: Basic Mathematics (041)',
+        category: 'past_paper',
+        examLevel: 'CSEE',
+        subject: 'Mathematics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/basic-mathematics.pdf',
+        fileSizeBytes: 964000,
+        markingSchemeId: 'lib-csee-2025-math-1-ms',
+        summaryText:
+            'Section A (60 marks): Logarithms, quadratic equations, vectors, probability, and circle theorems. Section B (40 marks): Linear programming, statistics (mean/median/ogive), 3D trigonometry, and Earth as a sphere.',
+        uploadedBy: 'MWL. SAID NGOWI',
+      ),
+      LibraryItem(
+        id: 'lib-csee-2025-math-1-ms',
+        title: 'CSEE 2025: Basic Mathematics — Marking Scheme',
+        category: 'marking_scheme',
+        examLevel: 'CSEE',
+        subject: 'Mathematics',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/csee/2025/basic-mathematics-ms.pdf',
+        fileSizeBytes: 620000,
+        summaryText:
+            'Official marking guide showing method (M) and accuracy (A) marks for every question, including feasible region shading for linear programming and great-circle nautical mile distance calculations.',
+        uploadedBy: 'MWL. SAID NGOWI',
+      ),
+      LibraryItem(
+        id: 'lib-ftna-2025-bio-1',
+        title: 'FTNA 2025: Biology Form Two National Assessment',
+        category: 'past_paper',
+        examLevel: 'FTNA',
+        subject: 'Biology',
+        year: 2025,
+        fileKey: 'shule-altra/maktaba/ftna/2025/biology-033.pdf',
+        fileSizeBytes: 718000,
+        summaryText:
+            'Covers cell structure & microscopy, nutrition in plants & mammals, gaseous exchange, transport of materials, and classification of living organisms (Kingdom Fungi & Plantae).',
+        uploadedBy: 'MWL. GODFREY URIO',
+      ),
+      LibraryItem(
+        id: 'lib-notes-f4-chem',
+        title: 'Form 4 Chemistry: Volumetric Analysis & Mole Concept Notes',
+        category: 'notes',
+        examLevel: 'Form 1–4',
+        subject: 'Chemistry',
+        year: 2026,
+        fileKey: 'shule-altra/maktaba/notes/2026/f4-chemistry-volumetric.pdf',
+        fileSizeBytes: 438000,
+        summaryText:
+            'Concise titration handbook for NECTA Paper 2 practicals: molarity formulas, POP vs MO indicator color transitions, percentage purity calculations, and water of crystallization worked examples.',
+        uploadedBy: 'MWL. ZAINAB ALLY',
+      ),
+    ]);
+
+    _seedOperationalDemoModules();
+  }
+
+  /// Populates realistic Tanzanian school operational data across Food/Fuel/Menu,
+  /// Suppliers, Physical TIE Library, Facilities/Maintenance, Clubs, TOD,
+  /// Dorm Inspections, and Multi-Stream Timetables so no module ever shows `00`
+  /// during sales demos (and can be wiped in 1 tap for a new live school client).
+  void _seedOperationalDemoModules() {
+    if (_clubs.isEmpty) {
+      final form4Ids = _learners
+          .where((l) => l.className == 'Form 4')
+          .map((l) => l.id)
+          .toList();
+      final form3Ids = _learners
+          .where((l) => l.className == 'Form 3')
+          .map((l) => l.id)
+          .toList();
+      final form2Ids = _learners
+          .where((l) => l.className == 'Form 2')
+          .map((l) => l.id)
+          .toList();
+
+      _clubs.addAll(<SchoolClub>[
+        SchoolClub(
+          id: 'club-science',
+          name: 'Science & Robotics Club',
+          category: 'STEM',
+          patron: 'MWL. NEEMA KESSY',
+          meetingSlot: 'Wed · 15:30 · Physics Lab',
+          memberIds: <String>[...form4Ids.take(8), ...form3Ids.take(6)],
+          latestNote: 'Built solar irrigation prototype for Kinondoni Regional Science Fair.',
+        ),
+        SchoolClub(
+          id: 'club-debate',
+          name: 'Debate & Kiswahili Society',
+          category: 'Languages',
+          patron: 'MWL. BARAKA MSUYA',
+          meetingSlot: 'Thu · 15:30 · Assembly Hall',
+          memberIds: <String>[...form4Ids.skip(8).take(7), ...form2Ids.take(5)],
+          latestNote: 'Inter-stream English & Kiswahili debate motion prepared on clean energy adoption.',
+        ),
+        SchoolClub(
+          id: 'club-football',
+          name: 'Football & Athletics Team',
+          category: 'Sports',
+          patron: 'MWL. FRANK SHAYO',
+          meetingSlot: 'Tue & Fri · 16:00 · Main Pitch',
+          memberIds: <String>[...form3Ids.skip(6).take(10), ...form2Ids.skip(5).take(6)],
+          latestNote: 'UMISSETA district qualifier squad shortlisted (16 active players).',
+        ),
+        SchoolClub(
+          id: 'club-redcross',
+          name: 'Scout & Red Cross Society',
+          category: 'Leadership',
+          patron: 'MWL. UPENDO MATERU',
+          meetingSlot: 'Fri · 15:00 · First Aid Courtyard',
+          memberIds: <String>[...form4Ids.skip(15).take(6), ...form3Ids.skip(16).take(5)],
+          latestNote: 'First-aid kit audit completed ahead of inter-house athletics day.',
+        ),
+      ]);
+    }
+
+    if (_todLogs.isEmpty) {
+      _todLogs.addAll(const <TodLogEntry>[
+        TodLogEntry(
+          id: 'tod-1',
+          slot: 'Morning Assembly (07:30)',
+          note: 'All 4 forms assembled on time. Uniform inspection clean; Form 4A led national anthem.',
+          status: 'Normal',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today · 07:45',
+        ),
+        TodLogEntry(
+          id: 'tod-2',
+          slot: 'Dining & Break Supervision (13:15)',
+          note: 'Lunch served cleanly on schedule. Kitchen water tank checked and refilled.',
+          status: 'Normal',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today · 13:35',
+        ),
+        TodLogEntry(
+          id: 'tod-3',
+          slot: 'Evening Prep & Dorm Handover (19:30)',
+          note: 'Form 4 Physics revision group requested 20 minutes extra lab time — approved with prefect oversight.',
+          status: 'Resolved',
+          recordedBy: 'MWL. BARAKA MSUYA',
+          timeLabel: 'Yesterday · 20:15',
+        ),
+      ]);
+    }
+
+    if (_foodStock.isEmpty) {
+      _foodStock.addAll(const <FoodStockItem>[
+        FoodStockItem(
+          id: 'stk-rice',
+          name: 'Mchele (Grade 1 Rice)',
+          category: 'Grain',
+          quantity: 420,
+          unit: 'kg',
+          reorderThreshold: 150,
+          unitCostTzs: 2600,
+          lastUpdated: 'Today · 07:30',
+        ),
+        FoodStockItem(
+          id: 'stk-beans',
+          name: 'Maharage (Yellow Beans)',
+          category: 'Grain',
+          quantity: 185,
+          unit: 'kg',
+          reorderThreshold: 100,
+          unitCostTzs: 3100,
+          lastUpdated: 'Today · 07:30',
+        ),
+        FoodStockItem(
+          id: 'stk-sembe',
+          name: 'Unga wa Sembe (Maize Flour)',
+          category: 'Grain',
+          quantity: 310,
+          unit: 'kg',
+          reorderThreshold: 150,
+          unitCostTzs: 1650,
+          lastUpdated: 'Yesterday',
+        ),
+        FoodStockItem(
+          id: 'stk-oil',
+          name: 'Mafuta ya Kupikia (Cooking Oil)',
+          category: 'Oil & Spices',
+          quantity: 36,
+          unit: 'Litres',
+          reorderThreshold: 40,
+          unitCostTzs: 5400,
+          lastUpdated: 'Today · 10:00',
+        ),
+        FoodStockItem(
+          id: 'stk-gas',
+          name: 'Gesi ya Kupikia (LPG 38kg)',
+          category: 'Fuel',
+          quantity: 2,
+          unit: 'Cylinders',
+          reorderThreshold: 3,
+          unitCostTzs: 118000,
+          lastUpdated: 'Today · 06:45',
+        ),
+        FoodStockItem(
+          id: 'stk-mkaa',
+          name: 'Mkaa / Briquettes (Kitchen Fuel)',
+          category: 'Fuel',
+          quantity: 14,
+          unit: 'Bags',
+          reorderThreshold: 6,
+          unitCostTzs: 48000,
+          lastUpdated: '2 days ago',
+        ),
+        FoodStockItem(
+          id: 'stk-sugar',
+          name: 'Sukari (Brown Sugar)',
+          category: 'Oil & Spices',
+          quantity: 65,
+          unit: 'kg',
+          reorderThreshold: 40,
+          unitCostTzs: 3000,
+          lastUpdated: 'Yesterday',
+        ),
+      ]);
+    }
+
+    if (_foodDeliveries.isEmpty) {
+      _foodDeliveries.addAll(const <FoodSupplierDelivery>[
+        FoodSupplierDelivery(
+          id: 'del-1',
+          supplierName: 'Kariakoo Grain & Cereals Ltd',
+          supplierPhone: '+255 713 442 890',
+          itemName: 'Mchele (Grade 1 Rice)',
+          quantity: 500,
+          unit: 'kg',
+          totalCostTzs: 1300000,
+          status: 'Paid',
+          dateLabel: '3 days ago',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-2',
+          supplierName: 'Taifa Gas Commercial Dar',
+          supplierPhone: '+255 754 800 312',
+          itemName: 'Gesi ya Kupikia (LPG 38kg)',
+          quantity: 4,
+          unit: 'Cylinders',
+          totalCostTzs: 472000,
+          status: 'Pending Invoice',
+          dateLabel: 'Yesterday',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-3',
+          supplierName: 'Morogoro Agro Beans Supply',
+          supplierPhone: '+255 786 221 904',
+          itemName: 'Maharage (Yellow Beans)',
+          quantity: 250,
+          unit: 'kg',
+          totalCostTzs: 775000,
+          status: 'Paid',
+          dateLabel: '5 days ago',
+        ),
+        FoodSupplierDelivery(
+          id: 'del-4',
+          supplierName: 'Kibaha Clean Briquettes & Mkaa',
+          supplierPhone: '+255 719 338 511',
+          itemName: 'Mkaa / Briquettes (Kitchen Fuel)',
+          quantity: 20,
+          unit: 'Bags',
+          totalCostTzs: 960000,
+          status: 'Pending Invoice',
+          dateLabel: '4 days ago',
+        ),
+      ]);
+    }
+
+    if (_mealLogs.isEmpty) {
+      final bCount = boarderCount > 0 ? boarderCount : 101;
+      final totalCount = _learners.isNotEmpty ? _learners.length : 150;
+      _mealLogs.addAll(<MealServiceLog>[
+        MealServiceLog(
+          id: 'meal-1',
+          meal: 'Breakfast',
+          menu: 'Uji wa Lishe / Chai ya Maziwa & Mandazi',
+          servedCount: bCount,
+          expectedCount: bCount,
+          dateLabel: 'Today · 07:10',
+          recordedBy: 'MARIAM HASSAN',
+        ),
+        MealServiceLog(
+          id: 'meal-2',
+          meal: 'Lunch',
+          menu: 'Wali Maharage, Mboga za Majani & Matunda',
+          servedCount: (totalCount - absentCount).clamp(0, totalCount),
+          expectedCount: totalCount,
+          dateLabel: 'Today · 13:15',
+          recordedBy: 'MARIAM HASSAN',
+        ),
+      ]);
+    }
+
+    if (_foodIssues.isEmpty) {
+      _foodIssues.addAll(const <FoodIssueRecord>[
+        FoodIssueRecord(
+          id: 'iss-1',
+          stockId: 'stk-rice',
+          itemName: 'Mchele (Grade 1 Rice)',
+          amount: 28,
+          unit: 'kg',
+          mealLabel: 'Lunch',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Today · 09:30',
+        ),
+        FoodIssueRecord(
+          id: 'iss-2',
+          stockId: 'stk-beans',
+          itemName: 'Maharage (Yellow Beans)',
+          amount: 16,
+          unit: 'kg',
+          mealLabel: 'Lunch',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Today · 09:30',
+        ),
+        FoodIssueRecord(
+          id: 'iss-3',
+          stockId: 'stk-gas',
+          itemName: 'Gesi ya Kupikia (LPG 38kg)',
+          amount: 1,
+          unit: 'Cylinders',
+          mealLabel: 'General',
+          issuedBy: 'MARIAM HASSAN',
+          timeLabel: 'Yesterday · 16:00',
+        ),
+      ]);
+    }
+
+    if (_weeklyMenu.isEmpty) {
+      _weeklyMenu.addAll(const <WeeklyMenuDay>[
+        WeeklyMenuDay(day: 'Monday', breakfast: 'Uji wa Lishe & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Nyama & Mchicha'),
+        WeeklyMenuDay(day: 'Tuesday', breakfast: 'Chai ya Maziwa & Mkate', lunch: 'Makande & Matunda', dinner: 'Wali Maharage & Kabichi'),
+        WeeklyMenuDay(day: 'Wednesday', breakfast: 'Uji wa Lishe & Chapati', lunch: 'Ugali Dagaa & Matembele', dinner: 'Wali Nyama & Kachumbari'),
+        WeeklyMenuDay(day: 'Thursday', breakfast: 'Chai & Mandazi', lunch: 'Wali Maharage & Mboga', dinner: 'Ugali Maharage & Matunda'),
+        WeeklyMenuDay(day: 'Friday', breakfast: 'Chai ya Maziwa & Vitumbua', lunch: 'Pilau Nyama & Ndizi', dinner: 'Ugali Samaki / Mboga'),
+        WeeklyMenuDay(day: 'Saturday', breakfast: 'Uji & Mkate', lunch: 'Wali Maharage', dinner: 'Ndizi Nyama / Ugali'),
+        WeeklyMenuDay(day: 'Sunday', breakfast: 'Chai ya Maziwa & Chapati', lunch: 'Wali Kuku / Nyama & Matunda', dinner: 'Ugali Maharage'),
+      ]);
+    }
+
+    if (_physicalBooks.isEmpty) {
+      _physicalBooks.addAll(const <PhysicalBook>[
+        PhysicalBook(
+          id: 'bk-tie-phy-4',
+          title: 'TIE Physics for Secondary Schools — Form Four',
+          subject: 'Physics',
+          formLevel: 'Form 4',
+          code: 'TIE-PHY-F4',
+          shelf: 'SHELF A-02',
+          totalCopies: 85,
+          availableCopies: 82,
+          replacementCostTzs: 18000,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-math-4',
+          title: 'TIE Basic Mathematics — Form Four',
+          subject: 'Mathematics',
+          formLevel: 'Form 4',
+          code: 'TIE-MTH-F4',
+          shelf: 'SHELF A-01',
+          totalCopies: 92,
+          availableCopies: 90,
+          replacementCostTzs: 16000,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-chem-3',
+          title: 'TIE Chemistry for Secondary Schools — Form Three',
+          subject: 'Chemistry',
+          formLevel: 'Form 3',
+          code: 'TIE-CHM-F3',
+          shelf: 'SHELF B-04',
+          totalCopies: 76,
+          availableCopies: 75,
+          replacementCostTzs: 17500,
+        ),
+        PhysicalBook(
+          id: 'bk-tie-bio-2',
+          title: 'TIE Biology — Form Two',
+          subject: 'Biology',
+          formLevel: 'Form 2',
+          code: 'TIE-BIO-F2',
+          shelf: 'SHELF B-01',
+          totalCopies: 80,
+          availableCopies: 80,
+          replacementCostTzs: 15000,
+        ),
+        PhysicalBook(
+          id: 'bk-kisw-riwaya',
+          title: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
+          subject: 'Kiswahili',
+          formLevel: 'Form 3–4',
+          code: 'FAS-KSW-01',
+          shelf: 'SHELF C-03',
+          totalCopies: 60,
+          availableCopies: 59,
+          replacementCostTzs: 12000,
+        ),
+      ]);
+    }
+
+    if (_facilities.isEmpty) {
+      _facilities.addAll(const <CampusFacility>[
+        CampusFacility(id: 'fac-phy', name: 'Physics Laboratory', type: 'Lab', capacity: 45, status: 'Ready', nextBooking: 'Form 4A Practical · Thu 10:20'),
+        CampusFacility(id: 'fac-chem', name: 'Chemistry Laboratory', type: 'Lab', capacity: 45, status: 'Needs Repair', nextBooking: 'Form 4B Titration · Fri 08:40'),
+        CampusFacility(id: 'fac-ict', name: 'Computer Lab A', type: 'Lab', capacity: 40, status: 'Ready', nextBooking: 'Form 2 ICT · Wed 14:20'),
+        CampusFacility(id: 'fac-lib', name: 'Main School Library', type: 'Hall', capacity: 120, status: 'Ready', nextBooking: 'Evening Prep · Daily 19:30'),
+        CampusFacility(id: 'fac-dorm-a', name: 'Kilimanjaro Boys Dorm (Block A)', type: 'Dormitory', capacity: 96, status: 'Needs Repair', nextBooking: 'Inspection · Sat 09:00'),
+        CampusFacility(id: 'fac-dining', name: 'Dining Hall & Kitchen', type: 'Hall', capacity: 320, status: 'Ready', nextBooking: 'Lunch Service · 13:15'),
+        CampusFacility(id: 'fac-solar', name: 'Solar Inverter & LUKU Utility Room', type: 'Utility', capacity: 4, status: 'Ready', nextBooking: 'Monthly check · 01 Dec'),
+      ]);
+    }
+
+    if (_maintenanceTickets.isEmpty) {
+      _maintenanceTickets.addAll(const <MaintenanceTicket>[
+        MaintenanceTicket(
+          id: 'mnt-1',
+          facilityName: 'Kilimanjaro Boys Dorm (Block A)',
+          issue: 'Water pipe valve leaking in washroom wing B',
+          priority: 'Urgent',
+          assignedFundi: 'Fundi Juma (Plumbing)',
+          estimatedCostTzs: 85000,
+          status: 'Open',
+          reportedBy: 'MWL. ELIZABETH MUSHI',
+          timeLabel: '2h ago',
+        ),
+        MaintenanceTicket(
+          id: 'mnt-2',
+          facilityName: 'Chemistry Laboratory',
+          issue: '3 Bunsen burner gas taps need rubber tubing replacement before NECTA practicals',
+          priority: 'Urgent',
+          assignedFundi: 'Lab Tech Ramadhani',
+          estimatedCostTzs: 64000,
+          status: 'In Progress',
+          reportedBy: 'MWL. ZAINAB ALLY',
+          timeLabel: 'Yesterday',
+        ),
+        MaintenanceTicket(
+          id: 'mnt-3',
+          facilityName: 'Main School Library',
+          issue: '6 wooden study chairs loose screws — carpentry tightening',
+          priority: 'Normal',
+          assignedFundi: 'Fundi Peter (Carpentry)',
+          estimatedCostTzs: 35000,
+          status: 'Open',
+          reportedBy: 'MWL. NEEMA KESSY',
+          timeLabel: '2 days ago',
+        ),
+      ]);
+    }
+
+    if (_dormInspections.isEmpty) {
+      _dormInspections.addAll(const <DormInspectionEntry>[
+        DormInspectionEntry(
+          id: 'insp-1',
+          wingName: 'Kilimanjaro Wing',
+          cleanliness: 'Satisfactory',
+          note: 'All beds neatly made before 06:40; washroom valve repair reported to Fundi Juma.',
+          inspector: 'MWL. ELIZABETH MUSHI',
+          timeLabel: 'Today · 07:05',
+        ),
+        DormInspectionEntry(
+          id: 'insp-2',
+          wingName: 'Serengeti Wing',
+          cleanliness: 'Excellent',
+          note: 'Top dormitory hygiene award this week; lights-out respected at 22:00.',
+          inspector: 'MWL. ASHA MWANGOSI',
+          timeLabel: 'Yesterday · 22:10',
+        ),
+      ]);
+    }
+
+    _seedStudentLinkedDemoModules();
+  }
+
+  /// Links student-specific demo entries (TIE book loans, Sick Bay, Gate Pass,
+  /// Conduct notes, and Afternoon/Evening multi-session attendance with realistic
+  /// truant detection) once `_learners` is loaded (both Sample & Live modes).
+  void _seedStudentLinkedDemoModules() {
+    if (_learners.isEmpty) return;
+
+    // Sync morning attendance into Afternoon & Evening sessions and seed 3 realistic
+    // "Mkwepa Vipindi" (Present in Morning, Absent in Afternoon) alerts!
+    final morningMap = _attendanceBySession['Morning 07:30']!;
+    final afternoonMap = _attendanceBySession['Afternoon 14:00']!;
+    final eveningMap = _attendanceBySession['Evening Prep']!;
+    for (final l in _learners) {
+      final am = morningMap[l.id] ?? _attendance[l.id] ?? 'Present';
+      morningMap[l.id] = am;
+      afternoonMap.putIfAbsent(l.id, () => am);
+      eveningMap.putIfAbsent(l.id, () => am);
+    }
+    if (truantCount == 0 && _learners.length >= 12) {
+      var marked = 0;
+      for (final l in _learners) {
+        if (morningMap[l.id] == 'Present') {
+          afternoonMap[l.id] = 'Absent';
+          marked++;
+          if (marked >= 3) break;
+        }
+      }
+    }
+
+    if (_conductNotes.isEmpty && _learners.length >= 2) {
+      _conductNotes.addAll(<LearnerConductNote>[
+        LearnerConductNote(
+          id: 'cond-1',
+          learnerId: _learners[0].id,
+          learnerName: _learners[0].name,
+          pointsDelta: 5,
+          category: 'Leadership',
+          note: 'Organized Form 4 Physics peer-revision group before mock exams.',
+          recordedBy: 'MWL. NEEMA KESSY',
+          timeLabel: 'Today',
+        ),
+        LearnerConductNote(
+          id: 'cond-2',
+          learnerId: _learners[1].id,
+          learnerName: _learners[1].name,
+          pointsDelta: 5,
+          category: 'Academic Effort',
+          note: 'Improved Basic Mathematics score by +14% over Term 1 benchmark.',
+          recordedBy: 'MWL. SAID NGOWI',
+          timeLabel: 'Yesterday',
+        ),
+      ]);
+    }
+
+    if (_bookLoans.isEmpty && _learners.length >= 4) {
+      _bookLoans.addAll(<BookLoan>[
+        BookLoan(
+          id: 'loan-1',
+          bookId: 'bk-tie-phy-4',
+          bookTitle: 'TIE Physics for Secondary Schools — Form Four',
+          copyCode: 'TIE-PHY-F4-014',
+          learnerId: _learners[0].id,
+          learnerName: _learners[0].name,
+          className: _learners[0].className,
+          dueDateLabel: '15 Dec 2026',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. NEEMA KESSY',
+        ),
+        BookLoan(
+          id: 'loan-2',
+          bookId: 'bk-tie-math-4',
+          bookTitle: 'TIE Basic Mathematics — Form Four',
+          copyCode: 'TIE-MTH-F4-022',
+          learnerId: _learners[1].id,
+          learnerName: _learners[1].name,
+          className: _learners[1].className,
+          dueDateLabel: 'Overdue · 25 Nov',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. SAID NGOWI',
+        ),
+        BookLoan(
+          id: 'loan-3',
+          bookId: 'bk-kisw-riwaya',
+          bookTitle: 'Takadini & Ngoswe (Fasihi Andishi O-Level)',
+          copyCode: 'FAS-KSW-01-007',
+          learnerId: _learners[2].id,
+          learnerName: _learners[2].name,
+          className: _learners[2].className,
+          dueDateLabel: '18 Dec 2026',
+          status: 'Borrowed',
+          fineTzs: 0,
+          issuedBy: 'MWL. BARAKA MSUYA',
+        ),
+      ]);
+    }
+
+    if (_sickBayVisits.isEmpty && _learners.length >= 6) {
+      _sickBayVisits.addAll(<SickBayVisit>[
+        SickBayVisit(
+          id: 'sick-1',
+          learnerId: _learners[3].id,
+          learnerName: _learners[3].name,
+          className: _learners[3].className,
+          symptoms: 'Mild fever & headache after morning sports',
+          treatment: 'Paracetamol 500mg, ORS hydration, temperature monitoring',
+          disposition: 'Resting',
+          parentNotified: true,
+          recordedBy: 'MATRON ASHA MWANGOSI',
+          timeLabel: 'Today · 10:40',
+        ),
+        SickBayVisit(
+          id: 'sick-2',
+          learnerId: _learners[4].id,
+          learnerName: _learners[4].name,
+          className: _learners[4].className,
+          symptoms: 'Minor ankle sprain during football practice',
+          treatment: 'Ice pack & crepe bandage applied',
+          disposition: 'Returned to Class',
+          parentNotified: true,
+          recordedBy: 'MATRON ASHA MWANGOSI',
+          timeLabel: 'Yesterday · 16:45',
+        ),
+      ]);
+    }
+
+    if (_gatePasses.isEmpty && _learners.length >= 6) {
+      _gatePasses.addAll(<GatePassRecord>[
+        GatePassRecord(
+          id: 'gp-1',
+          learnerId: _learners[5].id,
+          learnerName: _learners[5].name,
+          className: _learners[5].className,
+          reason: 'Dental clinic appointment (Kinondoni Hospital)',
+          escortName: _learners[5].guardianName,
+          escortPhone: _learners[5].guardianPhone,
+          status: 'Checked Out',
+          approvedBy: 'DR. JOSEPHAT MWAKALINGA',
+          timeLabel: 'Today · 11:15',
+        ),
+      ]);
+    }
   }
 }

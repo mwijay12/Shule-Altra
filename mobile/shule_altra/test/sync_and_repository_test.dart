@@ -31,6 +31,8 @@ class _RecordingRepository implements SchoolRepository {
   final staffListCtrl = StreamController<List<StaffMember>>.broadcast();
   final auditCtrl = StreamController<List<AuditEntry>>.broadcast();
   final announcementsCtrl = StreamController<List<SchoolAnnouncement>>.broadcast();
+  final examSessionsCtrl = StreamController<List<ExamSession>>.broadcast();
+  final libraryCtrl = StreamController<List<LibraryItem>>.broadcast();
 
   final List<String> subscribedStreams = <String>[];
   final List<Map<String, dynamic>> recordedCalls = <Map<String, dynamic>>[];
@@ -139,6 +141,38 @@ class _RecordingRepository implements SchoolRepository {
   Stream<List<SchoolAnnouncement>> watchAnnouncements() {
     subscribedStreams.add('announcements');
     return announcementsCtrl.stream;
+  }
+
+  @override
+  Stream<List<ExamSession>> watchExamSessions() {
+    subscribedStreams.add('exam_sessions');
+    return examSessionsCtrl.stream;
+  }
+
+  @override
+  Stream<List<LibraryItem>> watchLibraryItems() {
+    subscribedStreams.add('library_items');
+    return libraryCtrl.stream;
+  }
+
+  @override
+  Future<void> saveExamSession(ExamSession session, {required String actorUid}) async {
+    recordedCalls.add({
+      'op': 'saveExamSession',
+      'id': session.id,
+      'status': session.status,
+      'actorUid': actorUid,
+    });
+  }
+
+  @override
+  Future<void> addLibraryItem(LibraryItem item, {required String uploadedByUid}) async {
+    recordedCalls.add({
+      'op': 'addLibraryItem',
+      'id': item.id,
+      'title': item.title,
+      'uploadedByUid': uploadedByUid,
+    });
   }
 
   @override

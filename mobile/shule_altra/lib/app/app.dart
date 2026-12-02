@@ -21,8 +21,10 @@ import '../design/glass.dart';
 import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../design/widgets.dart';
 import '../screens/ai_assistant.dart';
 import '../screens/campus.dart';
+import '../screens/campus_care.dart';
 import '../screens/home.dart';
 import '../screens/modules.dart';
 import '../screens/more.dart';
@@ -205,7 +207,7 @@ class _ShuleAppState extends State<ShuleApp> {
     });
   }
 
-  Future<String?> _completeLiveSignIn() async {
+  Future<String?> _completeLiveSignIn({bool allowGoogleSandbox = false}) async {
     final session = _ensureSession();
     final gw = session.gateway;
     if (gw is! FirebaseSchoolGateway) {
@@ -215,6 +217,9 @@ class _ShuleAppState extends State<ShuleApp> {
     if (uid == null || uid.isEmpty) {
       return 'Authentication completed without a user ID. Try signing in again.';
     }
+    final visitorName = gw.auth.currentUser?.displayName ?? '';
+    final visitorEmail = gw.currentEmail ?? gw.auth.currentUser?.email ?? '';
+
     final repo = gw.createRepository();
     _liveRepo = repo;
     final resolved = await _workspace.attachLiveRepository(
@@ -224,10 +229,19 @@ class _ShuleAppState extends State<ShuleApp> {
       emailVerified: gw.currentEmailVerified,
     );
     if (resolved == null) {
-      final reason = _workspace.lastSyncError ??
-          'Your account (${gw.currentEmail ?? uid}) is not registered as active staff.';
       _liveRepo = null;
       await session.signOut();
+      if (allowGoogleSandbox) {
+        // Non-staff visitor signed in with Google: launch zero-DB-pollution
+        // Interactive Sandbox Mode locally on their device + ping Altraware lead hub!
+        await _workspace.enterGoogleSandbox(
+          name: visitorName.isNotEmpty ? visitorName : 'School Evaluator',
+          email: visitorEmail,
+        );
+        return null;
+      }
+      final reason = _workspace.lastSyncError ??
+          'Your account (${gw.currentEmail ?? uid}) is not registered as active staff.';
       return reason;
     }
     unawaited(
@@ -405,7 +419,33 @@ class _ShuleAppState extends State<ShuleApp> {
                     Navigator.pop(ctx);
                     Navigator.of(context).push(
                       ShulePageRoute<void>(
-                        builder: (_) => AiAssistantScreen(workspace: _workspace),
+                        builder: (_) => AiAssistantScreen(
+                          workspace: _workspace,
+                          onOpenSchoolDay: (tab) {
+                            Navigator.of(context).pop();
+                            _openSchoolDay(tab);
+                          },
+                          onOpenFood: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => CanteenScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenAnalytics: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => AnalyticsScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenFacilities: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => InventoryScreen(workspace: _workspace),
+                            ),
+                          ),
+                          onOpenCampusCare: () => Navigator.of(context).push(
+                            ShulePageRoute<void>(
+                              builder: (_) => CampusCareScreen(workspace: _workspace),
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -424,6 +464,19 @@ class _ShuleAppState extends State<ShuleApp> {
                           builder: (_) => CampusScreen(workspace: _workspace),
                         ),
                       );
+                    },
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
+                if (_workspace.access.canViewAcademics) ...[
+                  _QuickActionTile(
+                    icon: Icons.menu_book_rounded,
+                    title: 'Maktaba ya Shule',
+                    subtitle:
+                        '${_workspace.libraryItems.length} past papers, marking schemes & offline notes',
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openSchoolDay(SchoolDayTab.library);
                     },
                   ),
                   const SizedBox(height: Space.xs),
@@ -681,6 +734,79 @@ class _AuthenticatedShell extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onReplayOnboarding;
 
+  void _openAltrawarePitchSheet(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: tokens.canvas,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Corners.hero)),
+          border: Border.all(color: tokens.border),
+        ),
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.border,
+                    borderRadius: BorderRadius.circular(Corners.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              const StatusPill(
+                label: 'Altraware Technology Ltd · Tanzania',
+                icon: Icons.verified_rounded,
+              ),
+              const SizedBox(height: Space.sm),
+              Text(
+                'Get Shule Altra branded for your school',
+                style: Theme.of(ctx).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                'You are exploring a local Sandbox session — none of your edits touch live databases and everything resets cleanly when you sign out.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: Space.md),
+              ShuleGlassCard(
+                padding: const EdgeInsets.all(Space.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    FactRow(label: 'Founders', value: 'David E. Mwijage & Clemence W. N\'gunda'),
+                    FactRow(label: 'WhatsApp / Call', value: '+255 620 641 695'),
+                    FactRow(label: 'Email', value: 'altrawaretechnology@gmail.com'),
+                    FactRow(label: 'Web', value: 'altra.tanzaniareach.com'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.md),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onSelectTab(4);
+                },
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('Try Your School Name Now (More → Pitch Studio)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openRolePreviewPicker(BuildContext context) {
     final tokens = ShuleTokens.of(context);
     showModalBottomSheet<void>(
@@ -870,12 +996,12 @@ class _AuthenticatedShell extends StatelessWidget {
           ],
         'CANTEEN' => const [
             ShuleDockItem(
-              label: 'POS',
-              icon: Icons.restaurant_outlined,
-              activeIcon: Icons.restaurant_rounded,
+              label: 'Food',
+              icon: Icons.soup_kitchen_outlined,
+              activeIcon: Icons.soup_kitchen_rounded,
             ),
             ShuleDockItem(
-              label: 'Cards',
+              label: 'Diners',
               icon: Icons.badge_outlined,
               activeIcon: Icons.badge_rounded,
             ),
@@ -916,11 +1042,32 @@ class _AuthenticatedShell extends StatelessWidget {
           ],
       };
 
-  Widget _pageFor(String role) {
+  Widget _pageFor(BuildContext context, String role) {
     if (tab == 2) {
       return AiAssistantScreen(
         workspace: workspace,
         embedded: true,
+        onOpenSchoolDay: onOpenSchoolDay,
+        onOpenFood: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => CanteenScreen(workspace: workspace),
+          ),
+        ),
+        onOpenAnalytics: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => AnalyticsScreen(workspace: workspace),
+          ),
+        ),
+        onOpenFacilities: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => InventoryScreen(workspace: workspace),
+          ),
+        ),
+        onOpenCampusCare: () => Navigator.of(context).push(
+          ShulePageRoute<void>(
+            builder: (_) => CampusCareScreen(workspace: workspace),
+          ),
+        ),
       );
     }
     if (tab == 4) {
@@ -974,16 +1121,19 @@ class _AuthenticatedShell extends StatelessWidget {
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.academics,
+              onOpenAi: () => onSelectTab(2),
             ),
           1 => SchoolDayScreen(
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.attendance,
+              onOpenAi: () => onSelectTab(2),
             ),
           _ => SchoolDayScreen(
               session: session,
               workspace: workspace,
               initialTab: SchoolDayTab.timetable,
+              onOpenAi: () => onSelectTab(2),
             ),
         },
       'TRANSPORT' => switch (tab) {
@@ -1034,6 +1184,7 @@ class _AuthenticatedShell extends StatelessWidget {
               session: session,
               workspace: workspace,
               initialTab: schoolDayTab,
+              onOpenAi: () => onSelectTab(2),
             ),
         },
     };
@@ -1050,10 +1201,15 @@ class _AuthenticatedShell extends StatelessWidget {
       builder: (context, _) {
         final role = workspace.activeStaff.role;
         final destinations = _destinationsFor(role);
-        final page = _pageFor(role);
+        final page = _pageFor(context, role);
 
         final body = Column(
           children: [
+            if (workspace.isSandboxTester)
+              _SandboxPitchBanner(
+                visitorEmail: workspace.sandboxVisitorEmail,
+                onGetYours: () => _openAltrawarePitchSheet(context),
+              ),
             if (workspace.isPreviewingRole)
               _RolePreviewBanner(
                 activeLabel: workspace.activeStaff.label,
@@ -1184,6 +1340,57 @@ class _QuickActionTile extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: tokens.inkMuted),
+        ],
+      ),
+    );
+  }
+}
+
+class _SandboxPitchBanner extends StatelessWidget {
+  const _SandboxPitchBanner({
+    required this.visitorEmail,
+    required this.onGetYours,
+  });
+
+  final String visitorEmail;
+  final VoidCallback onGetYours;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ShuleTokens.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 6),
+      decoration: BoxDecoration(
+        color: tokens.blueWash,
+        border: Border(bottom: BorderSide(color: tokens.primary.withValues(alpha: 0.25))),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.science_outlined, size: 15, color: tokens.blueInk),
+          const SizedBox(width: Space.xs),
+          Expanded(
+            child: Text(
+              visitorEmail.isNotEmpty
+                  ? 'Sandbox Mode (Local Only) · $visitorEmail'
+                  : 'Sandbox Mode (Local Only · resets on sign out)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: tokens.blueInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          TextButton(
+            onPressed: onGetYours,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 30),
+            ),
+            child: const Text('Get Yours'),
+          ),
         ],
       ),
     );
