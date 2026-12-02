@@ -16,6 +16,7 @@ import AttendancePage from '@/app/dashboard/attendance/page';
 import AssetsPage from '@/app/dashboard/assets/page';
 import CanteenPage from '@/app/dashboard/canteen/page';
 import HostelPage from '@/app/dashboard/hostel/page';
+import LibraryPage from '@/app/dashboard/library/page';
 import ReportsPage from '@/app/dashboard/reports/page';
 import SettingsPage from '@/app/dashboard/settings/page';
 import StaffPage from '@/app/dashboard/staff/page';
@@ -75,6 +76,7 @@ const PAGES: Array<[string, React.ComponentType]> = [
   ['assets', AssetsPage],
   ['canteen', CanteenPage],
   ['hostel', HostelPage],
+  ['library', LibraryPage],
   ['reports', ReportsPage],
   ['settings', SettingsPage],
   ['staff', StaffPage],

@@ -4,6 +4,7 @@ import * as React from "react"
 import { useState, useMemo } from "react"
 import {
   BookOpen,
+  BookMarked,
   FileText,
   Upload,
   Search,
@@ -13,6 +14,8 @@ import {
   Sparkles,
   FileCheck2,
   FolderOpen,
+  Library,
+  AlertTriangle,
 } from "lucide-react"
 import {
   collection,
@@ -22,6 +25,16 @@ import {
   serverTimestamp,
 } from "firebase/firestore"
 import { useFirestore, useCollection, useUser, useMemoFirebase } from "@/firebase"
+import {
+  bookFromDocument,
+  loanFromDocument,
+  buildShelf,
+  filterShelf,
+  filterLoans,
+  libraryTotals,
+  type BookLoanRow,
+  type PhysicalBookRow,
+} from "@/lib/library/loans"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -87,6 +100,45 @@ export default function LibraryPage() {
     [db]
   )
   const { data: items, isLoading } = useCollection<LibraryItemDoc>(libraryQuery)
+
+  // The physical TIE shelf and the loan register are written by the mobile app.
+  // They are read here exactly as mobile stores them, so the head teacher sees
+  // the same numbers the library desk prints.
+  const [shelfSearch, setShelfSearch] = useState("")
+  const [shelfStatus, setShelfStatus] = useState("All")
+  const [ledgerSearch, setLedgerSearch] = useState("")
+  const [ledgerStatus, setLedgerStatus] = useState("All")
+
+  const booksQuery = useMemoFirebase(
+    () => collection(db, "schools", "school-001", "physical_books"),
+    [db]
+  )
+  const { data: bookDocs, isLoading: booksLoading } = useCollection<Record<string, unknown>>(booksQuery)
+
+  const loansQuery = useMemoFirebase(
+    () => collection(db, "schools", "school-001", "book_loans"),
+    [db]
+  )
+  const { data: loanDocs, isLoading: loansLoading } = useCollection<Record<string, unknown>>(loansQuery)
+
+  const books = useMemo<PhysicalBookRow[]>(
+    () => (bookDocs ?? []).map((row) => bookFromDocument(String((row as { id?: string }).id ?? ""), row)),
+    [bookDocs]
+  )
+  const loans = useMemo<BookLoanRow[]>(
+    () => (loanDocs ?? []).map((row) => loanFromDocument(String((row as { id?: string }).id ?? ""), row)),
+    [loanDocs]
+  )
+  const shelf = useMemo(() => buildShelf(books, loans), [books, loans])
+  const visibleShelf = useMemo(
+    () => filterShelf(shelf, { search: shelfSearch, status: shelfStatus }),
+    [shelf, shelfSearch, shelfStatus]
+  )
+  const visibleLoans = useMemo(
+    () => filterLoans(loans, { search: ledgerSearch, status: ledgerStatus }),
+    [loans, ledgerSearch, ledgerStatus]
+  )
+  const totals = useMemo(() => libraryTotals(shelf, loans), [shelf, loans])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -441,6 +493,213 @@ export default function LibraryPage() {
                     </Button>
                   </div>
                 ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Physical TIE books ─────────────────────────────────────────────
+          The register is shared: a copy issued on a phone shows up here as out,
+          and a copy returned on a phone comes back to this shelf count. The
+          numbers below are derived from the loans, never stored beside them. */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {[
+          { label: "Titles on the register", value: String(totals.titles), note: `${totals.copies} copies owned` },
+          { label: "On the shelf", value: String(totals.available), note: "ready to issue" },
+          { label: "With learners", value: String(totals.borrowed), note: "not yet returned" },
+          { label: "Written off", value: String(totals.lost), note: "never coming back" },
+          {
+            label: "Unpaid book fines",
+            value: `TZS ${totals.finesOutstanding.toLocaleString("en-US")}`,
+            note: "held at clearance",
+          },
+        ].map((stat) => (
+          <Card key={stat.label}>
+            <CardContent className="p-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                {stat.label}
+              </p>
+              <p className="mt-1 font-headline text-2xl font-bold tabular-nums">{stat.value}</p>
+              <p className="text-xs text-muted-foreground">{stat.note}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Library className="h-4 w-4 text-primary" />
+              Physical TIE shelves
+            </CardTitle>
+            <CardDescription>
+              Stock registered from the phone. Codes and shelves are the school&apos;s own; a copy is
+              only counted as available when no learner is holding it and it was not written off.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="pl-9"
+                  placeholder="Search title, subject, code or shelf"
+                  value={shelfSearch}
+                  onChange={(e) => setShelfSearch(e.target.value)}
+                />
+              </div>
+              <select
+                aria-label="Filter the shelf"
+                value={shelfStatus}
+                onChange={(e) => setShelfStatus(e.target.value)}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="All">All titles</option>
+                <option value="On shelf">On the shelf</option>
+                <option value="All out">All copies out</option>
+              </select>
+            </div>
+
+            {booksLoading ? (
+              <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading the register...
+              </div>
+            ) : visibleShelf.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <BookMarked className="mb-2 h-8 w-8 text-muted-foreground/60" />
+                <p className="text-sm font-semibold">
+                  {shelf.length === 0 ? "No physical books registered yet" : "No titles match that filter"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {shelf.length === 0
+                    ? "Register TIE stock on the mobile app; it appears here on the next snapshot."
+                    : "Clear the search or switch the filter back to all titles."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {visibleShelf.map((book) => (
+                  <div key={book.id} className="flex items-start justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{book.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {book.subject} · {book.formLevel} · {book.code} · Shelf {book.shelf}
+                      </p>
+                      {book.lostCopies > 0 && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
+                          <AlertTriangle className="h-3 w-3" />
+                          {book.lostCopies} written off · TZS{" "}
+                          {(book.lostCopies * book.replacementCostTzs).toLocaleString("en-US")} chargeable
+                        </p>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <Badge variant={book.availableCopies > 0 ? "outline" : "destructive"}>
+                        {book.availableCopies}/{book.totalCopies} on shelf
+                      </Badge>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {book.borrowedCopies} out · TZS {book.replacementCostTzs.toLocaleString("en-US")} to replace
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <BookOpen className="h-4 w-4 text-primary" />
+              Loan ledger
+            </CardTitle>
+            <CardDescription>
+              One line per copy, newest first. A lost copy keeps its fine until the guardian settles it at
+              clearance.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="pl-9"
+                  placeholder="Search learner, class or copy code"
+                  value={ledgerSearch}
+                  onChange={(e) => setLedgerSearch(e.target.value)}
+                />
+              </div>
+              <select
+                aria-label="Filter the ledger"
+                value={ledgerStatus}
+                onChange={(e) => setLedgerStatus(e.target.value)}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="All">All loans</option>
+                <option value="Borrowed">Still out</option>
+                <option value="Returned">Returned</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+
+            {loansLoading ? (
+              <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading the ledger...
+              </div>
+            ) : visibleLoans.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <CheckCircle2 className="mb-2 h-8 w-8 text-muted-foreground/60" />
+                <p className="text-sm font-semibold">
+                  {loans.length === 0 ? "Nothing issued yet" : "No loans match that filter"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {loans.length === 0
+                    ? "Issue a TIE book from the mobile library and the loan appears here."
+                    : "Clear the search or switch back to all loans."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {visibleLoans.slice(0, 40).map((loan) => (
+                  <div key={loan.id} className="flex items-start justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{loan.learnerName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {loan.className || "Class not set"} · {loan.bookTitle} · {loan.copyCode}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Issued by {loan.issuedBy || "unknown"}
+                        {loan.dueDateLabel ? ` · due ${loan.dueDateLabel}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <Badge
+                        variant={
+                          loan.status === "Lost"
+                            ? "destructive"
+                            : loan.status === "Returned"
+                              ? "secondary"
+                              : "outline"
+                        }
+                      >
+                        {loan.status}
+                      </Badge>
+                      {loan.fineTzs > 0 && (
+                        <p className="mt-1 text-[11px] font-semibold tabular-nums">
+                          TZS {loan.fineTzs.toLocaleString("en-US")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {visibleLoans.length > 40 && (
+                  <p className="py-3 text-xs text-muted-foreground">
+                    Showing the 40 most recent of {visibleLoans.length} loans — narrow the search to see the rest.
+                  </p>
+                )}
               </div>
             )}
           </CardContent>
