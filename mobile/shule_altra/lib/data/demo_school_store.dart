@@ -3374,9 +3374,12 @@ class SchoolWorkspace extends ChangeNotifier {
     final repo = _liveRepo;
     if (repo == null) return;
     unawaited(
+      // issueBookLoan answers whether the register accepted the copy, so the
+      // error path has to answer too instead of ending silently.
       repo.issueBookLoan(loan, actorUid: _activeStaff.uid).catchError((Object error) {
         _lastSyncError = 'Could not issue the book on the school register ($error).';
         notifyListeners();
+        return false;
       }),
     );
   }
@@ -3424,7 +3427,9 @@ class SchoolWorkspace extends ChangeNotifier {
         : '${book.code}-0${book.borrowedCopies + 1}';
     // One document per copy: reissuing the same copy cannot leave two live
     // loans for it, because the id is the copy, not the moment it was issued.
-    final loanId = '$bookId__$copy';
+    // The separator is written with ${'$'} escapes only because Dart would read
+    // a bare $bookId__ as one identifier.
+    final loanId = '${bookId}__$copy';
     if (_bookLoans.any((l) => l.id == loanId && l.status != 'Returned')) return false;
     final loan = BookLoan(
       id: loanId,

@@ -1361,6 +1361,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
         {'field': 'totalCopies', 'before': null, 'after': book.totalCopies},
       ],
       severity: 'info',
+    summary: 'Registered ${book.totalCopies} copies of ${book.title} on shelf ${book.shelf}.',
     );
   }
 
@@ -1392,6 +1393,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
           {'field': 'copyCode', 'before': null, 'after': loan.copyCode},
         ],
         severity: 'info',
+      summary: 'Issued copy ${loan.copyCode} of ${loan.bookTitle} to ${loan.learnerName}.',
       );
     }
     return issued;
@@ -1415,6 +1417,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
         {'field': 'status', 'before': 'Borrowed', 'after': 'Returned'},
       ],
       severity: 'info',
+    summary: 'Returned a book loan; the copy is back on the shelf.',
     );
   }
 
@@ -1447,6 +1450,7 @@ class FirestoreSchoolRepository implements SchoolRepository {
         {'field': 'status', 'before': 'Borrowed', 'after': 'Lost'},
       ],
       severity: 'warning',
+    summary: 'Wrote off a loan as lost; the replacement cost is charged as a fine.',
     );
   }
 

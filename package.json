@@ -77,6 +77,7 @@
     "demo:smoke:staff-access": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/staff-access.ts",
     "demo:smoke:payment-channels": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/payment-channels.ts",
     "demo:smoke:master-timetable": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/master-timetable.ts",
+    "demo:smoke:library": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/library-register.ts",
     "demo:smoke:session-revalidation": "tsx --tsconfig tsconfig.json scripts/demo-smoke/session-revalidation.ts",
     "demo:smoke:expense-report": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/expense-report.ts",
     "test:ai-security": "tsx --tsconfig tsconfig.json scripts/demo-smoke/ai-security.ts"
