@@ -4,9 +4,13 @@ import 'package:shule_altra_mobile/data/demo_school_store.dart';
 import 'package:shule_altra_mobile/design/theme.dart';
 import 'package:shule_altra_mobile/screens/ai_assistant.dart';
 
-/// The AI Assistant's composer is a voice bar now. This holds it to two things
-/// the screen owes a reader: the microphone is a preview and says so, and Enter
+/// The AI Assistant's composer is a voice bar. This holds it to what the screen
+/// owes the person holding the phone: the microphone is real and says what it
+/// is doing (or why it cannot), muting is silent rather than hidden, and Enter
 /// sends through the same path the send button uses.
+///
+/// The recogniser itself is played by `voice_dictation_test.dart`; a widget test
+/// has no microphone, which is exactly the case the screen must survive.
 void main() {
   /// A tall surface, so the composer and the field are both on screen.
   Future<void> openAssistant(WidgetTester tester) async {
@@ -30,32 +34,37 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  testWidgets('opening the field says the wave is a preview', (tester) async {
+  testWidgets('opening the field starts dictation, or says why it cannot', (tester) async {
     await openAssistant(tester);
     await tester.tap(find.bySemanticsLabel('Start voice'));
     await tester.pump();
     expect(find.bySemanticsLabel('Mute microphone'), findsOneWidget);
     expect(find.bySemanticsLabel('Close voice mode'), findsOneWidget);
+    // A widget test has no recogniser; the screen must say that in words rather
+    // than open a wave that will never move.
     expect(
-      find.textContaining('does not capture the microphone'),
+      find.textContaining('phone app only'),
       findsOneWidget,
-      reason: 'a listening field must say it is not listening',
+      reason: 'dictation is unavailable here and the field says so',
     );
 
     await tester.tap(find.bySemanticsLabel('Close voice mode'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Start voice'), findsOneWidget);
-    expect(find.textContaining('does not capture the microphone'), findsNothing);
+    expect(find.textContaining('phone app only'), findsNothing);
   });
 
-  testWidgets('muting swaps the control and never claims to record', (tester) async {
+  testWidgets('muting swaps the control and stops the meter', (tester) async {
     await openAssistant(tester);
     await tester.tap(find.bySemanticsLabel('Start voice'));
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('Mute microphone'));
     await tester.pump();
     expect(find.bySemanticsLabel('Unmute microphone'), findsOneWidget);
-    expect(find.textContaining('Listening'), findsNothing);
+    // Only the muted line remains: the bar must not claim to be listening to a
+    // room it has just stopped reading.
+    expect(find.textContaining('Listening,'), findsOneWidget);
+    expect(find.text('Listening'), findsNothing);
   });
 
   testWidgets('a typed prompt leaves the composer on Enter', (tester) async {

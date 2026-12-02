@@ -90,6 +90,9 @@ class VoiceDictation {
       throw VoiceDictationException(VoiceDictationUnavailable.notOnThisPlatform);
     }
     if (_listening) return;
+    // Registered before the call: a recogniser on a fast phone can emit its
+    // first level or even its first word before `start` returns, and a channel
+    // with no handler drops those frames silently.
     _channel.setMethodCallHandler(_handle);
     try {
       await _channel.invokeMethod<void>('start', <String, Object?>{'localeId': localeId});
@@ -107,14 +110,19 @@ class VoiceDictation {
   }
 
   Future<void> stop() async {
-    if (!_listening) return;
+    // Always tell the platform, even after it reported its own end: the Kotlin
+    // bridge releases the recogniser and the microphone on this call.
     _listening = false;
     _level = 0;
     try {
       await _channel.invokeMethod<void>('stop');
-    } catch (_) {
+    } on PlatformException catch (_) {
       // Stopping a session the platform already ended is not a failure; the
       // meter is cleared so a stale reading cannot keep the wave moving.
+      _level = 0;
+    } on MissingPluginException catch (_) {
+      // No bridge in this build: nothing to release, and the next start will
+      // report the missing recogniser by name.
       _level = 0;
     } finally {
       _channel.setMethodCallHandler(null);

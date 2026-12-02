@@ -73,8 +73,10 @@ void main() {
       expect(done, 'how many learners are boarding');
       expect(dictation.isListening, isFalse);
 
+      // Stopping after the recogniser already finished must still tell the
+      // phone to release the microphone, or the next session finds it busy.
       await dictation.stop();
-      expect(platform.calls, contains('stop'));
+      expect(platform.calls.where((call) => call == 'stop'), isNotEmpty);
     });
 
     test('a missing recogniser is reported, never a silent open', () async {
