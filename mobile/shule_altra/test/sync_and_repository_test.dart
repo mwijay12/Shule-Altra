@@ -702,6 +702,39 @@ void main() {
       expect(repo.subscribedStreams, contains('physical_books'));
       expect(repo.subscribedStreams, contains('book_loans'));
 
+      // Live mode shows the school's register, never the seeded demo shelf, so
+      // the first snapshots replace whatever the demo had on it.
+      const learner = Learner(
+        id: 'ALT-2026-001',
+        name: 'EDWARD CASTRO KILONZO',
+        className: 'Form 1',
+        status: 'Active',
+        guardianName: 'GODFREY SHAYO',
+        guardianPhone: '+255 7834 830 493',
+        guardianEmail: '',
+        balance: 0,
+        type: 'Day',
+      );
+      repo.physicalBooksCtrl.add(const []);
+      repo.bookLoansCtrl.add(const []);
+      repo.studentsCtrl.add(const [
+        StudentRecord(
+          learner: learner,
+          extra: LearnerExtra(
+            expectedFee: 450000,
+            arrears: 0,
+            totalPaid: 450000,
+            conductPoints: 80,
+            hostel: '',
+            route: '',
+            lastAttendanceUpdate: '',
+            gender: 'Male',
+          ),
+        ),
+      ]);
+      await pumpEventQueue();
+      expect(workspace.bookLoans, isEmpty, reason: 'the demo shelf is replaced, not merged');
+
       // A book registered on the phone must reach the shared register, or the
       // web library has nothing to show and the clearance page cannot see it.
       final book = workspace.registerPhysicalBook(
@@ -723,7 +756,7 @@ void main() {
       expect(book.code, 'TIE-BIO-F4', reason: 'codes are compared upper-case everywhere');
       expect(book.availableCopies, 3);
 
-      final learner = workspace.learners.first;
+      expect(workspace.learners.single.id, learner.id);
       expect(
         workspace.borrowPhysicalBook(
           bookId: book.id,
@@ -748,7 +781,17 @@ void main() {
       expect(
         workspace.borrowPhysicalBook(
           bookId: book.id,
-          learner: workspace.learners[1],
+          learner: const Learner(
+            id: 'ALT-2026-002',
+            name: 'AMINA HASSAN MWINYI',
+            className: 'Form 1',
+            status: 'Active',
+            guardianName: 'HASSAN MWINYI',
+            guardianPhone: '+255 712 000 000',
+            guardianEmail: '',
+            balance: 0,
+            type: 'Day',
+          ),
           copyCode: 'TIE-BIO-F4-01',
           dueDateLabel: 'End of Term',
         ),
