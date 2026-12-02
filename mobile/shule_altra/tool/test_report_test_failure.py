@@ -25,13 +25,21 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(len(report(["all good"])), 1)
 
     def test_a_long_log_is_split_into_annotations_github_will_keep(self) -> None:
-        lines = [f"line {i} " + "x" * 80 for i in range(200)]
+        # Long enough that the tail alone is several chunks; every annotation
+        # must stay well under the command-length limit GitHub applies.
+        lines = [f"line {i} " + "x" * 80 for i in range(2000)]
         commands = report(lines)
         self.assertGreater(len(commands), 3)
-        # Escaping can expand text; every annotation must stay well under the
-        # command-length limit GitHub applies.
         for command in commands:
             self.assertLess(len(command), 6_000)
+
+    def test_the_tail_of_the_log_is_reported_not_the_head(self) -> None:
+        # Flutter puts the summary at the end; a report that sends the first
+        # chunks tells the reader about tests that passed.
+        lines = [f"line {i} " + "x" * 80 for i in range(2000)]
+        lines.append("00:30 +9 -1: Some tests failed.")
+        joined = "\n".join(report(lines))
+        self.assertIn("Some tests failed", joined)
 
 
 if __name__ == "__main__":

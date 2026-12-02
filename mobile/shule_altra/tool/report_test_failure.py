@@ -16,7 +16,7 @@ from pathlib import Path
 # GitHub silently drops an annotation whose message is too long, so the log is
 # split well below that limit. A dropped annotation is worse than none: it looks
 # like the failure was never reported.
-CHUNK = 3_500
+CHUNK = 5_000
 
 
 def escape(text: str) -> str:
@@ -42,7 +42,18 @@ def failures(lines: list[str]) -> list[str]:
                 detail.append(text)
             elif detail[-1].startswith(("Expected:", "Actual:", "Which:")) and text:
                 break
-        out.append("::error::" + escape(" | ".join(detail))[:900])
+        # Flutter prints an uncaught exception *above* the line that names the
+        # test, so the cause is behind the name. Walk back to the exception
+        # header rather than trusting the reader to find it elsewhere.
+        header = -1
+        for back in range(index - 1, max(-1, index - 120), -1):
+            if "EXCEPTION CAUGHT" in lines[back] or "The following" in lines[back]:
+                header = back
+                break
+        if header >= 0:
+            cause = [text.strip() for text in lines[header : index] if text.strip()]
+            detail = cause[-18:] + detail
+        out.append("::error::" + escape(" | ".join(detail))[:1400])
         if len(out) >= 25:
             break
     return out
@@ -55,7 +66,7 @@ def report(lines: list[str]) -> list[str]:
     # the answers; the head is a list of tests that passed.
     body = "\n".join(lines)
     chunks = [body[start : start + CHUNK] for start in range(0, len(body), CHUNK)]
-    for chunk in chunks[-4:]:
+    for chunk in chunks[-6:]:
         out.append("::error::" + escape(chunk))
     return out
 
