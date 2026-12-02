@@ -22,7 +22,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: AiAssistantScreen(workspace: SchoolWorkspace(), embedded: true),
+        // The bar respects reduce-motion by painting one still crest, so this
+        // suite holds the screen still: a running ticker under the test binding
+        // is a timing artifact, not a behaviour anyone can see on a phone.
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(1080, 2400), disableAnimations: true),
+          child: AiAssistantScreen(workspace: SchoolWorkspace(), embedded: true),
+        ),
       ),
     );
     await tester.pumpAndSettle();
