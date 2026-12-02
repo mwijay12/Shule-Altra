@@ -16,6 +16,7 @@ import {
   table,
   text,
 } from '@/lib/pdf/kit';
+import { paymentChannelsFromIdentity, describePaymentChannel, type PaymentChannel } from '@/lib/payments/channels';
 
 export interface StatementStudent {
   id: string;
@@ -51,8 +52,18 @@ function dateOf(value: any): Date | null {
 export async function buildFeeStatement(
   student: StatementStudent,
   transactions: StatementTransaction[],
-  options: { term?: string; academicYear?: string } = {}
+  options: {
+    term?: string;
+    academicYear?: string;
+    /**
+     * The school's `config/identity` document. When it carries paymentChannels
+     * the statement prints the real Lipa Namba / bank accounts a parent pays
+     * into, instead of the generic "quote the control number" advice.
+     */
+    identity?: unknown;
+  } = {}
 ): Promise<Uint8Array> {
+  const channels: PaymentChannel[] | null = paymentChannelsFromIdentity(options.identity);
   const term = options.term ?? 'Term 2';
   const year = options.academicYear ?? '2026';
   const rows = [...transactions].sort((a, b) => {
@@ -152,11 +163,27 @@ export async function buildFeeStatement(
     'Payments should quote the learner admission number and the control number shown on the fee bill.',
     'Any discrepancy must be reported to the bursar within 14 days of the issue date below.',
   ];
+
   lines.forEach((line) => {
     text(ctx, `• ${line}`, ctx.margin, ctx.cursorY, { size: 7.8, color: COLORS.ink, maxWidth: ctx.width - ctx.margin * 2 });
     ctx.cursorY -= 12;
   });
   ctx.cursorY -= 8;
+
+  // The school's own collection accounts, when it has configured them. Printed
+  // after the generic advice so "pay here" is the last thing the parent reads.
+  if (channels) {
+    sectionTitle(ctx, 'Where to pay');
+    channels.forEach((channel) => {
+      text(ctx, `• ${describePaymentChannel(channel)}`, ctx.margin, ctx.cursorY, {
+        size: 7.8,
+        color: COLORS.ink,
+        maxWidth: ctx.width - ctx.margin * 2,
+      });
+      ctx.cursorY -= 12;
+    });
+    ctx.cursorY -= 8;
+  }
 
   signatureRow(ctx, [
     { role: 'Bursar', name: 'J. Mwakalinga' },
@@ -170,7 +197,7 @@ export async function buildFeeStatement(
 export async function downloadFeeStatement(
   student: StatementStudent,
   transactions: StatementTransaction[],
-  options?: { term?: string; academicYear?: string }
+  options?: { term?: string; academicYear?: string; identity?: unknown }
 ) {
   const bytes = await buildFeeStatement(student, transactions, options);
   const safeName = student.name.replace(/[^A-Za-z0-9]+/g, '-');

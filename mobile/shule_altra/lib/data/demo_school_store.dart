@@ -25,6 +25,120 @@ import 'school_repository.dart';
 
 enum SyncStatus { demo, synced, syncing, offline, error }
 
+/// One way this school is paid: a Lipa Namba, a bank account, a wallet, or a
+/// ClickPesa merchant.
+///
+/// Parsed by [parsePaymentChannels] from `config/identity.paymentChannels`, the
+/// same array the web fee statement prints. The two platforms cannot share code,
+/// so both implement these rules and both are tested against the same fixture
+/// (`scripts/demo-smoke/payment-channels.ts` and
+/// `test/payment_channels_test.dart`): a row is printed only when it is payable
+/// *and* names its holder, because a wrong account number on a statement is
+/// worse than a missing one — a parent will pay into it.
+@immutable
+class PaymentChannel {
+  const PaymentChannel({
+    required this.kind,
+    required this.label,
+    required this.number,
+    required this.accountName,
+    this.merchantId = '',
+  });
+
+  final String kind;
+  final String label;
+  final String number;
+  final String accountName;
+  final String merchantId;
+
+  /// "[Lipa Namba] 5512345 · SHULE ALTRA", the line a PDF prints.
+  String get printable {
+    final parts = <String>[label];
+    if (number.isNotEmpty) parts.add(number);
+    if (merchantId.isNotEmpty && number.isEmpty) parts.add('merchant $merchantId');
+    if (accountName.isNotEmpty) parts.add(accountName);
+    return parts.join(' · ');
+  }
+}
+
+const List<String> kPaymentChannelKinds = <String>[
+  'LIPA_NAMBA',
+  'CRDB',
+  'NMB',
+  'NBC',
+  'TIGO_PESA',
+  'AIRTEL_MONEY',
+  'CLICKPESA',
+  'OTHER',
+];
+
+const Map<String, String> kPaymentChannelLabels = <String, String>{
+  'LIPA_NAMBA': 'Lipa Namba',
+  'CRDB': 'CRDB Bank',
+  'NMB': 'NMB Bank',
+  'NBC': 'NBC Bank',
+  'TIGO_PESA': 'Mixx by Yas',
+  'AIRTEL_MONEY': 'Airtel Money',
+  'CLICKPESA': 'ClickPesa',
+  'OTHER': 'Other',
+};
+
+const int kMaxPaymentNumber = 40;
+const int kMaxPaymentHolder = 80;
+
+/// Mirrors `normalisePaymentChannels` in `src/lib/payments/channels.ts`.
+List<PaymentChannel> parsePaymentChannels(Object? raw) {
+  if (raw is! List) return const <PaymentChannel>[];
+  final seen = <String>{};
+  final out = <PaymentChannel>[];
+
+  String text(Object? value) => value is String ? value.trim() : '';
+
+  for (final entry in raw) {
+    if (entry is! Map) continue;
+    final row = entry;
+
+    final declared = text(row['kind']).toUpperCase();
+    var kind = kPaymentChannelKinds.contains(declared) ? declared : '';
+    if (kind.isEmpty) {
+      // A label with no kind is still recognisable: "M-Pesa Lipa Namba".
+      final fromLabel = text(row['label']).toUpperCase().replaceAll(RegExp(r'[\s-]+'), '_');
+      kind = kPaymentChannelKinds.contains(fromLabel) ? fromLabel : 'OTHER';
+    }
+
+    final number = text(row['number']).isNotEmpty
+        ? text(row['number'])
+        : (text(row['accountNumber']).isNotEmpty
+            ? text(row['accountNumber'])
+            : text(row['lipaNamba']));
+    final merchantId = text(row['merchantId']);
+    final accountName = text(row['accountName']).isNotEmpty
+        ? text(row['accountName'])
+        : (text(row['holder']).isNotEmpty ? text(row['holder']) : text(row['name']));
+    final label = text(row['label']).isNotEmpty
+        ? text(row['label'])
+        : (kPaymentChannelLabels[kind] ?? 'Other');
+
+    if (number.length > kMaxPaymentNumber) continue;
+    if (accountName.length > kMaxPaymentHolder) continue;
+    if (number.isEmpty && merchantId.isEmpty) continue;
+    if (accountName.isEmpty) continue;
+
+    final key = '$kind|$number|$merchantId|$accountName';
+    if (!seen.add(key)) continue;
+
+    out.add(PaymentChannel(
+      kind: kind,
+      label: label,
+      number: number,
+      accountName: accountName,
+      merchantId: merchantId,
+    ));
+  }
+
+  return out;
+}
+
 @immutable
 class SchoolIdentity {
   const SchoolIdentity({
@@ -38,6 +152,7 @@ class SchoolIdentity {
     required this.contactPhone,
     required this.centerId,
     this.logo = '',
+    this.paymentChannels = const <PaymentChannel>[],
   });
 
   final String name;
@@ -50,6 +165,11 @@ class SchoolIdentity {
   final String contactPhone;
   final String centerId;
   final String logo;
+
+  /// Where parents actually send money. Empty when the school has configured
+  /// none, in which case statements keep their generic wording rather than
+  /// inventing an account number.
+  final List<PaymentChannel> paymentChannels;
 
   static const fallback = SchoolIdentity(
     name: 'SHULE ALTRA',
@@ -88,6 +208,7 @@ class SchoolIdentity {
       contactPhone: text('contactPhone', fallback.contactPhone),
       centerId: text('centerId', fallback.centerId),
       logo: data['logo'] is String ? (data['logo'] as String).trim() : '',
+      paymentChannels: parsePaymentChannels(data['paymentChannels']),
     );
   }
 }

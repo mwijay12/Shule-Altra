@@ -864,6 +864,20 @@ abstract final class ShulePdfService {
     return doc.save();
   }
 
+  /// "M-Pesa Lipa Namba · 5512345 · SHULE ALTRA" — or the merchant id when the
+  /// channel has no account number. Same order as `describePaymentChannel` on
+  /// web, so both statements read alike.
+  static String _paymentChannelLine(PaymentChannel channel) {
+    final parts = <String>[channel.label];
+    if (channel.number.isNotEmpty) {
+      parts.add(channel.number);
+    } else if (channel.merchantId.isNotEmpty) {
+      parts.add('merchant ${channel.merchantId}');
+    }
+    if (channel.accountName.isNotEmpty) parts.add(channel.accountName);
+    return parts.join(' · ');
+  }
+
   /// 3. Official Fee Statement PDF — full-bleed website format.
   static Future<Uint8List> buildFeeStatementPdf({
     required Learner learner,
@@ -952,6 +966,43 @@ abstract final class ShulePdfService {
                     formatTzs(tx.amount),
                   ],
               ],
+            ),
+          // The school's own collection accounts, when it has configured them
+          // in Settings. Printed after the receipts so "pay here" is the last
+          // thing a guardian reads on the page.
+          if (activeIdentity.paymentChannels.isNotEmpty)
+            _padded(
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle('Where to Pay'),
+                  pw.Container(
+                    width: double.infinity,
+                    padding: const pw.EdgeInsets.all(10),
+                    decoration: pw.BoxDecoration(
+                      color: _soft,
+                      border: pw.Border.all(color: _line, width: 0.5),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        for (final channel in activeIdentity.paymentChannels)
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.only(bottom: 3),
+                            child: pw.Text(
+                              _paymentChannelLine(channel),
+                              style: pw.TextStyle(
+                                color: _ink,
+                                fontSize: 8.5,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           _padded(_signatureRow(const ['School Bursar', 'Accounts Officer', 'Head Master'])),
         ],

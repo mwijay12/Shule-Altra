@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast"
 import { useFirestore, useDoc, useMemoFirebase } from "@/firebase"
 import { doc, setDoc } from "firebase/firestore"
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { PaymentChannelsEditor } from "@/components/settings/payment-channels"
+import { normalisePaymentChannels, type PaymentChannel } from "@/lib/payments/channels"
 import { useIntegrations } from "@/hooks/use-integrations"
 import { useAuth } from "@/hooks/use-auth"
 import { cn } from "@/lib/utils"
@@ -85,6 +87,8 @@ export default function SettingsPage() {
     tiers: [...O_LEVEL_CLASSES] as string[],
     logo: "",
     demoMode: false,
+    // Collection accounts, printed on the fee statement for both surfaces.
+    paymentChannels: [] as PaymentChannel[],
   })
 
   const [n8nUrl, setN8nUrl] = useState("")
@@ -104,6 +108,9 @@ export default function SettingsPage() {
         tiers: [...classOptions(identity.tiers, { oLevelOnly: DEMO_MODE })],
         logo: identity.logo || "",
         demoMode: identity.demoMode || false,
+        // Rows without a holder are dropped by the normaliser, so the editor
+        // opens with only what a fee statement would actually print.
+        paymentChannels: normalisePaymentChannels(identity.paymentChannels),
       })
     }
   }, [identity])
@@ -229,6 +236,19 @@ export default function SettingsPage() {
                   <Label className="text-[12px] font-semibold text-muted-foreground ml-1">NECTA Center Number</Label>
                   <Input value={formState.centerId} onChange={(e) => setFormState({...formState, centerId: e.target.value.toUpperCase()})} className="rounded-xl h-12 bg-muted/20 border-none font-mono font-semibold text-primary shadow-inner px-5" />
                 </div>
+              </div>
+
+              <div className="space-y-3 border-t pt-8">
+                <div>
+                  <h3 className="text-sm font-semibold">Collection accounts</h3>
+                  <p className="text-[13px] font-bold text-muted-foreground">
+                    Where parents actually send money. Printed on the fee statement on web and read by the mobile app from the same document.
+                  </p>
+                </div>
+                <PaymentChannelsEditor
+                  value={formState.paymentChannels}
+                  onChange={(paymentChannels) => setFormState((current) => ({ ...current, paymentChannels }))}
+                />
               </div>
             </CardContent>
           </Card>

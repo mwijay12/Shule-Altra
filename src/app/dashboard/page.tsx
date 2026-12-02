@@ -8,7 +8,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { collection, orderBy, query } from 'firebase/firestore';
+import { collection, doc, orderBy, query } from 'firebase/firestore';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
@@ -25,7 +25,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { KpiCard } from '@/components/admin/kpi-card';
@@ -163,6 +163,14 @@ export default function CommandDeckPage() {
     return 'Good evening';
   }, [locale]);
 
+  // The school's own Lipa Namba / bank accounts, read from the same identity
+  // document mobile's `watchIdentity()` subscribes to.
+  const identityRef = useMemoFirebase(
+    () => doc(db, 'schools', 'school-001', 'config', 'identity'),
+    [db]
+  );
+  const { data: identity } = useDoc(identityRef);
+
   const handleStatement = React.useCallback(
     async (item: FollowUpItem) => {
       const student = learners.find((learner) => learner.id === item.id);
@@ -171,6 +179,7 @@ export default function CommandDeckPage() {
         await downloadFeeStatement(student, ledger.filter((row) => row.studentId === item.id), {
           term: 'Term 2',
           academicYear: '2026',
+          identity,
         });
         toast({ title: 'Fee statement ready', description: `${item.name} · vector PDF` });
       } catch (error) {
@@ -181,7 +190,7 @@ export default function CommandDeckPage() {
         });
       }
     },
-    [learners, ledger, toast]
+    [learners, ledger, toast, identity]
   );
 
   const handleIdCards = React.useCallback(async () => {
