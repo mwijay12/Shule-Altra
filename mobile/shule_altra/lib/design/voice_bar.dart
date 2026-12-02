@@ -513,7 +513,6 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final showError = widget.error ?? _submitError;
-    final canSend = _controller.text.trim().isNotEmpty && !_pending;
     final muted = widget.muted;
     final status = switch (_state) {
       VoiceBarState.listening => muted ? 'Listening, microphone muted' : 'Listening',
@@ -664,18 +663,27 @@ class _VoiceBarState extends State<VoiceBar> with SingleTickerProviderStateMixin
                         height: kMinTapTarget,
                         width: kMinTapTarget,
                         child: Material(
-                          color: canSend ? _ink : _tokens.mutedSurface,
+                          color: _controller.text.trim().isEmpty
+                              ? _tokens.mutedSurface
+                              : _ink,
                           shape: const CircleBorder(),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: canSend ? _submit : null,
+                            // Always tappable: the field's text reaches `_submit`
+                            // before the frame that would enable the button, so
+                            // gating the tap on the last build made a quick tap
+                            // after typing do nothing at all. `_submit` refuses
+                            // an empty prompt itself.
+                            onTap: _submit,
                             child: Icon(
                               // The same glyph the assistant used before the bar
                               // existed, so a person (and a test) that looks for
                               // the send button finds the one that sends.
                               Icons.send_rounded,
                               size: 18,
-                              color: canSend ? _tokens.onBrand : _tokens.inkMuted,
+                              color: _controller.text.trim().isEmpty
+                                  ? _tokens.inkMuted
+                                  : _tokens.onBrand,
                             ),
                           ),
                         ),

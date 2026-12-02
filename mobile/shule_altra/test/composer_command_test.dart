@@ -60,23 +60,10 @@ void main() {
     // which leaves a question and a long timetable answer in the transcript.
     await tester.tap(find.text('Monday Timetable'));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('DIAG after chip -> ${visibleText(tester)}');
-
     await tester.enterText(find.byType(TextField), 'Add Physics on Monday at 15:15');
     await tester.pump();
-    // ignore: avoid_print
-    print('DIAG field before tap -> ${tester.widget<TextField>(find.byType(TextField)).controller?.text}');
-    // ignore: avoid_print
-    print('DIAG send rect -> ${tester.getRect(find.byIcon(Icons.send_rounded))}');
-    // ignore: avoid_print
-    print('DIAG focus -> ${tester.binding.focusManager.primaryFocus}');
-
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
-
-    // ignore: avoid_print
-    print('DIAG after send -> ${visibleText(tester)}');
 
     expect(
       find.textContaining('Added "Physics" to Monday timetable at 15:15'),
