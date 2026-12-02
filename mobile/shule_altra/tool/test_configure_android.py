@@ -30,6 +30,7 @@ class AndroidConfigurationTest(unittest.TestCase):
         self.assertIn('minSdk = 23', gradle)
         self.assertIn('ndkVersion = "27.0.12077973"', gradle)
         self.assertIn('isCoreLibraryDesugaringEnabled = true', gradle)
+        self.assertIn('SHULE_ANDROID_DEBUG_KEYSTORE', gradle)
         self.assertIn('coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")', gradle)
         self.assertIn('android.permission.INTERNET', manifest)
         self.assertIn('android.permission.POST_NOTIFICATIONS', manifest)

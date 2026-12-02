@@ -30,6 +30,19 @@ DESUGARING_DEP = """dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }"""
 
+SHARED_DEBUG_SIGNING_BLOCK = """android {
+    signingConfigs {
+        getByName("debug") {
+            val sharedKeystore = System.getenv("SHULE_ANDROID_DEBUG_KEYSTORE")
+            if (!sharedKeystore.isNullOrBlank()) {
+                storeFile = file(sharedKeystore)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }"""
+
 
 def replace_once(text: str, old: str, new: str) -> str:
     if text.count(new) == 1 and text.count(old) == (1 if old in new else 0):
@@ -55,6 +68,9 @@ def configure(gradle: str, manifest: str) -> tuple[str, str]:
                 break
         else:
             raise ValueError('Unexpected Android template; targetCompatibility not found for desugaring.')
+
+    if 'SHULE_ANDROID_DEBUG_KEYSTORE' not in gradle:
+        gradle = replace_once(gradle, 'android {', SHARED_DEBUG_SIGNING_BLOCK)
 
     if 'coreLibraryDesugaring(' not in gradle and 'flutter {' in gradle:
         gradle = gradle.rstrip() + '\n\n' + DESUGARING_DEP + '\n'

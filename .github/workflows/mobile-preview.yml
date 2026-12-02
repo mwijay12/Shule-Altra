@@ -98,10 +98,11 @@ jobs:
           fi
 
       # When ANDROID_DEBUG_KEYSTORE_BASE64 is configured as a repository secret,
-      # restore that shared debug keystore so CI APKs carry the same registered
-      # SHA-1/SHA-256 fingerprint as local builds (enabling Google Sign-In and
-      # in-place updates on test devices). Otherwise Gradle falls back to a
-      # runner-local throwaway debug keystore.
+      # restore that shared debug keystore and point Gradle's debug signingConfig
+      # directly at it via SHULE_ANDROID_DEBUG_KEYSTORE so CI APKs carry the same
+      # registered SHA-1/SHA-256 fingerprint as local builds (enabling Google
+      # Sign-In and in-place updates on test devices). Otherwise Gradle falls back
+      # to a runner-local throwaway debug keystore.
       - name: Restore shared Android debug keystore (optional)
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
@@ -110,23 +111,19 @@ jobs:
             echo "::notice::ANDROID_DEBUG_KEYSTORE_BASE64 is not set; signing with an ephemeral runner debug key (Google Sign-In requires a registered SHA-1)."
             exit 0
           fi
-          keystore_dir="${ANDROID_USER_HOME:-$HOME/.android}"
-          mkdir -p "$keystore_dir"
-          printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64}" | tr -d '\r\n\t ' | base64 --decode > "$keystore_dir/debug.keystore"
-          chmod 600 "$keystore_dir/debug.keystore"
+          ks_path="${RUNNER_TEMP}/shule-shared-debug.keystore"
+          printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64}" | tr -d '\r\n\t ' | base64 --decode > "$ks_path"
+          chmod 600 "$ks_path"
           keytool -list -v \
-            -keystore "$keystore_dir/debug.keystore" \
+            -keystore "$ks_path" \
             -alias androiddebugkey \
             -storepass android \
             -keypass android > "$RUNNER_TEMP/keystore-info.txt"
           sha1="$(grep -m1 'SHA1:' "$RUNNER_TEMP/keystore-info.txt" | sed 's/^[[:space:]]*//')"
           rm -f "$RUNNER_TEMP/keystore-info.txt"
-          if [ "$keystore_dir" != "$HOME/.android" ]; then
-            mkdir -p "$HOME/.android"
-            cp "$keystore_dir/debug.keystore" "$HOME/.android/debug.keystore"
-            chmod 600 "$HOME/.android/debug.keystore"
-          fi
-          echo "Restored shared Android debug keystore ($sha1); Google Sign-In and in-place updates enabled."
+          echo "SHULE_ANDROID_DEBUG_KEYSTORE=${ks_path}" >> "$GITHUB_ENV"
+          echo "EXPECTED_APK_SHA1=${sha1}" >> "$GITHUB_ENV"
+          echo "::notice::Restored shared Android debug keystore (${sha1}); Google Sign-In and in-place updates enabled."
 
       - name: Build debug APK (prototype only)
         env:
@@ -196,14 +193,20 @@ jobs:
           if [ "${#define_args[@]}" -eq 0 ]; then
             echo "::warning::No FIREBASE_* secrets reached this build. The APK can only open the sample preview: the credential screen will answer 'Firebase is not configured'."
           else
-            echo "Baked in ${#define_args[@]} --dart-define value(s); live Firebase sign-in is available."
+            echo "::notice::Baked in ${#define_args[@]} --dart-define value(s); live Firebase sign-in is available."
           fi
           flutter build apk --debug --split-per-abi "${define_args[@]}"
           # A release build is AOT-compiled, an order of magnitude smaller and
-          # opens far faster than debug. It is signed with the throwaway debug key
-          # because this pilot has no release keystore, which makes it fine to
-          # install and look at and unfit to distribute.
+          # opens far faster than debug. It is signed with the shared debug key
+          # when ANDROID_DEBUG_KEYSTORE_BASE64 is configured, or a throwaway key
+          # otherwise.
           flutter build apk --release --split-per-abi "${define_args[@]}"
+          apk_sha1="$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep -m1 'SHA1:' | sed 's/^[[:space:]]*//')"
+          echo "::notice::Verified arm64 release APK signature (${apk_sha1})"
+          if [ -n "${EXPECTED_APK_SHA1:-}" ] && [ "$apk_sha1" != "$EXPECTED_APK_SHA1" ]; then
+            echo "::error::APK signature mismatch! Expected ${EXPECTED_APK_SHA1}, got ${apk_sha1}"
+            exit 1
+          fi
 
       - name: Upload debug prototype
         uses: actions/upload-artifact@v4
