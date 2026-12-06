@@ -236,14 +236,14 @@ export function testRecipients(env: Env = process.env): { enabled: boolean; list
 /* -------------------------------------------------------------------------- */
 
 /**
- * The demo register is invented: `e.mushi@parents.mnyerere.sc.tz` is a name,
+ * The demo register is invented: `e.mushi@parents.shulealtra.sc.tz` is a name,
  * not a mailbox. Pointing a live Gmail account at 97 of those would earn a
  * bounce for every message and a reputation that takes weeks to repair.
  *
  * So live delivery refuses demo addresses unless the operator says, in as many
  * words, that they mean it. The dry run and the previews are untouched.
  */
-const DEMO_DOMAINS = ['parents.mnyerere.sc.tz', 'shule.pro', 'example.co.tz', 'example.com']
+const DEMO_DOMAINS = ['parents.shulealtra.sc.tz', 'shulealtra.sc.tz', 'shule.pro', 'example.co.tz', 'example.com']
 
 export function demoDeliveryBlocked(env: Env = process.env): boolean {
   const optedIn = clean(env.EMAIL_ALLOW_DEMO_DELIVERY).toLowerCase() === 'true'

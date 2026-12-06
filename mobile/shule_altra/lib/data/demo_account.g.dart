@@ -29,5 +29,5 @@ class DemoAccount {
   static const String schoolId = 'school-001';
 
   /// The school's name, as the website writes it.
-  static const String schoolName = 'Mwalimu Nyerere Secondary School';
+  static const String schoolName = 'Shule Altra Secondary School';
 }

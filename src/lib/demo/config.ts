@@ -6,7 +6,7 @@
  */
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE !== 'false';
 
-export const DEMO_SCHOOL_NAME = 'MWALIMU NYERERE SECONDARY SCHOOL';
+export const DEMO_SCHOOL_NAME = 'SHULE ALTRA SECONDARY SCHOOL';
 
 export const DEMO_HIGHLIGHTS = [
   '150 O-level students across Form 1 → Form 4',

@@ -11,7 +11,7 @@
 ///  * `REPORT PARAMETERS` 3-column metadata grid + 3pt-accent KPI cards
 ///  * Compact 15pt Navy-header zebra tables (`#F7F7F7` odd rows, no heavy grid)
 ///  * Full-bleed 34pt `#F7F7F7` footer bar with page numbers & Altraware credit
-///  * Strictly branded **Shule Altra** (zero purple, zero Mwalimu Nyerere).
+///  * Strictly branded **Shule Altra** (zero purple, zero legacy school names).
 library;
 
 import 'dart:async';

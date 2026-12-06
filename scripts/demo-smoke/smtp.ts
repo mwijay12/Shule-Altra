@@ -57,7 +57,7 @@ const message = renderEmail(
   } as Record<string, any>
 ) as RenderedEmail
 
-const demoMessage = { ...message, to: { ...message.to, email: 'e.mushi@parents.mnyerere.sc.tz' } }
+const demoMessage = { ...message, to: { ...message.to, email: 'e.mushi@parents.shulealtra.sc.tz' } }
 
 const saved = { ...process.env }
 
@@ -88,7 +88,7 @@ async function main() {
   check(result.failed === 5, 'every recipient is accounted for', `failed=${result.failed}`)
 
   /* --- 2. the demo register cannot be mailed for real -------------------- */
-  check(isDemoAddress('e.mushi@parents.mnyerere.sc.tz'), 'demo parent addresses are recognised')
+  check(isDemoAddress('e.mushi@parents.shulealtra.sc.tz'), 'demo parent addresses are recognised')
   check(!isDemoAddress('parent@gmail.com'), 'a real address is not mistaken for a demo one')
   check(demoAddresses([demoMessage]) === 1, 'the counter finds them in a batch')
   check(demoDeliveryBlocked({}) === true, 'demo mode blocks live delivery by default')

@@ -105,7 +105,7 @@ export interface LandingContent {
 
 export const DEFAULT_LANDING_CONTENT: LandingContent = {
   font: 'register',
-  schoolName: 'Mwalimu Nyerere Secondary School',
+  schoolName: 'Shule Altra Secondary School',
   brandTagline: 'School management · 2026',
   hero: {
     kicker: 'Tanzania · O-level secondary schools',

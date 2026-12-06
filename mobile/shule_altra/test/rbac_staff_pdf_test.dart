@@ -83,9 +83,9 @@ void main() {
     test('staff roster uses Shule Altra domain and supports add, role change & suspend', () {
       final workspace = SchoolWorkspace();
       expect(
-        workspace.staffRoster.any((s) => s.email.contains('mnyerere')),
-        isFalse,
-        reason: 'Zero legacy Mwalimu Nyerere emails should remain',
+        workspace.staffRoster.every((s) => s.email.endsWith('@shule.pro') || s.email.endsWith('@shulealtra.ac.tz')),
+        isTrue,
+        reason: 'Every demo staff address should use a Shule Altra demo domain',
       );
 
       final initialCount = workspace.staffRoster.length;

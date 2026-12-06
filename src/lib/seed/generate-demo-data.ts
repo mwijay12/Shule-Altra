@@ -21,13 +21,13 @@ const randomPhone = () => {
 export function generateSchool() {
   return {
     id: 'demo-school-001',
-    name: 'Mwalimu Nyerere Secondary School',
+    name: 'Shule Altra Secondary School',
     logoUrl: '',
     academicYear: '2026',
     type: 'secondary',
     address: 'Kinondoni, Dar es Salaam',
     phone: '+255 754 123 456',
-    email: 'info@mwalimunyerere.sc.tz',
+    email: 'info@shulealtra.sc.tz',
     motto: 'Elimu ni Ufunguo wa Maisha',
     createdAt: new Date()
   };
@@ -40,7 +40,7 @@ export function generateStaff() {
   staff.push({
     staffNo: 'ALT-STF-2026-001',
     fullName: `MWALIMU MKUU ${randomFrom(MALE_FIRST_NAMES)} ${randomFrom(LAST_NAMES)}`.toUpperCase(),
-    email: 'head.teacher@mwalimunyerere.sc.tz',
+    email: 'head.teacher@shulealtra.sc.tz',
     phone: randomPhone(),
     role: 'ADMIN',
     department: 'Administration',
@@ -52,7 +52,7 @@ export function generateStaff() {
   staff.push({
     staffNo: 'ALT-STF-2026-002',
     fullName: `${randomFrom(FEMALE_FIRST_NAMES)} ${randomFrom(LAST_NAMES)}`.toUpperCase(),
-    email: 'accounts@mwalimunyerere.sc.tz',
+    email: 'accounts@shulealtra.sc.tz',
     phone: randomPhone(),
     role: 'ACCOUNTANT',
     department: 'Accounts',
@@ -67,7 +67,7 @@ export function generateStaff() {
     staff.push({
       staffNo: `ALT-STF-2026-00${i + 2}`,
       fullName: `${firstName} ${lastName}`.toUpperCase(),
-      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@mwalimunyerere.sc.tz`,
+      email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@shulealtra.sc.tz`,
       phone: randomPhone(),
       role: 'TEACHER',
       department: randomFrom(SUBJECTS_SECONDARY),

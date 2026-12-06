@@ -40,7 +40,7 @@ two ever disagree. The Android app is a debug-signed preview build, published at
 
 ## 2. What is pre-seeded
 
-The demo school is **Mwalimu Nyerere Secondary School** (Kinondoni, Dar es Salaam,
+The demo school is **Shule Altra Secondary School** (Kinondoni, Dar es Salaam,
 NECTA centre `SD-2026-0421`). It is an **O-level school: Form 1–4 only** — the same
 classes as the timetable, with no Standard 1–7 or Form 5–6 learners. The registry is
 generated deterministically from a fixed seed so every stakeholder sees the same story:

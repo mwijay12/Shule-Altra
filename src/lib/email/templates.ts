@@ -24,7 +24,7 @@ const BRAND = {
 }
 
 export const SCHOOL = {
-  name: 'Mwalimu Nyerere Secondary School',
+  name: 'Shule Altra Secondary School',
   short: 'Shule Altra',
   address: 'Plot 14, Nelson Mandela Road, Dar es Salaam',
   phone: '+255 22 215 0044',
@@ -201,7 +201,7 @@ export function renderEmail(
         { kind: 'facts', rows: [['Learner', learner], ['Class', ctx.recipient.className ?? data.className ?? '—'], ['Term', 'Term 2 · 2026'], ['Statement date', today]] },
         { kind: 'paragraph', text: 'Pay through ClickPesa, Beem or the school bank account using the control number above. The bursar’s office matches every payment to the learner’s record the same working day.' },
         { kind: 'button', label: 'Open the fee statement', href: `${ctx.linkBase}/login?demo=1` },
-        { kind: 'signature', name: 'CPA. Abdulrazaq Mtenga', role: 'Bursar · Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'CPA. Abdulrazaq Mtenga', role: 'Bursar · Shule Altra Secondary School' },
       ]
       return { subject: `Fee balance for ${learner} · Term 2 2026`, eyebrow: 'Finance · fee reminder', title: 'A balance is still open on the register', blocks }
     },
@@ -211,7 +211,7 @@ export function renderEmail(
         { kind: 'facts', rows: [['Learner', learner], ['Class', ctx.recipient.className ?? '—'], ['Register', 'Morning · 07:40'], ['Date', today]] },
         { kind: 'paragraph', text: 'Please reply to this message or call the school office so the class master can record a reason. Unreported absences are followed up by the discipline office after three days.' },
         { kind: 'bullets', items: ['Reply with the reason for absence', 'Send a medical note if the absence exceeds three days', 'Collect missed work from the class master'] },
-        { kind: 'signature', name: 'Mwl. Neema Kessy', role: 'Academic Master · Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'Mwl. Neema Kessy', role: 'Academic Master · Shule Altra Secondary School' },
       ]
       return { subject: `Absence recorded for ${learner} · ${today}`, eyebrow: 'Attendance · morning register', title: 'Your child was not in class this morning', blocks }
     },
@@ -222,7 +222,7 @@ export function renderEmail(
         { kind: 'facts', rows: [['Learner', learner], ['Class', ctx.recipient.className ?? '—'], ['Grading', 'NECTA CSEE'], ['Published', today]] },
         { kind: 'paragraph', text: 'The report card carries grade points per subject, class position, conduct and the head master’s remarks. It is a vector PDF — it prints cleanly and the marks are selectable text.' },
         { kind: 'button', label: 'Open the report card', href: `${ctx.linkBase}/login?demo=1` },
-        { kind: 'signature', name: 'Dr. Josephat Mwakalinga', role: 'Head Master · Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'Dr. Josephat Mwakalinga', role: 'Head Master · Shule Altra Secondary School' },
       ]
       return { subject: `Term 2 report card ready for ${learner}`, eyebrow: 'Academics · results published', title: 'The report card is ready to collect', blocks }
     },
@@ -232,7 +232,7 @@ export function renderEmail(
         { kind: 'callout', label: 'Amount received', value: money(data.amount ?? 0), note: `Reference ${data.reference ?? 'CP-2026-000000'} · ${today}` },
         { kind: 'facts', rows: [['Learner', learner], ['Remaining balance', money(data.balance ?? 0)], ['Method', 'ClickPesa'], ['Recorded by', 'Bursar’s office']] },
         { kind: 'paragraph', text: 'This receipt is your record of payment. The same movement appears on the school’s fee ledger and on the statement you can print at any time.' },
-        { kind: 'signature', name: 'Fees office', role: 'Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'Fees office', role: 'Shule Altra Secondary School' },
       ]
       return { subject: `Payment received · ${money(data.amount ?? 0)} for ${learner}`, eyebrow: 'Finance · receipt', title: 'Payment received and matched', blocks }
     },
@@ -242,7 +242,7 @@ export function renderEmail(
         { kind: 'facts', rows: [['When', data.when ?? 'Friday · 14:00'], ['Where', 'Staff room · Block A'], ['Chair', 'Academic Master'], ['Attendance', 'All teaching staff']] },
         { kind: 'bullets', items: data.message ? data.message.split('\n').filter(Boolean) : ['Marks for Form 4 mock examinations close on Wednesday', 'Parent meeting for Form 2 on Saturday at 09:00', 'Timetable reprint takes effect from Monday'] },
         { kind: 'paragraph', text: 'Bring your class registers. Anything that needs the head master’s signature should reach the office before Thursday.' },
-        { kind: 'signature', name: 'Mwl. Neema Kessy', role: 'Academic Master · Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'Mwl. Neema Kessy', role: 'Academic Master · Shule Altra Secondary School' },
       ]
       return { subject: `Staff briefing · week ${data.period ?? '7'} · Term 2`, eyebrow: 'Staff · weekly briefing', title: 'This week on the staff noticeboard', blocks }
     },
@@ -252,7 +252,7 @@ export function renderEmail(
         { kind: 'facts', rows: [['Class', data.className ?? 'Form 2 A'], ['New slot', data.when ?? 'Tuesday · Period 3'], ['Subject', data.message?.split('\n')[0] ?? 'Physics'], ['Room', data.message?.split('\n')[1] ?? 'Lab 2']] },
         { kind: 'paragraph', text: 'The timetable PDF in the hub is regenerated from the same allocation, so what you print matches what the learners see.' },
         { kind: 'button', label: 'Open the timetable', href: `${ctx.linkBase}/dashboard/timetable` },
-        { kind: 'signature', name: 'Academic office', role: 'Mwalimu Nyerere Secondary School' },
+        { kind: 'signature', name: 'Academic office', role: 'Shule Altra Secondary School' },
       ]
       return { subject: `Timetable change · ${data.className ?? 'Form 2 A'} · ${data.when ?? 'Tuesday' }`, eyebrow: 'Operations · timetable', title: 'A period has moved', blocks }
     },
