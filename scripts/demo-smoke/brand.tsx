@@ -256,7 +256,7 @@ async function main() {
   });
 
   await check('crest initials come from the school name', () => {
-    assert.equal(monogram('Mwalimu Nyerere Secondary School'), 'MN');
+    assert.equal(monogram('Mwangaza College'), 'MC');
     assert.equal(monogram('SHULE ALTRA SECONDARY SCHOOL', 'Shule Altra'), 'SA');
     assert.equal(monogram('Kibasila'), 'KI');
     assert.equal(monogram(''), 'SA');
@@ -301,17 +301,17 @@ async function main() {
   await check('the short name is the school, never the product name', () => {
     // systemName holds "Shule Altra" — using it labelled every school's sidebar
     // and crest with our brand instead of theirs.
-    const brand = resolveBrand({ name: 'MWALIMU NYERERE SECONDARY SCHOOL', systemName: 'Shule Altra' }, {});
-    assert.equal(brand.shortName, 'Mwalimu Nyerere');
-    assert.equal(monogram(brand.name, brand.shortName), 'MN');
+    const brand = resolveBrand({ name: 'MWANGAZA SECONDARY SCHOOL', systemName: 'Shule Altra' }, {});
+    assert.equal(brand.shortName, 'Mwangaza');
+    assert.equal(monogram(brand.name, brand.shortName), 'MW');
     assert.equal(deriveShortName('KIBASILA SECONDARY SCHOOL'), 'Kibasila');
     assert.equal(deriveShortName('ST MARY\'S HIGH SCHOOL'), "St Mary's");
     assert.equal(deriveShortName('Shule ya Sekondari Mwangaza'), 'Shule ya Sekondari Mwangaza');
   });
 
   await check('an explicit short name wins over the derived one', () => {
-    const brand = resolveBrand({ name: 'MWALIMU NYERERE SECONDARY SCHOOL', shortName: 'MNY' }, {});
-    assert.equal(brand.shortName, 'MNY');
+    const brand = resolveBrand({ name: 'MWANGAZA SECONDARY SCHOOL', shortName: 'MZG' }, {});
+    assert.equal(brand.shortName, 'MZG');
   });
 
   await check('a real school never inherits invented contact or registration details', () => {

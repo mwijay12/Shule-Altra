@@ -42,7 +42,7 @@ export function guardianEmail(learner: Collection): string {
     .filter(Boolean)
   const first = parts[0]?.[0] ?? 'p'
   const last = parts[parts.length - 1] ?? 'guardian'
-  return `${first}.${last}@parents.mnyerere.sc.tz`
+  return `${first}.${last}@parents.shulealtra.sc.tz`
 }
 
 function guardianRecipient(learner: Collection): Recipient {

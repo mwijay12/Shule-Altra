@@ -121,13 +121,13 @@ async function main() {
     entries.push([
       `${prefix}/config/identity`,
       {
-        name: 'MWALIMU NYERERE SECONDARY SCHOOL',
-        shortName: 'Mwalimu Nyerere',
+        name: 'SHULE ALTRA SECONDARY SCHOOL',
+        shortName: 'Shule Altra',
         motto: 'Elimu Bora, Maisha Bora',
         address: 'Plot 45, Ali Hassan Mwinyi Road',
         district: 'Kinondoni',
         region: 'Dar es Salaam',
-        contactEmail: 'info@mnyerere.ac.tz',
+        contactEmail: 'info@shulealtra.ac.tz',
         contactPhone: '+255 754 123 456',
         centerId: '0412',
         logo: '',

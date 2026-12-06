@@ -544,7 +544,7 @@ export default function ThemeStudioPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="brand-short">Short name</Label>
-                  <Input id="brand-short" {...field('shortName')} placeholder="Mwalimu Nyerere" />
+                  <Input id="brand-short" {...field('shortName')} placeholder="Shule Altra" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="brand-motto">Motto</Label>

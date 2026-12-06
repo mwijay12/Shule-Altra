@@ -2,7 +2,7 @@
  * @fileOverview Deterministic demo dataset for the Shule Altra offline demo.
  *
  * The dataset models a realistic Tanzanian secondary school
- * (Mwalimu Nyerere Secondary School, Kinondoni, Dar es Salaam) with a full
+ * (Shule Altra Secondary School, Kinondoni, Dar es Salaam) with a full
  * academic year of students, staff, NECTA grades, fee ledger, attendance,
  * boarding, transport, canteen and inventory records.
  *
@@ -19,8 +19,8 @@ import {
 import { DemoTimestamp } from './timestamp';
 import { ACADEMIC_LEVEL, DEFAULT_SCHOOL_TYPE, O_LEVEL_CLASSES } from '@/lib/academics/config';
 
-// v5 retires the mixed primary/secondary demo. Old caches are reseeded automatically.
-export const DEMO_SCHEMA_VERSION = 6;
+// v7 aligns the demo identity with the Shule Altra product brand. Old caches are reseeded automatically.
+export const DEMO_SCHEMA_VERSION = 7;
 export const DEMO_SCHOOL_ID = 'school-001';
 
 export interface DemoDataset {
@@ -129,18 +129,18 @@ const STAFF_SEED = [
   { id: 'demo-teacher', fullName: 'MWL. NEEMA KESSY', role: 'TEACHER', department: 'Sciences', title: 'Academic Master', email: 'teacher@shule.pro' },
   { id: 'demo-bursar', fullName: 'CPA. ABDULRAZAQ MTENGA', role: 'BURSAR', department: 'Accounts', title: 'Bursar', email: 'bursar@shule.pro' },
   { id: 'demo-accountant', fullName: 'BI. REHEMA SHAYO', role: 'ACCOUNTANT', department: 'Accounts', title: 'Accounts Officer', email: 'accounts@shule.pro' },
-  { id: 'staff-005', fullName: 'MWL. EMMANUEL KOMBA', role: 'TEACHER', department: 'Mathematics', title: 'Senior Teacher', email: 'e.komba@mnyerere.sc.tz' },
-  { id: 'staff-006', fullName: 'MWL. AGNES KIMARO', role: 'TEACHER', department: 'Languages', title: 'Kiswahili Master', email: 'a.kimaro@mnyerere.sc.tz' },
-  { id: 'staff-007', fullName: 'MWL. PATRICK LYIMO', role: 'TEACHER', department: 'Humanities', title: 'Geography Master', email: 'p.lyimo@mnyerere.sc.tz' },
-  { id: 'staff-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@mnyerere.sc.tz' },
-  { id: 'staff-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@mnyerere.sc.tz' },
-  { id: 'staff-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@mnyerere.sc.tz' },
-  { id: 'staff-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@mnyerere.sc.tz' },
-  { id: 'staff-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@mnyerere.sc.tz' },
-  { id: 'staff-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@mnyerere.sc.tz' },
-  { id: 'staff-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@mnyerere.sc.tz' },
-  { id: 'staff-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@mnyerere.sc.tz' },
-  { id: 'staff-016', fullName: 'MWL. ASHA MWANGOSI', role: 'TEACHER', department: 'Humanities', title: 'Civics Mistress', email: 'a.mwangosi@mnyerere.sc.tz' },
+  { id: 'staff-005', fullName: 'MWL. EMMANUEL KOMBA', role: 'TEACHER', department: 'Mathematics', title: 'Senior Teacher', email: 'e.komba@shulealtra.sc.tz' },
+  { id: 'staff-006', fullName: 'MWL. AGNES KIMARO', role: 'TEACHER', department: 'Languages', title: 'Kiswahili Master', email: 'a.kimaro@shulealtra.sc.tz' },
+  { id: 'staff-007', fullName: 'MWL. PATRICK LYIMO', role: 'TEACHER', department: 'Humanities', title: 'Geography Master', email: 'p.lyimo@shulealtra.sc.tz' },
+  { id: 'staff-008', fullName: 'MWL. ZAINAB ALLY', role: 'TEACHER', department: 'Sciences', title: 'Chemistry Mistress', email: 'z.ally@shulealtra.sc.tz' },
+  { id: 'staff-009', fullName: 'MWL. DEOGRATIUS MUSHI', role: 'TEACHER', department: 'Sciences', title: 'Physics Master', email: 'd.mushi@shulealtra.sc.tz' },
+  { id: 'staff-010', fullName: 'MWL. UPENDO MATERU', role: 'TEACHER', department: 'Humanities', title: 'History Mistress', email: 'u.materu@shulealtra.sc.tz' },
+  { id: 'staff-011', fullName: 'MWL. FRANK SHAYO', role: 'TEACHER', department: 'Business', title: 'Commerce Master', email: 'f.shayo@shulealtra.sc.tz' },
+  { id: 'staff-012', fullName: 'MWL. LIGHTNESS KIVUYO', role: 'TEACHER', department: 'Languages', title: 'English Mistress', email: 'l.kivuyo@shulealtra.sc.tz' },
+  { id: 'staff-013', fullName: 'MWL. SAID NGOWI', role: 'TEACHER', department: 'Mathematics', title: 'Mathematics Master', email: 's.ngowi@shulealtra.sc.tz' },
+  { id: 'staff-014', fullName: 'BI. HAPPINESS SANARE', role: 'BURSAR', department: 'Accounts', title: 'Fees Clerk', email: 'h.sanare@shulealtra.sc.tz' },
+  { id: 'staff-015', fullName: 'MWL. GODFREY URIO', role: 'TEACHER', department: 'Sciences', title: 'Biology Master', email: 'g.urio@shulealtra.sc.tz' },
+  { id: 'staff-016', fullName: 'MWL. ASHA MWANGOSI', role: 'TEACHER', department: 'Humanities', title: 'Civics Mistress', email: 'a.mwangosi@shulealtra.sc.tz' },
 ];
 
 const ASSET_CATALOGUE = [
@@ -203,15 +203,15 @@ export function demoIdentity(): Record<string, any> {
 
 function buildIdentity(): Record<string, any> {
   return {
-    name: 'MWALIMU NYERERE SECONDARY SCHOOL',
-    shortName: 'Mwalimu Nyerere',
+    name: 'SHULE ALTRA SECONDARY SCHOOL',
+    shortName: 'Shule Altra',
     systemName: 'Shule Altra',
     centerId: 'SD-2026-0421',
     region: 'Dar es Salaam',
     district: 'Kinondoni',
     address: 'Plot 45, Ali Hassan Mwinyi Road, Kinondoni',
     contactPhone: '+255 754 123 456',
-    contactEmail: 'info@mnyerere.sc.tz',
+    contactEmail: 'info@shulealtra.sc.tz',
     tiers: [...O_LEVEL_CLASSES],
     academicLevel: ACADEMIC_LEVEL,
     type: DEFAULT_SCHOOL_TYPE,
@@ -620,7 +620,7 @@ export function buildDemoDataset(): DemoDataset {
   };
   dataset[`schools/${DEMO_SCHOOL_ID}`] = {
     id: DEMO_SCHOOL_ID,
-    name: 'MWALIMU NYERERE SECONDARY SCHOOL',
+    name: 'SHULE ALTRA SECONDARY SCHOOL',
     academicYear: '2026',
     type: DEFAULT_SCHOOL_TYPE,
     academicLevel: ACADEMIC_LEVEL,

@@ -12,7 +12,7 @@ ACCOUNT = {
     'role': 'ADMIN',
     'uid': 'demo-admin',
     'schoolId': 'school-001',
-    'schoolName': 'Mwalimu Nyerere Secondary School',
+    'schoolName': 'Shule Altra Secondary School',
 }
 
 
