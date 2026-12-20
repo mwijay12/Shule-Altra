@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { AUDIT_COLLECTION, type AuditEntry, type AuditAction } from '@/lib/audit/types';
 import { verifyChain, type ChainReport } from '@/lib/audit/chain';
 import { recordAudit } from '@/lib/audit/record';
+import { useT } from '@/lib/i18n/locale-context';
 
 const ACTION_LABEL: Record<AuditAction, string> = {
   create: 'Created',
@@ -43,6 +44,17 @@ const ACTION_LABEL: Record<AuditAction, string> = {
   export: 'Exported',
   send: 'Sent',
   publish: 'Published',
+};
+
+const ACTION_LABEL_SW: Record<AuditAction, string> = {
+  create: 'Imeundwa',
+  update: 'Imebadilishwa',
+  delete: 'Imefutwa',
+  sign_in: 'Imeingiwa',
+  sign_out: 'Imetoka',
+  export: 'Imesafirishwa',
+  send: 'Imetumwa',
+  publish: 'Imechapishwa',
 };
 
 const ACTION_TONE: Record<AuditAction, string> = {
@@ -66,6 +78,7 @@ function formatValue(value: unknown): string {
 function EntryRow({ entry, index }: { entry: AuditEntry; index: number }) {
   const [open, setOpen] = React.useState(false);
   const when = new Date(entry.at);
+  const t = useT();
 
   return (
     <div
@@ -94,11 +107,11 @@ function EntryRow({ entry, index }: { entry: AuditEntry; index: number }) {
                 ACTION_TONE[entry.action]
               )}
             >
-              {ACTION_LABEL[entry.action]}
+              {t(ACTION_LABEL_SW[entry.action], ACTION_LABEL[entry.action])}
             </span>
             {entry.severity === 'critical' && (
               <Badge variant="outline" className="border-destructive/40 text-[11px] text-destructive">
-                Critical
+                {t('Muhimu', 'Critical')}
               </Badge>
             )}
             <span className="text-[13px] font-medium text-foreground">{entry.summary}</span>
@@ -128,9 +141,9 @@ function EntryRow({ entry, index }: { entry: AuditEntry; index: number }) {
               <table className="w-full text-[12px]">
                 <thead className="bg-muted/40">
                   <tr>
-                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Field</th>
-                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Before</th>
-                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">After</th>
+                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">{t('Uga', 'Field')}</th>
+                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">{t('Kabla', 'Before')}</th>
+                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">{t('Baada', 'After')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -147,16 +160,16 @@ function EntryRow({ entry, index }: { entry: AuditEntry; index: number }) {
               </table>
             </div>
           ) : (
-            <p className="text-[12px] text-muted-foreground">No field-level changes recorded for this action.</p>
+            <p className="text-[12px] text-muted-foreground">{t('Hakuna mabadiliko ya uga yaliyorekodiwa kwa hatua hii.', 'No field-level changes recorded for this action.')}</p>
           )}
 
           <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
             <p className="flex items-center gap-1.5">
               <Fingerprint className="h-3 w-3" />
-              <span className="break-all">hash {entry.hash}</span>
+              <span className="break-all">{t('heshi', 'hash')} {entry.hash}</span>
             </p>
-            <p className="break-all pl-[18px]">prev {entry.prevHash}</p>
-            <p className="pl-[18px]">actor {entry.actor.uid} · {entry.actor.email || 'no email'}</p>
+            <p className="break-all pl-[18px]">{t('iliyotangulia', 'prev')} {entry.prevHash}</p>
+            <p className="pl-[18px]">{t('mtendaji', 'actor')} {entry.actor.uid} · {entry.actor.email || t('hakuna barua pepe', 'no email')}</p>
           </div>
         </div>
       )}
@@ -166,6 +179,7 @@ function EntryRow({ entry, index }: { entry: AuditEntry; index: number }) {
 
 export default function AuditPage() {
   const db = useFirestore();
+  const t = useT();
   const { schoolId, canAccess } = useAuth();
   const [search, setSearch] = React.useState('');
   const [actionFilter, setActionFilter] = React.useState<'all' | AuditAction>('all');
@@ -240,10 +254,9 @@ export default function AuditPage() {
       <div className="grid min-h-[50vh] place-items-center px-6 text-center">
         <div className="max-w-md">
           <ShieldAlert className="mx-auto h-10 w-10 text-muted-foreground" />
-          <h1 className="mt-4 text-xl font-semibold">The audit trail is restricted</h1>
+          <h1 className="mt-4 text-xl font-semibold">{t('Njia ya ukaguzi imezuiwa', 'The audit trail is restricted')}</h1>
           <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-            It records who changed fees, learner records and settings, so it stays with the
-            administrator, bursar and accountant.
+            {t('Inarekodi nani alibadilisha ada, rekodi za wanafunzi na mipangilio, hivyo ibaki kwa msimamizi, mkusanyaji ada na mhasibu.', 'It records who changed fees, learner records and settings, so it stays with the administrator, bursar and accountant.')}
           </p>
         </div>
       </div>
@@ -255,13 +268,13 @@ export default function AuditPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-[12px] font-semibold text-primary">
-            <FileClock className="h-3.5 w-3.5" /> Append-only · hash-chained
+            <FileClock className="h-3.5 w-3.5" /> {t('Kuongeza tu · kuunganishwa kwa heshi', 'Append-only · hash-chained')}
           </div>
           <h1 className="mt-3 font-headline text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
-            Audit trail
+            {t('Njia ya Ukaguzi', 'Audit trail')}
           </h1>
           <p className="mt-1 text-[13px] font-medium text-muted-foreground">
-            Every change to a learner, a fee or a setting — who made it, what it was before, and when.
+            {t('Kila mabadiliko ya mwanafunzi, ada au mpangilio — nani aliyefanya, ilikuwa nini kabla, na lini.', 'Every change to a learner, a fee or a setting — who made it, what it was before, and when.')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -271,7 +284,7 @@ export default function AuditPage() {
             disabled={entries.length === 0}
             className="h-11 rounded-full border-primary/20 bg-white px-5 text-[13px] font-semibold text-primary"
           >
-            <Download className="mr-2 h-4 w-4" /> Export
+            <Download className="mr-2 h-4 w-4" /> {t('Safirisha', 'Export')}
           </Button>
           <Button
             onClick={runVerification}
@@ -279,16 +292,16 @@ export default function AuditPage() {
             className="h-11 rounded-full colorful-gradient px-6 text-[13px] font-semibold shadow-lg"
           >
             {verifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-            {verifying ? 'Verifying…' : 'Verify chain'}
+            {verifying ? t('Inathibitisha…', 'Verifying…') : t('Thibitisha mnyororo', 'Verify chain')}
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard index={0} label="Entries recorded" value={stats.total} sub="Append-only" icon={FileClock} tone="primary" />
-        <StatCard index={1} label="Today" value={stats.today} sub="Since midnight" icon={RefreshCw} tone="accent" />
-        <StatCard index={2} label="Critical changes" value={stats.critical} sub="Money, identity, deletions" icon={ShieldAlert} tone="rose" />
-        <StatCard index={3} label="Staff involved" value={stats.actors} sub="Distinct actors" icon={ShieldCheck} tone="emerald" />
+        <StatCard index={0} label={t('Maingizo yaliyorekodiwa', 'Entries recorded')} value={stats.total} sub={t('Kuongeza tu', 'Append-only')} icon={FileClock} tone="primary" />
+        <StatCard index={1} label={t('Leo', 'Today')} value={stats.today} sub={t('Tangu usiku wa manane', 'Since midnight')} icon={RefreshCw} tone="accent" />
+        <StatCard index={2} label={t('Mabadiliko muhimu', 'Critical changes')} value={stats.critical} sub={t('Pesa, utambulisho, kufuta', 'Money, identity, deletions')} icon={ShieldAlert} tone="rose" />
+        <StatCard index={3} label={t('Wafanyakazi walioshiriki', 'Staff involved')} value={stats.actors} sub={t('Watekelezaji tofauti', 'Distinct actors')} icon={ShieldCheck} tone="emerald" />
       </div>
 
       {report && (
@@ -307,13 +320,13 @@ export default function AuditPage() {
             <div className="min-w-0 flex-1">
               <p className={cn('text-[15px] font-semibold', report.ok ? 'text-emerald-700' : 'text-destructive')}>
                 {report.ok
-                  ? `Chain intact — ${report.checked} ${report.checked === 1 ? 'entry' : 'entries'} verified`
-                  : `Chain broken at ${report.failures.length} point${report.failures.length === 1 ? '' : 's'}`}
+                  ? t(`Mnyororo umehifadhiwa — ${report.checked} ${report.checked === 1 ? 'kisingo' : 'visingo'} vimehakikiwa`, `Chain intact — ${report.checked} ${report.checked === 1 ? 'entry' : 'entries'} verified`)
+                  : t(`Mnyororo umekatika mahali ${report.failures.length}`, `Chain broken at ${report.failures.length} point${report.failures.length === 1 ? '' : 's'}`)}
               </p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
                 {report.ok
-                  ? 'Every digest matches its contents and every entry follows the one before it. Nothing has been edited or removed.'
-                  : 'An entry no longer matches the digest recorded at the time, or a link is missing. Details below.'}
+                  ? t('Kila heshi inalingana na maudhui yake na kila kisingo hufuata kilichotangulia. Hakuna kilichohaririwa au kuondolewa.', 'Every digest matches its contents and every entry follows the one before it. Nothing has been edited or removed.')
+                  : t('Kisingo kimeacha kulingana na heshi iliyorekodiwa wakati huo, au kiungo kinakosekana. Maelezo chini.', 'An entry no longer matches the digest recorded at the time, or a link is missing. Details below.')}
               </p>
               {!report.ok && (
                 <ul className="mt-2 space-y-1 text-[12px] text-destructive">
@@ -337,7 +350,7 @@ export default function AuditPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by person, record or summary…"
+              placeholder={t('Tafuta kwa mtu, rekodi au muhtasari…', 'Search by person, record or summary…')}
               className="h-11 rounded-full border-none bg-muted/30 pl-10 text-[13px]"
             />
           </div>
@@ -354,7 +367,7 @@ export default function AuditPage() {
                     : 'bg-muted/40 text-muted-foreground hover:bg-muted'
                 )}
               >
-                {key === 'all' ? 'All' : ACTION_LABEL[key]}
+                {key === 'all' ? t('Zote', 'All') : t(ACTION_LABEL_SW[key], ACTION_LABEL[key])}
               </button>
             ))}
           </div>
@@ -363,18 +376,18 @@ export default function AuditPage() {
         {isLoading ? (
           <div className="p-16 text-center">
             <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-primary" />
-            <p className="text-[13px] font-medium text-muted-foreground">Reading the trail…</p>
+            <p className="text-[13px] font-medium text-muted-foreground">{t('Inasoma njia…', 'Reading the trail…')}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <FileClock className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <p className="mt-4 text-[15px] font-semibold text-foreground">
-              {entries.length === 0 ? 'Nothing recorded yet' : 'No entries match that filter'}
+              {entries.length === 0 ? t('Hakuna kilichorekodiwa bado', 'Nothing recorded yet') : t('Hakuna maingizo yanayolingana na kichujio hicho', 'No entries match that filter')}
             </p>
             <p className="mx-auto mt-2 max-w-[46ch] text-[13px] leading-relaxed text-muted-foreground">
               {entries.length === 0
-                ? 'Record a payment, edit a learner or change a setting. The change appears here with your name against it.'
-                : 'Try a different name, record or action.'}
+                ? t('Rekodi malipo, hariri mwanafunzi au badilisha mpangilio. Mabadiliko yanaonekana hapa na jina lako likiwa upande wake.', 'Record a payment, edit a learner or change a setting. The change appears here with your name against it.')
+                : t('Jaribu jina, rekodi au hatua tofauti.', 'Try a different name, record or action.')}
             </p>
           </div>
         ) : (
@@ -387,10 +400,9 @@ export default function AuditPage() {
       </Card>
 
       <p className="px-1 text-[12px] leading-relaxed text-muted-foreground">
-        Entries cannot be edited or deleted — the database rules refuse it for every role, including
-        the owner. Each entry carries the digest of the one before it, so removing a row breaks the
-        chain and <span className="font-medium text-foreground">Verify chain</span> names where.
-        Photographs, phone numbers and secrets are redacted before they reach the log.
+        {t('Maingizo hayawezi kuhaririwa wala kufutwa — kanuni za hifadhidata hukataa kwa kila wadhifa, ikiwemo mmiliki. Kila kisingo kinafikisha heshi ya kilichotangulia, hivyo kuondoa safu kunakata mnyororo na ', 'Entries cannot be edited or deleted — the database rules refuse it for every role, including the owner. Each entry carries the digest of the one before it, so removing a row breaks the chain and ')}
+        <span className="font-medium text-foreground">{t('Thibitisha mnyororo', 'Verify chain')}</span>
+        {t(' hutambulisha mahali panapokatika. Picha, namba za simu na siri hufutwa kabla ya kufikia kwenye kumbukumbu.', ' names where. Photographs, phone numbers and secrets are redacted before they reach the log.')}
       </p>
     </div>
   );

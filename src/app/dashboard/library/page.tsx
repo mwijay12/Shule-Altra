@@ -35,6 +35,7 @@ import {
   type BookLoanRow,
   type PhysicalBookRow,
 } from "@/lib/library/loans"
+import { useT } from "@/lib/i18n/locale-context"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -66,6 +67,22 @@ const CATEGORIES = [
   { value: "timetable", label: "Exam Timetables" },
 ] as const
 
+const LEVEL_LABEL_SW: Record<string, string> = {
+  "Form 1": "Kidato cha 1",
+  "Form 2": "Kidato cha 2",
+  "Form 3": "Kidato cha 3",
+  "Form 4": "Kidato cha 4",
+  General: "Jumla",
+};
+
+const CATEGORIES_SW: Record<string, string> = {
+  all: "Rasilimali zote",
+  past_paper: "Makala za Miaka Ilizopita",
+  marking_scheme: "Mifumo ya Kupima",
+  notes: "Maelezo ya Kujisomea",
+  timetable: "Ratiba za Mitihani",
+};
+
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "PDF"
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -74,6 +91,7 @@ function formatBytes(bytes: number): string {
 
 export default function LibraryPage() {
   const db = useFirestore()
+  const t = useT()
   const { user } = useUser()
   const [search, setSearch] = useState("")
   const [levelFilter, setLevelFilter] = useState<string>("All")
@@ -229,9 +247,9 @@ export default function LibraryPage() {
       setFileUrl("")
       setSummaryText("")
       setFile(null)
-      setFeedback("Resource published to Shule Altra Maktaba — synced live to mobile!")
+      setFeedback(t("Rasilimali imechapishwa kwenye Maktaba ya Shule Altra — inasawazishwa moja kwa moja na simu!", "Resource published to Shule Altra Maktaba — synced live to mobile!"))
     } catch (err: any) {
-      setFeedback(err?.message || "Failed to publish resource.")
+      setFeedback(err?.message || t("Imeshindwa kuchapisha rasilimali.", "Failed to publish resource."))
     } finally {
       setSubmitting(false)
     }
@@ -248,18 +266,18 @@ export default function LibraryPage() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            Maktaba ya Shule · Cloudinary CDN + Firestore
+            {t("Maktaba ya Shule", "Maktaba ya Shule")} · Cloudinary CDN + Firestore
           </p>
           <h1 className="font-headline text-2xl font-bold tracking-tight sm:text-3xl">
-            Past Papers, Marking Schemes & Notes
+            {t("Makala za Miaka Ilizopita, Mifumo ya Kupima & Maelezo", "Past Papers, Marking Schemes & Notes")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Upload school past papers and revision notes once on Cloudinary free tier — staff read them offline in the mobile app and query Shule Altra AI directly about each paper.
+            {t("Pakia makala za shule na maelezo ya kujisomea mara moja kwenye Cloudinary bure — wafanyakazi wazisoma nje ya mtandao kwenye programu ya simu na kuuliza Shule Altra AI moja kwa moja kuhusu kila karatasi.", "Upload school past papers and revision notes once on Cloudinary free tier — staff read them offline in the mobile app and query Shule Altra AI directly about each paper.")}
           </p>
         </div>
         <Badge variant="outline" className="w-fit gap-1.5 px-3 py-1">
           <Sparkles className="h-3.5 w-3.5 text-primary" />
-          {(items ?? []).length} live resources
+          {(items ?? []).length} {t("rasilimali halisi", "live resources")}
         </Badge>
       </div>
 
@@ -269,19 +287,19 @@ export default function LibraryPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Upload className="h-4 w-4 text-primary" />
-              Publish to Maktaba
+              {t("Chapisha kwenye Maktaba", "Publish to Maktaba")}
             </CardTitle>
             <CardDescription>
-              Attach a PDF (up to 10 MB on Cloudinary forever-free CDN) or paste a direct PDF link.
+              {t("Ambatisha PDF (hadi 10 MB kwenye Cloudinary bure milele) au bandika kiungo cha moja kwa moja cha PDF.", "Attach a PDF (up to 10 MB on Cloudinary forever-free CDN) or paste a direct PDF link.")}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleUpload} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="lib-title">Title</Label>
+                <Label htmlFor="lib-title">{t("Kichwa", "Title")}</Label>
                 <Input
                   id="lib-title"
-                  placeholder="e.g. CSEE 2025: Physics Paper 1"
+                  placeholder={t("mf. CSEE 2025: Karatasi ya Fizikia 1", "e.g. CSEE 2025: Physics Paper 1")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
@@ -290,7 +308,7 @@ export default function LibraryPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="lib-level">Level</Label>
+                  <Label htmlFor="lib-level">{t("Kiwango", "Level")}</Label>
                   <select
                     id="lib-level"
                     value={examLevel}
@@ -305,24 +323,24 @@ export default function LibraryPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="lib-cat">Category</Label>
+                  <Label htmlFor="lib-cat">{t("Aina", "Category")}</Label>
                   <select
                     id="lib-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as LibraryItemDoc["category"])}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    <option value="past_paper">Past Paper</option>
-                    <option value="marking_scheme">Marking Scheme</option>
-                    <option value="notes">Revision Notes</option>
-                    <option value="timetable">Exam Timetable</option>
+                    <option value="past_paper">{t("Karatasi ya Miaka Ilizopita", "Past Paper")}</option>
+                    <option value="marking_scheme">{t("Mfumo wa Kupima", "Marking Scheme")}</option>
+                    <option value="notes">{t("Maelezo ya Kujisomea", "Revision Notes")}</option>
+                    <option value="timetable">{t("Ratiba ya Mitihani", "Exam Timetable")}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="lib-subject">Subject</Label>
+                  <Label htmlFor="lib-subject">{t("Somo", "Subject")}</Label>
                   <Input
                     id="lib-subject"
                     value={subject}
@@ -331,7 +349,7 @@ export default function LibraryPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="lib-year">Year</Label>
+                  <Label htmlFor="lib-year">{t("Mwaka", "Year")}</Label>
                   <Input
                     id="lib-year"
                     type="number"
@@ -345,7 +363,7 @@ export default function LibraryPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="lib-file">PDF File (AWS S3, max 25 MB)</Label>
+                <Label htmlFor="lib-file">{t("Faili la PDF (AWS S3, kiwango cha juu 25 MB)", "PDF File (AWS S3, max 25 MB)")}</Label>
                 <Input
                   id="lib-file"
                   type="file"
@@ -355,7 +373,7 @@ export default function LibraryPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="lib-url">Or Direct PDF URL (optional)</Label>
+                <Label htmlFor="lib-url">{t("Au Kiungo cha Moja kwa Moja cha PDF (hiari)", "Or Direct PDF URL (optional)")}</Label>
                 <Input
                   id="lib-url"
                   type="url"
@@ -366,11 +384,11 @@ export default function LibraryPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="lib-summary">AI Paper Context / Topics (optional)</Label>
+                <Label htmlFor="lib-summary">{t("Muktadha wa Karatasi AI / Vihusu (hiari)", "AI Paper Context / Topics (optional)")}</Label>
                 <textarea
                   id="lib-summary"
                   rows={3}
-                  placeholder="Key topics covered so Shule Altra AI answers accurately about this paper..."
+                  placeholder={t("Vihusu vikuu vilivyofunikwa ili Shule Altra AI iweze kujibu kwa usahihi kuhusu karatasi hii...", "Key topics covered so Shule Altra AI answers accurately about this paper...")}
                   value={summaryText}
                   onChange={(e) => setSummaryText(e.target.value)}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -389,7 +407,7 @@ export default function LibraryPage() {
                 ) : (
                   <CheckCircle2 className="mr-2 h-4 w-4" />
                 )}
-                Publish Resource
+                {t("Chapisha Rasilimali", "Publish Resource")}
               </Button>
             </form>
           </CardContent>
@@ -401,7 +419,7 @@ export default function LibraryPage() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search past papers, subjects, or exam levels..."
+                placeholder={t("Tafuta makala, masomo, au viwango vya mitihani...", "Search past papers, subjects, or exam levels...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9"
@@ -419,7 +437,7 @@ export default function LibraryPage() {
                       : "border-border bg-card text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {lvl}
+                  {LEVEL_LABEL_SW[lvl] ?? lvl}
                 </button>
               ))}
             </div>
@@ -435,7 +453,7 @@ export default function LibraryPage() {
                       : "border-border text-muted-foreground"
                   }`}
                 >
-                  {c.label}
+                  {t(CATEGORIES_SW[c.value] ?? c.label, c.label)}
                 </button>
               ))}
             </div>
@@ -443,14 +461,14 @@ export default function LibraryPage() {
           <CardContent>
             {isLoading ? (
               <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading school Maktaba...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("Inapakia Maktaba ya shule...", "Loading school Maktaba...")}
               </div>
             ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <FolderOpen className="mb-2 h-8 w-8 text-muted-foreground/60" />
-                <p className="text-sm font-semibold">No matching Maktaba items yet</p>
+                <p className="text-sm font-semibold">{t("Bado hakuna vipengee vya Maktaba vinavyolingana", "No matching Maktaba items yet")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Publish your first NECTA past paper, marking scheme, or revision note on the left.
+                  {t("Chapisha karatasi yako ya kwanza ya NECTA, mfumo wa kupima, au maelezo ya kujisomea upande wa kushoto.", "Publish your first NECTA past paper, marking scheme, or revision note on the left.")}
                 </p>
               </div>
             ) : (
@@ -489,7 +507,7 @@ export default function LibraryPage() {
                       onClick={() => openResource(item)}
                       disabled={!item.fileKey && !item.fileUrl}
                     >
-                      Open PDF <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                      {t("Fungua PDF", "Open PDF")} <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
                     </Button>
                   </div>
                 ))}
@@ -505,14 +523,14 @@ export default function LibraryPage() {
           numbers below are derived from the loans, never stored beside them. */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {[
-          { label: "Titles on the register", value: String(totals.titles), note: `${totals.copies} copies owned` },
-          { label: "On the shelf", value: String(totals.available), note: "ready to issue" },
-          { label: "With learners", value: String(totals.borrowed), note: "not yet returned" },
-          { label: "Written off", value: String(totals.lost), note: "never coming back" },
+          { label: t("Vichwa kwenye sajili", "Titles on the register"), value: String(totals.titles), note: t(`${totals.copies} ninao milikiwa`, `${totals.copies} copies owned`) },
+          { label: t("Kwenye rafu", "On the shelf"), value: String(totals.available), note: t("tayari kutoa", "ready to issue") },
+          { label: t("Poa wanafunzi", "With learners"), value: String(totals.borrowed), note: t("bado haijarejeshwa", "not yet returned") },
+          { label: t("Zimeondolewa", "Written off"), value: String(totals.lost), note: t("hazirudi tena", "never coming back") },
           {
-            label: "Unpaid book fines",
+            label: t("Faini za vitabu zisizolipwa", "Unpaid book fines"),
             value: `TZS ${totals.finesOutstanding.toLocaleString("en-US")}`,
-            note: "held at clearance",
+            note: t("zinashikiliwa wakati wa ufuatiliaji", "held at clearance"),
           },
         ].map((stat) => (
           <Card key={stat.label}>
@@ -532,11 +550,10 @@ export default function LibraryPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Library className="h-4 w-4 text-primary" />
-              Physical TIE shelves
+              {t("Rafu halisi za TIE", "Physical TIE shelves")}
             </CardTitle>
             <CardDescription>
-              Stock registered from the phone. Codes and shelves are the school&apos;s own; a copy is
-              only counted as available when no learner is holding it and it was not written off.
+              {t("Mali iliyosajiliwa kutoka simu. Msimbo na rafu ni za shule; nakala hesabiwa inapatikana tu mwanafunzi yuko nayo na haijaondolewa.", "Stock registered from the phone. Codes and shelves are the school&apos;s own; a copy is only counted as available when no learner is holding it and it was not written off.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -545,7 +562,7 @@ export default function LibraryPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="pl-9"
-                  placeholder="Search title, subject, code or shelf"
+                  placeholder={t("Tafuta kichwa, somo, msimbo au rafu", "Search title, subject, code or shelf")}
                   value={shelfSearch}
                   onChange={(e) => setShelfSearch(e.target.value)}
                 />
@@ -556,26 +573,26 @@ export default function LibraryPage() {
                 onChange={(e) => setShelfStatus(e.target.value)}
                 className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="All">All titles</option>
-                <option value="On shelf">On the shelf</option>
-                <option value="All out">All copies out</option>
+                <option value="All">{t("Vichwa vyote", "All titles")}</option>
+                <option value="On shelf">{t("Kwenye rafu", "On the shelf")}</option>
+                <option value="All out">{t("Nakala zote zimetoka", "All copies out")}</option>
               </select>
             </div>
 
             {booksLoading ? (
               <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading the register...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("Inapakia sajili...", "Loading the register...")}
               </div>
             ) : visibleShelf.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-center">
                 <BookMarked className="mb-2 h-8 w-8 text-muted-foreground/60" />
                 <p className="text-sm font-semibold">
-                  {shelf.length === 0 ? "No physical books registered yet" : "No titles match that filter"}
+                  {shelf.length === 0 ? t("Hakuna vitabu vilivyosajiliwa bado", "No physical books registered yet") : t("Hakuna vichwa vinavyolingana na kichujio hicho", "No titles match that filter")}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {shelf.length === 0
-                    ? "Register TIE stock on the mobile app; it appears here on the next snapshot."
-                    : "Clear the search or switch the filter back to all titles."}
+                    ? t("Sajili mali ya TIE kwenye programu ya simu; itaonekana hapa kwenye picha inayofuata.", "Register TIE stock on the mobile app; it appears here on the next snapshot.")
+                    : t("Safisha utafutaji au badilisha kichujio kurudi kwenye vichwa vyote.", "Clear the search or switch the filter back to all titles.")}
                 </p>
               </div>
             ) : (
@@ -585,22 +602,22 @@ export default function LibraryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{book.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        {book.subject} · {book.formLevel} · {book.code} · Shelf {book.shelf}
+                        {book.subject} · {book.formLevel} · {book.code} · {t("Rafu", "Shelf")} {book.shelf}
                       </p>
                       {book.lostCopies > 0 && (
                         <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
                           <AlertTriangle className="h-3 w-3" />
-                          {book.lostCopies} written off · TZS{" "}
-                          {(book.lostCopies * book.replacementCostTzs).toLocaleString("en-US")} chargeable
+                          {t(`${book.lostCopies} zimeondolewa`, `${book.lostCopies} written off`)} · TZS{" "}
+                          {(book.lostCopies * book.replacementCostTzs).toLocaleString("en-US")} {t("zinatolipwa", "chargeable")}
                         </p>
                       )}
                     </div>
                     <div className="shrink-0 text-right">
                       <Badge variant={book.availableCopies > 0 ? "outline" : "destructive"}>
-                        {book.availableCopies}/{book.totalCopies} on shelf
+                        {book.availableCopies}/{book.totalCopies} {t("kwenye rafu", "on shelf")}
                       </Badge>
                       <p className="mt-1 text-[11px] text-muted-foreground">
-                        {book.borrowedCopies} out · TZS {book.replacementCostTzs.toLocaleString("en-US")} to replace
+                        {t(`${book.borrowedCopies} zimetoka`, `${book.borrowedCopies} out`)} · TZS {book.replacementCostTzs.toLocaleString("en-US")} {t("kubadilisha", "to replace")}
                       </p>
                     </div>
                   </div>
@@ -614,11 +631,10 @@ export default function LibraryPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <BookOpen className="h-4 w-4 text-primary" />
-              Loan ledger
+              {t("Daftari la Mikopo", "Loan ledger")}
             </CardTitle>
             <CardDescription>
-              One line per copy, newest first. A lost copy keeps its fine until the guardian settles it at
-              clearance.
+              {t("Mstari kwa kila nakala, mpya kwanza. Nakaliyotea inabaki na faini yake hadi mlezi alilipu wakati wa ufuatiliaji.", "One line per copy, newest first. A lost copy keeps its fine until the guardian settles it at clearance.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -627,7 +643,7 @@ export default function LibraryPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   className="pl-9"
-                  placeholder="Search learner, class or copy code"
+                  placeholder={t("Tafuta mwanafunzi, darasa au msimbo wa nakala", "Search learner, class or copy code")}
                   value={ledgerSearch}
                   onChange={(e) => setLedgerSearch(e.target.value)}
                 />
@@ -638,27 +654,27 @@ export default function LibraryPage() {
                 onChange={(e) => setLedgerStatus(e.target.value)}
                 className="h-10 rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="All">All loans</option>
-                <option value="Borrowed">Still out</option>
-                <option value="Returned">Returned</option>
-                <option value="Lost">Lost</option>
+                <option value="All">{t("Mikopo yote", "All loans")}</option>
+                <option value="Borrowed">{t("Bado nje", "Still out")}</option>
+                <option value="Returned">{t("Imerudishwa", "Returned")}</option>
+                <option value="Lost">{t("Imepotea", "Lost")}</option>
               </select>
             </div>
 
             {loansLoading ? (
               <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading the ledger...
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("Inapakia daftari...", "Loading the ledger...")}
               </div>
             ) : visibleLoans.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-center">
                 <CheckCircle2 className="mb-2 h-8 w-8 text-muted-foreground/60" />
                 <p className="text-sm font-semibold">
-                  {loans.length === 0 ? "Nothing issued yet" : "No loans match that filter"}
+                  {loans.length === 0 ? t("Hakuna kilichotolewa bado", "Nothing issued yet") : t("Hakuna mikopo inayolingana na kichujio hicho", "No loans match that filter")}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {loans.length === 0
-                    ? "Issue a TIE book from the mobile library and the loan appears here."
-                    : "Clear the search or switch back to all loans."}
+                    ? t("Toa kitabu cha TIE kutoka maktaba ya simu na mkopo utaonekana hapa.", "Issue a TIE book from the mobile library and the loan appears here.")
+                    : t("Safisha utafutaji au rudi kwenye mikopo yote.", "Clear the search or switch back to all loans.")}
                 </p>
               </div>
             ) : (
@@ -668,11 +684,11 @@ export default function LibraryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{loan.learnerName}</p>
                       <p className="text-xs text-muted-foreground">
-                        {loan.className || "Class not set"} · {loan.bookTitle} · {loan.copyCode}
+                        {loan.className || t("Darasa halijawekwa", "Class not set")} · {loan.bookTitle} · {loan.copyCode}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Issued by {loan.issuedBy || "unknown"}
-                        {loan.dueDateLabel ? ` · due ${loan.dueDateLabel}` : ""}
+                        {t("Imetolewa na", "Issued by")} {loan.issuedBy || t("haijulikani", "unknown")}
+                        {loan.dueDateLabel ? t(` · inatarajiwa ${loan.dueDateLabel}`, ` · due ${loan.dueDateLabel}`) : ""}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -685,7 +701,7 @@ export default function LibraryPage() {
                               : "outline"
                         }
                       >
-                        {loan.status}
+                        {loan.status === "Borrowed" ? t("Iko nje", "Borrowed") : loan.status === "Returned" ? t("Imerudishwa", "Returned") : loan.status === "Lost" ? t("Imepotea", "Lost") : loan.status}
                       </Badge>
                       {loan.fineTzs > 0 && (
                         <p className="mt-1 text-[11px] font-semibold tabular-nums">
@@ -697,7 +713,7 @@ export default function LibraryPage() {
                 ))}
                 {visibleLoans.length > 40 && (
                   <p className="py-3 text-xs text-muted-foreground">
-                    Showing the 40 most recent of {visibleLoans.length} loans — narrow the search to see the rest.
+                    {t(`Inaonyesha 40 za karibuni kati ya ${visibleLoans.length} mikopo — punguza utafutaji kuona iliyobaki.`, `Showing the 40 most recent of ${visibleLoans.length} loans — narrow the search to see the rest.`)}
                   </p>
                 )}
               </div>
