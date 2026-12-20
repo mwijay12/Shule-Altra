@@ -85,9 +85,11 @@ check('no claims about unimplemented capabilities', () => {
 
 check('gender and boarding options read as plain words', () => {
   const source = readFileSync('src/app/dashboard/students/page.tsx', 'utf8');
-  assert.match(source, /value="Male">Male</);
-  assert.match(source, /value="Female">Female</);
-  assert.match(source, /value="Boarder">Boarder</);
+  // The option must render a plain word in either locale: raw English or the
+  // bilingual t(sw, en) wrapper the dashboard now uses everywhere.
+  assert.match(source, /value="Male">(?:\{t\("[^"]*", )?"?Male/);
+  assert.match(source, /value="Female">(?:\{t\("[^"]*", )?"?Female/);
+  assert.match(source, /value="Boarder">(?:\{t\("[^"]*", )?"?Boarder/);
 });
 
 check('absence alerts report what the webhook actually did', () => {
