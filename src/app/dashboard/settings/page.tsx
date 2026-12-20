@@ -52,6 +52,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { useT } from "@/lib/i18n/locale-context"
 
 const LIVE_TIERS = [
   "Standard 1", "Standard 2", "Standard 3", "Standard 4", "Standard 5", "Standard 6", "Standard 7",
@@ -61,6 +62,7 @@ const AVAILABLE_TIERS = DEMO_MODE ? O_LEVEL_CLASSES : LIVE_TIERS;
 
 export default function SettingsPage() {
   const { toast } = useToast()
+  const t = useT()
   const db = useFirestore()
   const { schoolId } = useAuth()
   const { config, updateConfig, loading: integrationsLoading } = useIntegrations()
@@ -127,7 +129,7 @@ export default function SettingsPage() {
     // render once with empty state. Refuse to write until the snapshot has had a
     // chance to arrive, or we would merge blanks over the school's real details.
     if (!booted || isLoading) {
-      toast({ title: "Still loading", description: "Give the current details a moment to load, then save." })
+      toast({ title: t("Bado inapakia", "Still loading"), description: t("Toa maelezo ya sasa muda kidogo kupakia, kisha hifadhi.", "Give the current details a moment to load, then save.") })
       return
     }
     setSavingIdentity(true)
@@ -135,12 +137,12 @@ export default function SettingsPage() {
       // Awaited: the previous fire-and-forget call reported success even when
       // the write was rejected by the security rules.
       await setDoc(identityRef, formState, { merge: true })
-      toast({ title: "School identity saved", description: "These details appear on reports and letterheads." })
+      toast({ title: t("Utambulisho wa shule umehifadhiwa", "School identity saved"), description: t("Maelezo haya yanaonekana kwenye ripoti na karatasi za barua.", "These details appear on reports and letterheads.") })
     } catch (e) {
       toast({
         variant: "destructive",
-        title: "Could not save identity",
-        description: e instanceof Error ? e.message : "Check your permissions and try again.",
+        title: t("Imeshindwa kuhifadhi utambulisho", "Could not save identity"),
+        description: e instanceof Error ? e.message : t("Angalia ruhusa zako na ujaribu tena.", "Check your permissions and try again."),
       })
     } finally {
       setSavingIdentity(false)
@@ -150,9 +152,9 @@ export default function SettingsPage() {
   const handleSaveIntegrations = async () => {
     try {
       await updateConfig({ n8nWebhookUrl: n8nUrl, n8nEnabled: n8nEnabled });
-      toast({ title: "Automation saved", description: "Webhook settings updated." })
+      toast({ title: t("Otomatiki imehifadhiwa", "Automation saved"), description: t("Mipangilio ya webhook imesasishwa.", "Webhook settings updated.") })
     } catch (e: any) {
-      toast({ variant: "destructive", title: "Vault Error", description: e.message })
+      toast({ variant: "destructive", title: t("Hitilafu ya Hazina", "Vault Error"), description: e.message })
     }
   }
 
@@ -163,9 +165,9 @@ export default function SettingsPage() {
         setSeedStep(step)
         setSeedProgress(percent)
       })
-      toast({ title: "Demo Seed Success", description: result.summary })
+      toast({ title: t("Kupanda kwa data ya majaribio kumefanikiwa", "Demo Seed Success"), description: result.summary })
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Seed Aborted", description: err.message })
+      toast({ variant: "destructive", title: t("Kupanda kumekatishwa", "Seed Aborted"), description: err.message })
     } finally {
       setIsSeeding(false)
       setSeedProgress(0)
@@ -176,9 +178,9 @@ export default function SettingsPage() {
   const handleClearSeed = async () => {
     try {
       await clearDemoData()
-      toast({ title: "Demo Data Purged", description: "Operational records under school-001 have been cleared." })
+      toast({ title: t("Data ya majaribio imeondolewa", "Demo Data Purged"), description: t("Rekodi za uendeshaji chini ya school-001 zimefutwa.", "Operational records under school-001 have been cleared.") })
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Purge Failed", description: err.message })
+      toast({ variant: "destructive", title: t("Usafishaji umeshindikana", "Purge Failed"), description: err.message })
     }
   }
 
@@ -186,7 +188,7 @@ export default function SettingsPage() {
     return (
       <div className="p-20 text-center flex flex-col items-center gap-4">
         <Loader2 className="animate-spin h-10 w-10 text-primary" />
-        <p className="text-[13px] font-semibold">Loading settings…</p>
+        <p className="text-[13px] font-semibold">{t("Inapakia mipangilio…", "Loading settings…")}</p>
       </div>
     )
   }
@@ -196,22 +198,22 @@ export default function SettingsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="space-y-1">
           <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            <Zap className="h-2.5 w-2.5 mr-1.5" /> School settings · 2026
+            <Zap className="h-2.5 w-2.5 mr-1.5" /> {t("Mipangilio ya shule · 2026", "School settings · 2026")}
           </Badge>
-          <h1 className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">Settings</h1>
-          <p className="text-muted-foreground font-semibold text-[12px]">School identity, academic tiers, automation and the public landing page.</p>
-          <Badge variant="secondary" className="rounded-full px-3 py-1 text-[12px] font-semibold">{DEMO_MODE ? `${ACADEMIC_LEVEL_LABEL} secondary school` : "Configured academic tiers"}</Badge>
+          <h1 className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">{t("Mipangilio", "Settings")}</h1>
+          <p className="text-muted-foreground font-semibold text-[12px]">{t("Utambulisho wa shule, viwango vya taaluma, otomatiki na ukurasa wa umma.", "School identity, academic tiers, automation and the public landing page.")}</p>
+          <Badge variant="secondary" className="rounded-full px-3 py-1 text-[12px] font-semibold">{DEMO_MODE ? t(`${ACADEMIC_LEVEL_LABEL} shule ya sekondari`, `${ACADEMIC_LEVEL_LABEL} secondary school`) : t("Viwango vya taaluma vilivyopangwa", "Configured academic tiers")}</Badge>
         </div>
       </div>
 
       <Tabs defaultValue="identity" className="space-y-6" data-reveal>
         <TabsList className="bg-muted/40 p-1 rounded-2xl w-full flex h-auto gap-1 border border-muted/50 px-1 overflow-x-auto shadow-inner">
-          <TabsTrigger value="identity" className="rounded-xl font-semibold text-[12px] flex-1 py-3">School identity</TabsTrigger>
-          <TabsTrigger value="academic" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Tier Config</TabsTrigger>
-          <TabsTrigger value="automation" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Automation</TabsTrigger>
-          <TabsTrigger value="landing" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Landing Page</TabsTrigger>
-          <TabsTrigger value="sidebar" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Sidebar</TabsTrigger>
-          <TabsTrigger value="dev" className="rounded-xl font-semibold text-[12px] flex-1 py-3 border border-orange-200/50 text-orange-600 bg-orange-50/50">Developer</TabsTrigger>
+          <TabsTrigger value="identity" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Utambulisho wa shule", "School identity")}</TabsTrigger>
+          <TabsTrigger value="academic" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Usanidi wa Viwango", "Tier Config")}</TabsTrigger>
+          <TabsTrigger value="automation" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Otomatiki", "Automation")}</TabsTrigger>
+          <TabsTrigger value="landing" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Ukurasa wa Mwanzo", "Landing Page")}</TabsTrigger>
+          <TabsTrigger value="sidebar" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Upau wa Pembeni", "Sidebar")}</TabsTrigger>
+          <TabsTrigger value="dev" className="rounded-xl font-semibold text-[12px] flex-1 py-3 border border-orange-200/50 text-orange-600 bg-orange-50/50">{t("Msanidi", "Developer")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sidebar"><SidebarPreferencesEditor /></TabsContent>
@@ -220,29 +222,29 @@ export default function SettingsPage() {
             <CardHeader className="bg-primary/5 border-b p-8">
               <div className="flex justify-between items-center">
                 <div>
-                  <CardTitle className="text-base font-semibold">Legal Profile</CardTitle>
-                  <CardDescription className="text-[13px] font-bold">Institutional metadata for national assessments</CardDescription>
+                  <CardTitle className="text-base font-semibold">{t("Wasifu wa Kisheria", "Legal Profile")}</CardTitle>
+                  <CardDescription className="text-[13px] font-bold">{t("Data za taasisi za tathmini za kitaifa", "Institutional metadata for national assessments")}</CardDescription>
                 </div>
-                <Button onClick={handleSaveIdentity} disabled={savingIdentity} className="rounded-full colorful-gradient h-10 px-6 text-[12px] font-semibold shadow-lg">{savingIdentity ? "Saving…" : "Save identity"}</Button>
+                <Button onClick={handleSaveIdentity} disabled={savingIdentity} className="rounded-full colorful-gradient h-10 px-6 text-[12px] font-semibold shadow-lg">{savingIdentity ? t("Inahifadhi…", "Saving…") : t("Hifadhi utambulisho", "Save identity")}</Button>
               </div>
             </CardHeader>
             <CardContent className="p-8 space-y-8">
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Official Institution Name</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Jina Rasmi la Taasisi", "Official Institution Name")}</Label>
                   <Input value={formState.name} onChange={(e) => setFormState({...formState, name: e.target.value.toUpperCase()})} className="rounded-xl h-12 bg-muted/20 border-none font-semibold shadow-inner px-5" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">NECTA Center Number</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Namba ya Kituo cha NECTA", "NECTA Center Number")}</Label>
                   <Input value={formState.centerId} onChange={(e) => setFormState({...formState, centerId: e.target.value.toUpperCase()})} className="rounded-xl h-12 bg-muted/20 border-none font-mono font-semibold text-primary shadow-inner px-5" />
                 </div>
               </div>
 
               <div className="space-y-3 border-t pt-8">
                 <div>
-                  <h3 className="text-sm font-semibold">Collection accounts</h3>
+                  <h3 className="text-sm font-semibold">{t("Akaunti za kukusanya", "Collection accounts")}</h3>
                   <p className="text-[13px] font-bold text-muted-foreground">
-                    Where parents actually send money. Printed on the fee statement on web and read by the mobile app from the same document.
+                    {t("Ambapo wazazi halisi hutuma pesa. Huchapishwa kwenye taarifa ya ada mtandaoni na kusomwa na programu ya simu kutoka hati hiyo hiyo.", "Where parents actually send money. Printed on the fee statement on web and read by the mobile app from the same document.")}
                   </p>
                 </div>
                 <PaymentChannelsEditor
@@ -257,9 +259,9 @@ export default function SettingsPage() {
         <TabsContent value="academic" className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
           <Card className="border-none shadow-xl rounded-[2.5rem] bg-card/60">
             <CardHeader className="bg-primary/5 border-b p-8">
-              <CardTitle className="text-base font-semibold">{DEMO_MODE ? `${ACADEMIC_LEVEL} academic tiers` : "Academic tiers"}</CardTitle>
+              <CardTitle className="text-base font-semibold">{DEMO_MODE ? t(`Viwango vya taaluma vya ${ACADEMIC_LEVEL}`, `${ACADEMIC_LEVEL} academic tiers`) : t("Viwango vya taaluma", "Academic tiers")}</CardTitle>
               <CardDescription className="text-[13px] font-bold leading-relaxed">
-                {DEMO_MODE ? "This demo school uses Form 1–4 only. Enrollment, student profiles, assessments and the timetable share these O-level classes." : "Choose the tiers offered by this school. Keep at least one enabled."}
+                {DEMO_MODE ? t("Shule hii ya majaribio inatumia Kidato 1–4 pekee. Usajili, wasifu wa wanafunzi, tathmini na ratiba vinatumia madarasa haya ya O-level.", "This demo school uses Form 1–4 only. Enrollment, student profiles, assessments and the timetable share these O-level classes.") : t("Chagua viwango vinavyotolewa na shule hii. Weka angalau kimoja kimewashwa.", "Choose the tiers offered by this school. Keep at least one enabled.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-8 space-y-6">
@@ -280,18 +282,18 @@ export default function SettingsPage() {
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="text-[13px] text-muted-foreground">{DEMO_MODE ? "Keep at least one tier enabled. Primary and A-level classes are not offered by this demo school." : "Keep at least one tier enabled."}</p>
+                <p className="text-[13px] text-muted-foreground">{DEMO_MODE ? t("Weka angalau kimoja kimewashwa. Madarasa ya msingi na A-level hayatolewi na shule hii ya majaribio.", "Keep at least one tier enabled. Primary and A-level classes are not offered by this demo school.") : t("Weka angalau kimoja kimewashwa.", "Keep at least one tier enabled.")}</p>
                 <Button
                   onClick={() => {
                     if (formState.tiers.length === 0) {
-                      toast({ variant: "destructive", title: "Keep one academic tier", description: DEMO_MODE ? "Select at least one Form before saving." : "Select at least one tier before saving." })
+                      toast({ variant: "destructive", title: t("Weka kimoja cha taaluma", "Keep one academic tier"), description: DEMO_MODE ? t("Chagua angalau Kidato kimoja kabla ya kuhifadhi.", "Select at least one Form before saving.") : t("Chagua angalau kimoja kabla ya kuhifadhi.", "Select at least one tier before saving.") })
                       return
                     }
                     handleSaveIdentity()
                   }}
                   className="rounded-full colorful-gradient h-10 px-6 text-[12px] font-semibold text-white"
                 >
-                  <Save className="mr-2 h-3.5 w-3.5" /> Save academic tiers
+                  <Save className="mr-2 h-3.5 w-3.5" /> {t("Hifadhi viwango vya taaluma", "Save academic tiers")}
                 </Button>
               </div>
             </CardContent>
@@ -310,8 +312,8 @@ export default function SettingsPage() {
                     <FlaskConical className="h-6 w-6" />
                   </div>
                   <div>
-                    <CardTitle className="text-base font-semibold">Demo Data Management</CardTitle>
-                    <CardDescription className="text-[13px] font-bold text-orange-600/60">Developer Tools • Institutional Data Seeding</CardDescription>
+                    <CardTitle className="text-base font-semibold">{t("Usimamizi wa Data ya Majaribio", "Demo Data Management")}</CardTitle>
+                    <CardDescription className="text-[13px] font-bold text-orange-600/60">{t("Zana za Msanidi • Kupanda kwa Data ya Taasisi", "Developer Tools • Institutional Data Seeding")}</CardDescription>
                   </div>
                 </div>
              </CardHeader>
@@ -319,11 +321,10 @@ export default function SettingsPage() {
                <div className="p-6 rounded-[2rem] bg-orange-100/30 border border-orange-200/50 space-y-4">
                  <div className="flex items-center gap-3">
                    <AlertTriangle className="h-5 w-5 text-orange-600" />
-                   <p className="text-xs font-bold text-orange-800 tracking-tight">Sandbox Environment Notice</p>
+                   <p className="text-xs font-bold text-orange-800 tracking-tight">{t("Taarifa ya Mazingira ya Sandbox", "Sandbox Environment Notice")}</p>
                  </div>
                  <p className="text-[13px] leading-relaxed text-orange-700 font-medium tracking-tighter">
-                   These tools populate <b>school-001</b> with 150 O-level learners (Form 1–4), NECTA-aligned grades, a full fee ledger, boarding and fleet records.
-                   Use for stakeholder presentations or local integration testing.
+                   {t("Zana hii kujaza ", "These tools populate ")}<b>school-001</b>{t(" wanafunzi 150 wa O-level (Kidato 1–4), alama zinazolingana na NECTA, daftari kamili la ada, rekodi za bweni na usafiri. Tumia kwa majukwaa ya wadau au majaribio ya kiunganisho ya ndani.", " with 150 O-level learners (Form 1–4), NECTA-aligned grades, a full fee ledger, boarding and fleet records. Use for stakeholder presentations or local integration testing.")}
                  </p>
                </div>
 
@@ -342,19 +343,19 @@ export default function SettingsPage() {
                    <AlertDialogTrigger asChild>
                      <Button disabled={isSeeding} className="flex-1 rounded-2xl h-14 bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs shadow-xl">
                        {isSeeding ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : <Database className="mr-2 h-4 w-4" />}
-                       Seed Demo Registry
+                       {t("Kupanda kwa Sajili ya Majaribio", "Seed Demo Registry")}
                      </Button>
                    </AlertDialogTrigger>
                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8">
                      <AlertDialogHeader>
-                       <AlertDialogTitle className="text-xl font-semibold tracking-tight">Seed demo data?</AlertDialogTitle>
+                       <AlertDialogTitle className="text-xl font-semibold tracking-tight">{t("Kupanda kwa data ya majaribio?", "Seed demo data?")}</AlertDialogTitle>
                        <AlertDialogDescription className="text-xs font-medium tracking-tighter leading-relaxed">
-                         This will inject 150 O-level learners (Form 1–4), 16 faculty nodes, 2,932 NECTA assessment records and the full financial ledger into <b>school-001</b>.
+                         {t("Hii itaingiza wanafunzi 150 wa O-level (Kidato 1–4), vituo 16 vya walimu, rekodi 2,932 za tathmini za NECTA na daftari kamili la fedha ndani ya ", "This will inject 150 O-level learners (Form 1–4), 16 faculty nodes, 2,932 NECTA assessment records and the full financial ledger into ")}<b>school-001</b>.
                        </AlertDialogDescription>
                      </AlertDialogHeader>
                      <AlertDialogFooter className="gap-2 mt-4">
-                       <AlertDialogCancel className="rounded-full h-11 font-semibold text-[13px]">Cancel</AlertDialogCancel>
-                       <AlertDialogAction onClick={handleRunSeed} className="rounded-full h-11 colorful-gradient border-none font-semibold text-[13px] px-8 shadow-xl">Confirm Injection</AlertDialogAction>
+                       <AlertDialogCancel className="rounded-full h-11 font-semibold text-[13px]">{t("Ghairi", "Cancel")}</AlertDialogCancel>
+                       <AlertDialogAction onClick={handleRunSeed} className="rounded-full h-11 colorful-gradient border-none font-semibold text-[13px] px-8 shadow-xl">{t("Thibitisha Kuingiza", "Confirm Injection")}</AlertDialogAction>
                      </AlertDialogFooter>
                    </AlertDialogContent>
                  </AlertDialog>
@@ -362,19 +363,19 @@ export default function SettingsPage() {
                  <AlertDialog>
                    <AlertDialogTrigger asChild>
                      <Button disabled={isSeeding} variant="outline" className="flex-1 rounded-2xl h-14 border-orange-200 text-orange-600 hover:bg-orange-50 font-semibold text-xs">
-                       <Trash2 className="mr-2 h-4 w-4" /> Purge Demo Data
+                       <Trash2 className="mr-2 h-4 w-4" /> {t("Safisha Data ya Majaribio", "Purge Demo Data")}
                      </Button>
                    </AlertDialogTrigger>
                    <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8">
                      <AlertDialogHeader>
-                       <AlertDialogTitle className="text-xl font-semibold tracking-tight text-destructive">Wipe Sandbox Data?</AlertDialogTitle>
+                       <AlertDialogTitle className="text-xl font-semibold tracking-tight text-destructive">{t("Futa Data ya Sandbox?", "Wipe Sandbox Data?")}</AlertDialogTitle>
                        <AlertDialogDescription className="text-xs font-medium tracking-tighter leading-relaxed">
-                         Permanent deletion of all operational records for the demo school, including uploaded learner photographs and their consent records. Identity and integration settings are kept. This action cannot be reversed.
+                         {t("Kufuta milele kwa rekodi zote za uendeshaji wa shule ya majaribio, ikiwemo picha za wanafunzi zilizopakiwa na rekodi zao za idhini. Mipangilio ya utambulisho na kiunganisho huhifadhiwa. Hatua hii haiwezi kurudishwa.", "Permanent deletion of all operational records for the demo school, including uploaded learner photographs and their consent records. Identity and integration settings are kept. This action cannot be reversed.")}
                        </AlertDialogDescription>
                      </AlertDialogHeader>
                      <AlertDialogFooter className="gap-2 mt-4">
-                       <AlertDialogCancel className="rounded-full h-11 font-semibold text-[13px]">Abort</AlertDialogCancel>
-                       <AlertDialogAction onClick={handleClearSeed} className="rounded-full h-11 bg-destructive hover:bg-destructive/90 text-white border-none font-semibold text-[13px] px-8 shadow-xl">Purge Document Store</AlertDialogAction>
+                       <AlertDialogCancel className="rounded-full h-11 font-semibold text-[13px]">{t("Simamisha", "Abort")}</AlertDialogCancel>
+                       <AlertDialogAction onClick={handleClearSeed} className="rounded-full h-11 bg-destructive hover:bg-destructive/90 text-white border-none font-semibold text-[13px] px-8 shadow-xl">{t("Safisha Hifadhi ya Hati", "Purge Document Store")}</AlertDialogAction>
                      </AlertDialogFooter>
                    </AlertDialogContent>
                  </AlertDialog>
