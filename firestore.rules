@@ -785,8 +785,13 @@ service cloud.firestore {
       }
 
       // ── anything else in a school is administrator-only ──────────────────
+      // Excluded collections have their own stricter rules, and a specific
+      // rule never overrides this one — the two OR together. Without the
+      // exclusion an administrator could rewrite a payment, move a petty-cash
+      // amount or edit the audit trail straight through here, which is
+      // exactly what the per-collection blocks exist to forbid.
       match /{collection}/{docId} {
-        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && collection != 'physical_books' && collection != 'book_loans' && inRole(['ADMIN']);
+        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && collection != 'physical_books' && collection != 'book_loans' && collection != 'audit' && collection != 'students' && collection != 'transactions' && collection != 'petty_cash' && collection != 'canteen_sales' && inRole(['ADMIN']);
       }
     }
 

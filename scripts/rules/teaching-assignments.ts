@@ -289,6 +289,18 @@ async function main() {
     await assertFails(deleteDoc(doc(admin, pettyPath)))
     await assertFails(getDoc(doc(teacher, pettyPath)))
 
+    // The catch-all must not hand an administrator the audit trail either:
+    // history is not editable by design, for any role.
+    const auditPath = `${root}/audit/entry-rule-1`
+    const auditEntry = {
+      actor: { uid: 'admin' }, seq: 1, hash: 'a'.repeat(64), prevHash: 'b'.repeat(64),
+      action: 'create', collection: 'students', documentId: 's1',
+      createdAt: serverTimestamp(),
+    }
+    await assertSucceeds(setDoc(doc(admin, auditPath), auditEntry))
+    await assertFails(updateDoc(doc(admin, auditPath), { action: 'update' }))
+    await assertFails(deleteDoc(doc(admin, auditPath)))
+
     step('learner field split')
     // A teacher may correct a guardian's phone number or mark attendance, but
     // may never touch money, conduct points or status from the learner record.
