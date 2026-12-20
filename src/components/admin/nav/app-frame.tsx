@@ -40,8 +40,9 @@ import {
   frameOptions,
   type ModuleCounts,
 } from '@/components/admin/nav/nav-model';
-import { ROLE_LABEL } from '@/lib/documents/registry';
+import { ROLE_LABEL, ROLE_LABEL_SW } from '@/lib/documents/registry';
 import { SidebarDrawerProvider, useSidebarDrawer } from '@/components/admin/nav/drawer-context';
+import { useDashboardLocale } from '@/lib/i18n/locale-context';
 
 export type AppFrameProps = {
   children: React.ReactNode;
@@ -80,17 +81,19 @@ export function AppFrame({
   const pathname = usePathname();
   const router = useRouter();
   const { brand, ready } = useSchoolBrand();
+  const { locale } = useDashboardLocale();
+  const sw = locale === 'sw';
   const [frame, setFrame] = useSavedFrame(initialFrame);
   const [focusFrame, setFocusFrame] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
   // "Focus" is a real preference: it hides counts, not routes.
   const sections = React.useMemo(
-    () => buildSections(canAccess, focusFrame ? {} : counts),
-    [canAccess, counts, focusFrame],
+    () => buildSections(canAccess, focusFrame ? {} : counts, sw),
+    [canAccess, counts, focusFrame, sw],
   );
-  const footer = React.useMemo(() => buildFooter(canAccess), [canAccess]);
-  const options = frameOptions(ready ? brand.shortName : 'This school');
+  const footer = React.useMemo(() => buildFooter(canAccess, sw), [canAccess, sw]);
+  const options = frameOptions(ready ? brand.shortName : 'This school', sw);
 
   const signOutNow = async () => {
     if (signingOut) return;
@@ -157,7 +160,7 @@ export function AppFrame({
           {ready ? brand.shortName : 'Signed in'}
         </span>
         <span className="block truncate text-[11px] text-muted-foreground">
-          {userDetail ?? (role ? ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role : 'Staff')}
+          {userDetail ?? (role ? (sw ? ROLE_LABEL_SW[role as keyof typeof ROLE_LABEL_SW] ?? role : ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role) : sw ? 'Mfanyakazi' : 'Staff')}
         </span>
       </span>
       <DropdownMenu>
@@ -172,7 +175,7 @@ export function AppFrame({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="w-56">
           <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {role ? ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role : 'Staff'}
+            {role ? (sw ? ROLE_LABEL_SW[role as keyof typeof ROLE_LABEL_SW] ?? role : ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role) : sw ? 'Mfanyakazi' : 'Staff'}
           </DropdownMenuLabel>
           <DropdownMenuItem asChild>
             <Link href="/dashboard/settings" className="gap-2">

@@ -33,16 +33,6 @@ interface TopbarProps {
   role?: string | null;
 }
 
-const SW_TITLE_MAP: Record<string, string> = {
-  'Command deck': 'Dashibodi',
-  Students: 'Wanafunzi',
-  Finance: 'Fedha',
-  Academics: 'Taaluma',
-  Attendance: 'Mahudhurio',
-  Analytics: 'Takwimu',
-  Reports: 'Ripoti',
-};
-
 export function Topbar({
   title,
   onOpenSearch,
@@ -72,7 +62,8 @@ export function Topbar({
     };
   }, []);
 
-  const displayTitle = locale === 'sw' ? (SW_TITLE_MAP[title] ?? title) : title;
+  // The shell resolves the title in the active locale before it lands here.
+  const displayTitle = title;
   const unread = notifications.length;
   const initials = (role ?? 'AD')
     .split(/\s+/)

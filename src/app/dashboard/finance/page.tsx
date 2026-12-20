@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { EmptyState } from "@/components/ui/empty-state"
+import { useT } from "@/lib/i18n/locale-context"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   Dialog,
@@ -66,6 +67,7 @@ const BUDGETS = {
 
 export default function FinancePage() {
   const { toast } = useToast()
+  const t = useT()
   const db = useFirestore()
   const { user } = useUser()
   const { collected, outstanding, target, collectionRate, isLoading, transactions, pending, disputed, weeklyTotal } = useInstitutionalReconciliation()
@@ -112,9 +114,9 @@ export default function FinancePage() {
 
       form.reset()
       setActiveTab("forensic-ledger")
-      toast({ title: "Payment recorded", description: "The ledger and student balance have been updated. This entry was confirmed by you, not by a payment provider." })
+      toast({ title: t("Malipo yamerekodiwa", "Payment recorded"), description: t("Daftari na salio la mwanafunzi vimesasishwa. Kipengele hiki umethibitisha wewe, si mtoa huduma wa malipo.", "The ledger and student balance have been updated. This entry was confirmed by you, not by a payment provider.") })
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Payment not recorded", description: err?.issues?.[0]?.message || err.message || "Check the details and try again." })
+      toast({ variant: "destructive", title: t("Malipo hayajarekodiwa", "Payment not recorded"), description: err?.issues?.[0]?.message || err.message || t("Angalia maelezo kisha jaribu tena.", "Check the details and try again.") })
     } finally {
       setIsProcessing(false)
     }
@@ -123,9 +125,9 @@ export default function FinancePage() {
   const copyToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text)
-      toast({ title: "Reference copied", description: "Internal record references cannot be used to make a payment." })
+      toast({ title: t("Kumbukumbu imekotolewa", "Reference copied"), description: t("Kumbukumbu za ndani za rekodi haziwezi kutumika kulipa.", "Internal record references cannot be used to make a payment.") })
     } catch {
-      toast({ variant: "destructive", title: "Could not copy reference", description: "Select the reference text and copy it manually." })
+      toast({ variant: "destructive", title: t("Imeshindikana kunakili kumbukumbu", "Could not copy reference"), description: t("Chagua maandishi ya kumbukumbu kisha kunakili mkono.", "Select the reference text and copy it manually.") })
     }
   }
 
@@ -134,13 +136,13 @@ export default function FinancePage() {
       <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            School finance
+            {t("Fedha za Shule", "School finance")}
           </h1>
           <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
-            Record confirmed payments, review student balances, and track expenses.
+            {t("Rekodi malipo yaliyothibitisha, angalia salio la wanafunzi, fuatilia matumizi.", "Record confirmed payments, review student balances, and track expenses.")}
             {' '}
             <span className="font-medium tabular-nums text-foreground">
-              <AnimatedNumber value={collectionRate} format={(n) => n.toFixed(1)} suffix="%" /> collected
+              <AnimatedNumber value={collectionRate} format={(n) => n.toFixed(1)} suffix="%" /> {t("imekusanywa", "collected")}
             </span>
           </p>
         </div>
@@ -158,7 +160,7 @@ export default function FinancePage() {
             className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="mr-1.5 h-4 w-4" />
-            Record payment
+            {t("Rekodi malipo", "Record payment")}
           </Button>
           <Button
             type="button"
@@ -167,7 +169,7 @@ export default function FinancePage() {
             className="min-h-11 rounded-lg px-3.5 text-sm font-medium"
           >
             <FileSpreadsheet className="mr-1.5 h-4 w-4" />
-            Export ledger
+            {t("Safirisha daftari", "Export ledger")}
           </Button>
         </div>
       </WaveSection>
@@ -211,22 +213,22 @@ export default function FinancePage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2" data-reveal>
-        <ChartPanel title="Outstanding by class" hint="Where the balance sits, largest first">
+        <ChartPanel title={t("Inadaiwa kwa darasa", "Outstanding by class")} hint={t("Salio liko wapi, makubwa kwanza", "Where the balance sits, largest first")}>
           <FeesByClass students={students ?? []} />
         </ChartPanel>
-        <ChartPanel title="Register composition" hint="Boarding and day scholars behind these figures">
+        <ChartPanel title={t("Muundo wa sajili", "Register composition")} hint={t("Wabweni na wanafunzi wa mchana nyuma ya namba hizi", "Boarding and day scholars behind these figures")}>
           <RegisterSplit students={students ?? []} />
         </ChartPanel>
       </div>
 
       <Tabs id="finance-tabs" value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit">
-          <TabsTrigger value="reconciliation" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Global Balances</TabsTrigger>
-          <TabsTrigger value="forensic-ledger" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Payment Ledger</TabsTrigger>
-          <TabsTrigger value="control-number" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Payment references</TabsTrigger>
-          <TabsTrigger value="suppliers" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Suppliers</TabsTrigger>
-          <TabsTrigger value="expenses" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Expenses</TabsTrigger>
-          <TabsTrigger value="record-payment" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Record Payment</TabsTrigger>
+          <TabsTrigger value="reconciliation" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Madeni Kuu", "Global Balances")}</TabsTrigger>
+          <TabsTrigger value="forensic-ledger" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Daftari la Malipo", "Payment Ledger")}</TabsTrigger>
+          <TabsTrigger value="control-number" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Kumbukumbu za Malipo", "Payment references")}</TabsTrigger>
+          <TabsTrigger value="suppliers" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Wasambazaji", "Suppliers")}</TabsTrigger>
+          <TabsTrigger value="expenses" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Matumizi", "Expenses")}</TabsTrigger>
+          <TabsTrigger value="record-payment" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Rekodi Malipo", "Record Payment")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="suppliers"><SupplierRegister /></TabsContent>
@@ -235,7 +237,7 @@ export default function FinancePage() {
           <Card className="overflow-hidden rounded-xl border border-border bg-card">
             <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:p-5">
               <div>
-                <CardTitle className="text-base font-semibold text-foreground">Student fee balances</CardTitle>
+                <CardTitle className="text-base font-semibold text-foreground">{t("Madeni ya ada ya wanafunzi", "Student fee balances")}</CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">Expected, collected, and remaining balances per learner</CardDescription>
               </div>
               <Button
@@ -251,11 +253,11 @@ export default function FinancePage() {
               <Table className="min-w-[720px]">
                 <TableHeader className="bg-muted/20">
                   <TableRow className="h-11 border-b border-border">
-                    <TableHead className="pl-5 text-xs font-semibold">Student</TableHead>
-                    <TableHead className="text-right text-xs font-semibold">Expected</TableHead>
-                    <TableHead className="text-right text-xs font-semibold">Collected</TableHead>
-                    <TableHead className="text-right text-xs font-semibold">Balance</TableHead>
-                    <TableHead className="pr-5 text-right text-xs font-semibold">Status</TableHead>
+                    <TableHead className="pl-5 text-xs font-semibold">{t("Mwanafunzi", "Student")}</TableHead>
+                    <TableHead className="text-right text-xs font-semibold">{t("Inatarajiwa", "Expected")}</TableHead>
+                    <TableHead className="text-right text-xs font-semibold">{t("Imekusanywa", "Collected")}</TableHead>
+                    <TableHead className="text-right text-xs font-semibold">{t("Salio", "Balance")}</TableHead>
+                    <TableHead className="pr-5 text-right text-xs font-semibold">{t("Hali", "Status")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="sd-stagger-rows">
@@ -285,10 +287,10 @@ export default function FinancePage() {
 
         <TabsContent value="control-number">
           <section className="max-w-2xl space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
-            <h2 className="text-lg font-semibold text-foreground">About payment references</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">A real control number must come from your bank or payment provider. This system does not currently create a payable control number or send payment instructions.</p>
-            <p className="text-sm leading-relaxed text-muted-foreground">For a payment already confirmed outside the system, record it manually and enter the provider reference if you have one. If left blank, an internal record reference is created; it cannot be used to pay.</p>
-            <Button type="button" onClick={() => setActiveTab("record-payment")}>Record a confirmed payment</Button>
+            <h2 className="text-lg font-semibold text-foreground">{t("Kuhusu kumbukumbu za malipo", "About payment references")}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t("Namba halisi ya kudhibiti lazima itoke kwenye benki yako au mtoa huduma wa malipo. Mfumo huu kwa sasa hutengeneza namba ya kudhibiti inayolipika wala hutumia maelekezo ya malipo.", "A real control number must come from your bank or payment provider. This system does not currently create a payable control number or send payment instructions.")}</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t("Kwa malipo yaliyothibitishwa tayari nje ya mfumo, yarekodi mkono na weka kumbukumbu ya mtoa huduma ukiwa nayo. Ikiachwa tupu, kumbukumbu ya ndani ya rekodi hutengenezwa; haiwezi kulipia.", "For a payment already confirmed outside the system, record it manually and enter the provider reference if you have one. If left blank, an internal record reference is created; it cannot be used to pay.")}</p>
+            <Button type="button" onClick={() => setActiveTab("record-payment")}>{t("Rekodi malipo yaliyothibitishwa", "Record a confirmed payment")}</Button>
           </section>
         </TabsContent>
 
@@ -296,15 +298,15 @@ export default function FinancePage() {
           <div className="mx-auto max-w-2xl">
             <Card className="rounded-xl border border-border bg-card p-5 sm:p-6">
               <CardHeader className="mb-6 p-0">
-                <CardTitle className="text-lg font-semibold text-foreground">Record Institutional Payment</CardTitle>
+                <CardTitle className="text-lg font-semibold text-foreground">{t("Rekodi Malipo ya Taasisi", "Record Institutional Payment")}</CardTitle>
                 <CardDescription className="mt-1 text-xs leading-relaxed text-muted-foreground">Only record payments you have independently confirmed. This does not charge a parent or verify a payment with a provider.</CardDescription>
               </CardHeader>
               <form onSubmit={handleProcessManualPayment} className="space-y-5">
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium text-foreground">Student</Label>
+                    <Label className="text-xs font-medium text-foreground">{t("Mwanafunzi", "Student")}</Label>
                     <Select name="studentId" required>
-                      <SelectTrigger className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm"><SelectValue placeholder="Select student..." /></SelectTrigger>
+                      <SelectTrigger className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm"><SelectValue placeholder={t("Chagua mwanafunzi...", "Select student...")} /></SelectTrigger>
                       <SelectContent className="rounded-lg">
                         {students?.map(s => <SelectItem key={s.id} value={s.id}>{s.name} ({s.id})</SelectItem>)}
                       </SelectContent>
@@ -317,12 +319,12 @@ export default function FinancePage() {
                       <Select name="feeType" defaultValue="Tuition">
                         <SelectTrigger className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm"><SelectValue /></SelectTrigger>
                         <SelectContent className="rounded-lg">
-                          <SelectItem value="Tuition">Tuition Fee</SelectItem>
-                          <SelectItem value="Transport">Transport</SelectItem>
-                          <SelectItem value="Meals">Meals</SelectItem>
-                          <SelectItem value="Uniform">Uniform</SelectItem>
-                          <SelectItem value="Exam Fee">Assessment</SelectItem>
-                          <SelectItem value="Other">Other</SelectItem>
+                          <SelectItem value="Tuition">{t("Ada ya masomo", "Tuition Fee")}</SelectItem>
+                          <SelectItem value="Transport">{t("Usafiri", "Transport")}</SelectItem>
+                          <SelectItem value="Meals">{t("Chakula", "Meals")}</SelectItem>
+                          <SelectItem value="Uniform">{t("Ya kuivaa", "Uniform")}</SelectItem>
+                          <SelectItem value="Exam Fee">{t("Upimaji", "Assessment")}</SelectItem>
+                          <SelectItem value="Other">{t("Nyingine", "Other")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -334,33 +336,33 @@ export default function FinancePage() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">Method</Label>
+                      <Label className="text-xs font-medium text-foreground">{t("Njia", "Method")}</Label>
                       <Select name="method" defaultValue="Cash">
                         <SelectTrigger className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm"><SelectValue /></SelectTrigger>
                         <SelectContent className="rounded-lg">
                           <SelectItem value="M-Pesa">M-Pesa</SelectItem>
                           <SelectItem value="Tigo Pesa">Tigo Pesa</SelectItem>
                           <SelectItem value="Airtel Money">Airtel Money</SelectItem>
-                          <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
-                          <SelectItem value="Cash">Cash Deposit</SelectItem>
+                          <SelectItem value="Bank Transfer">{t("Hamisho la benki", "Bank Transfer")}</SelectItem>
+                          <SelectItem value="Cash">{t("Amana ya taslimu", "Cash Deposit")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">Provider reference (optional)</Label>
-                      <Input name="controlNumber" placeholder="Receipt or bank reference" className="min-h-11 rounded-lg font-mono" />
+                      <Label className="text-xs font-medium text-foreground">{t("Kumbukumbu ya mtoa huduma (hiari)", "Provider reference (optional)")}</Label>
+                      <Input name="controlNumber" placeholder={t("Risiti au kumbukumbu ya benki", "Receipt or bank reference")} className="min-h-11 rounded-lg font-mono" />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium text-foreground">Audit Notes</Label>
-                    <Input name="notes" placeholder="Optional transaction details..." className="min-h-11 rounded-lg" />
+                    <Label className="text-xs font-medium text-foreground">{t("Maelezo ya ukaguzi", "Audit Notes")}</Label>
+                    <Input name="notes" placeholder={t("Maelezo ya muamala (hiari)...", "Optional transaction details...")} className="min-h-11 rounded-lg" />
                   </div>
                 </div>
 
                 <Button type="submit" disabled={isProcessing} className="min-h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
                   {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                  Save confirmed payment
+                  {t("Hifadhi malipo yaliyothibitishwa", "Save confirmed payment")}
                 </Button>
               </form>
             </Card>
@@ -372,13 +374,13 @@ export default function FinancePage() {
             <CardHeader className="border-b border-border bg-muted/20 p-4 sm:p-5">
               <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                 <div>
-                  <CardTitle className="text-base font-semibold text-foreground">Institutional Ledger</CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground">Recorded payment receipts and verification statuses</CardDescription>
+                  <CardTitle className="text-base font-semibold text-foreground">{t("Daftari la Taasisi", "Institutional Ledger")}</CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground">{t("Risiti za malipo zilizorekodiwa na hali za uthibitisho", "Recorded payment receipts and verification statuses")}</CardDescription>
                 </div>
                 <div className="relative w-full lg:w-80">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Find reference or student..."
+                    placeholder={t("Tafuta kumbukumbu au mwanafunzi...", "Find reference or student...")}
                     className="min-h-11 rounded-lg bg-card pl-9 text-sm"
                     value={ledgerSearch}
                     onChange={(e) => setLedgerSearch(e.target.value)}
@@ -390,12 +392,12 @@ export default function FinancePage() {
               <Table className="min-w-[820px]">
                 <TableHeader className="bg-muted/20">
                   <TableRow className="h-11 border-b border-border">
-                    <TableHead className="pl-5 text-xs font-semibold">Reference</TableHead>
-                    <TableHead className="text-xs font-semibold">Student</TableHead>
-                    <TableHead className="text-right text-xs font-semibold">Amount</TableHead>
-                    <TableHead className="text-xs font-semibold">Category</TableHead>
-                    <TableHead className="text-xs font-semibold">Status</TableHead>
-                    <TableHead className="pr-5 text-right text-xs font-semibold">Audit</TableHead>
+                    <TableHead className="pl-5 text-xs font-semibold">{t("Kumbukumbu", "Reference")}</TableHead>
+                    <TableHead className="text-xs font-semibold">{t("Mwanafunzi", "Student")}</TableHead>
+                    <TableHead className="text-right text-xs font-semibold">{t("Kiasi", "Amount")}</TableHead>
+                    <TableHead className="text-xs font-semibold">{t("Aina", "Category")}</TableHead>
+                    <TableHead className="text-xs font-semibold">{t("Hali", "Status")}</TableHead>
+                    <TableHead className="pr-5 text-right text-xs font-semibold">{t("Ukaguzi", "Audit")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -405,8 +407,8 @@ export default function FinancePage() {
                     <TableRow>
                       <TableCell colSpan={6} className="p-0">
                         <EmptyState
-                          title="No matching transactions"
-                          description="Adjust your search filter or record a confirmed payment."
+                          title={t("Hakuna malipo yanayolingana", "No matching transactions")}
+                          description={t("Badilisha kichujio cha utafutaji au rekodi malipo yaliyothibitishwa.", "Adjust your search filter or record a confirmed payment.")}
                         />
                       </TableCell>
                     </TableRow>
@@ -454,7 +456,7 @@ export default function FinancePage() {
                           </div>
                           <Dialog>
                             <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label="View payment receipt" className="h-10 w-10 rounded-lg text-foreground hover:bg-muted">
+                              <Button variant="ghost" size="icon" aria-label={t("Angalia risiti ya malipo", "View payment receipt")} className="h-10 w-10 rounded-lg text-foreground hover:bg-muted">
                                 <Receipt className="h-4 w-4" />
                               </Button>
                             </DialogTrigger>
@@ -465,30 +467,30 @@ export default function FinancePage() {
                                     <ShieldCheck className="h-5 w-5" />
                                   </span>
                                   <div>
-                                    <DialogTitle className="text-base font-semibold">Payment Receipt</DialogTitle>
-                                    <DialogDescription className="text-xs text-muted-foreground">Institutional ledger copy</DialogDescription>
+                                    <DialogTitle className="text-base font-semibold">{t("Risiti ya Malipo", "Payment Receipt")}</DialogTitle>
+                                    <DialogDescription className="text-xs text-muted-foreground">{t("Nakala ya daftari la taasisi", "Institutional ledger copy")}</DialogDescription>
                                   </div>
                                 </div>
                                 <div className="divide-y divide-border rounded-lg border border-border bg-muted/20 px-4">
                                   <div className="flex items-center justify-between py-2.5 text-xs">
-                                    <span className="text-muted-foreground">Reference</span>
+                                    <span className="text-muted-foreground">{t("Kumbukumbu", "Reference")}</span>
                                     <code className="font-mono font-medium text-foreground">{tx.controlNumber}</code>
                                   </div>
                                   <div className="flex items-center justify-between py-2.5 text-xs">
-                                    <span className="text-muted-foreground">Payer</span>
+                                    <span className="text-muted-foreground">{t("Mlipaji", "Payer")}</span>
                                     <span className="font-medium text-foreground">{tx.studentName}</span>
                                   </div>
                                   <div className="flex items-center justify-between py-2.5 text-xs">
-                                    <span className="text-muted-foreground">Category</span>
+                                    <span className="text-muted-foreground">{t("Aina", "Category")}</span>
                                     <span className="font-medium text-foreground">{tx.feeType}</span>
                                   </div>
                                   <div className="flex items-center justify-between py-3 text-sm font-semibold">
-                                    <span className="text-muted-foreground">Total</span>
+                                    <span className="text-muted-foreground">{t("Jumla", "Total")}</span>
                                     <span className="tabular-nums text-foreground">{formatTZS(tx.amount)}</span>
                                   </div>
                                 </div>
                                 <Button className="min-h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                                  Print Official Copy
+                                  {t("Chapisha Nakala Rasmi", "Print Official Copy")}
                                 </Button>
                               </div>
                             </DialogContent>

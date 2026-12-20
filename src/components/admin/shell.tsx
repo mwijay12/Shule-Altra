@@ -20,7 +20,7 @@ import { ALL_NAV_ITEMS } from '@/components/admin/nav-config';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { SchoolBrandProvider, useSchoolBrand } from '@/components/admin/brand-provider';
-import { DashboardLocaleProvider } from '@/lib/i18n/locale-context';
+import { DashboardLocaleProvider, useDashboardLocale } from '@/lib/i18n/locale-context';
 import { announcementFromDocument } from '@/lib/announcements';
 
 interface AuroraShellProps {
@@ -30,10 +30,11 @@ interface AuroraShellProps {
   signOut: () => Promise<void> | void;
 }
 
-function prettifyModule(segment?: string) {
-  if (!segment) return 'Command deck';
+function prettifyModule(segment?: string, sw = false) {
+  if (!segment) return sw ? 'Dashibodi' : 'Command deck';
   const match = ALL_NAV_ITEMS.find((item) => item.url === `/dashboard/${segment}`);
-  return match?.title ?? segment.replace(/-/g, ' ');
+  if (match) return sw ? match.titleSw : match.title;
+  return segment.replace(/-/g, ' ');
 }
 
 export function AuroraShell(props: AuroraShellProps) {
@@ -54,6 +55,8 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
   const sidebarAccess = React.useCallback((module: string) => canAccess(module) && !sidebarPrefs.hidden.includes(module as any), [canAccess, sidebarPrefs.hidden]);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const scrollRef = React.useRef<HTMLElement | null>(null);
+  const { locale } = useDashboardLocale();
+  const sw = locale === 'sw';
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -122,6 +125,7 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
   );
 
   const notifications = React.useMemo<NotificationItem[]>(() => {
+    const sw = locale === 'sw';
     const list: NotificationItem[] = [];
     const rows = (transactions ?? []) as any[];
     const pending = rows.filter((row) => row.status === 'Pending');
@@ -132,8 +136,8 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     if (disputed.length > 0) {
       list.push({
         id: 'disputed',
-        title: `${disputed.length} disputed payments`,
-        detail: 'Bank statements need manual verification before reconciliation.',
+        title: sw ? `Malipo ${disputed.length} yanayopingana` : `${disputed.length} disputed payments`,
+        detail: sw ? 'Taarifa za benki zinahitaji uthibitisho wa mwana kabla ya marekebisho.' : 'Bank statements need manual verification before reconciliation.',
         tone: 'danger',
         href: '/dashboard/finance',
       });
@@ -141,8 +145,8 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     if (pending.length > 0) {
       list.push({
         id: 'pending',
-        title: `${pending.length} payments awaiting verification`,
-        detail: 'Mobile-money confirmations are queued in the ledger.',
+        title: sw ? `Malipo ${pending.length} yanayosubiri uthibitisho` : `${pending.length} payments awaiting verification`,
+        detail: sw ? 'Uthibitisho wa simu za mkono umepangiliwa kwenye daftari.' : 'Mobile-money confirmations are queued in the ledger.',
         tone: 'warning',
         href: '/dashboard/finance',
       });
@@ -150,8 +154,8 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     if (indebted.length > 0) {
       list.push({
         id: 'balances',
-        title: `${indebted.length} learners with fee balances`,
-        detail: 'Generate a fee statement PDF for the follow-up register.',
+        title: sw ? `Wanafunzi ${indebted.length} wenye madeni ya ada` : `${indebted.length} learners with fee balances`,
+        detail: sw ? 'Tengeneza PDF ya taarifa ya ada kwa daftari la kufuatilia.' : 'Generate a fee statement PDF for the follow-up register.',
         tone: 'info',
         href: '/dashboard/reports',
       });
@@ -161,7 +165,7 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
       list.push({
         id: `announcement-${notice.id}`,
         title: notice.title,
-        detail: `${notice.audience} · ${snippet}`,
+        detail: `${sw ? ({ all: 'Wote', students: 'Wanafunzi', guardians: 'Walezi', staff: 'Wafanyakazi' } as Record<string, string>)[notice.audience] ?? notice.audience : notice.audience} · ${snippet}`,
         tone: 'info',
         href: '/dashboard/communications#school-announcements',
       });
@@ -169,14 +173,14 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
     if (liveAnnouncements.length === 0) {
       list.push({
         id: 'term',
-        title: 'Term 2 reporting window open',
-        detail: 'Report cards and class rankings can now be issued as vector PDFs.',
+        title: sw ? 'Dirisha la ripoti la muhula 2 limefunguliwa' : 'Term 2 reporting window open',
+        detail: sw ? 'Ripoti za darasa na nafasi za madarasa zinapatikana sasa kama PDF.' : 'Report cards and class rankings can now be issued as vector PDFs.',
         tone: 'success',
         href: '/dashboard/reports',
       });
     }
     return list.slice(0, 8);
-  }, [transactions, students, liveAnnouncements]);
+  }, [transactions, students, liveAnnouncements, locale]);
 
   // Publishes the school's identity to the PDF kit for every route below.
   const { brand } = useSchoolBrand();
@@ -196,10 +200,10 @@ function ShellContent({ children, role, canAccess, signOut }: AuroraShellProps) 
   }, [transactions, students, liveAnnouncements]);
 
   const segment = pathname.split('/')[2];
-  const title = segment ? prettifyModule(segment) : 'Command deck';
+  const title = prettifyModule(segment, sw);
   const eyebrow = segment
-    ? `${ALL_NAV_ITEMS.find((item) => item.url === `/dashboard/${segment}`)?.hint ?? 'Module'} · ${brand.shortName}`
-    : `Live institutional overview · ${brand.shortName}`;
+    ? `${(() => { const m = ALL_NAV_ITEMS.find((item) => item.url === `/dashboard/${segment}`); return m ? (sw ? m.hintSw ?? m.hint : m.hint) : sw ? 'Moduli' : 'Module'; })()} · ${brand.shortName}`
+    : `${sw ? 'Mwongozo wa moja kwa moja wa taasisi' : 'Live institutional overview'} · ${brand.shortName}`;
 
   return (
     <MotionConfig reducedMotion="user">

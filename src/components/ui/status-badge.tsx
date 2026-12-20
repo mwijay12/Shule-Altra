@@ -10,6 +10,44 @@ import {
   XCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useDashboardLocale } from '@/lib/i18n/locale-context';
+
+/**
+ * Display-only Swahili for ledger/attendance status values. The stored value
+ * stays English (rules, queries and reports depend on it) — only the badge
+ * text flips with the dashboard locale.
+ */
+const STATUS_SW: Record<string, string> = {
+  verified: 'Imethibitishwa',
+  pending: 'Inasubiri',
+  disputed: 'Inapingana',
+  failed: 'Imeshindikana',
+  present: 'Yupo',
+  absent: 'Hayupo',
+  late: 'Amechelewa',
+  active: 'Hai',
+  suspended: 'Imesimamishwa',
+  archived: 'Imehifadhiwa',
+  approved: 'Imeidhinishwa',
+  rejected: 'Imekataliwa',
+  cleared: 'Imekamilika',
+  partial: 'Sehemu',
+  outstanding: 'Inadaiwa',
+  paid: 'Imelipwa',
+  boarder: 'Mgeni wa bweni',
+  day: 'Mwanafunzi wa mchana',
+  borrowed: 'Imeazimiwa',
+  returned: 'Imerudishwa',
+  sent: 'Imetumwa',
+  draft: 'Rasimu',
+  published: 'Imechapishwa',
+  open: 'Wazi',
+  closed: 'Imefungwa',
+  reconciled: 'Imelelewanishwa',
+  awaiting: 'Inangojea',
+  guest: 'Mgeni',
+  new: 'Mpya',
+};
 
 export type StatusTone =
   | 'success'
@@ -72,6 +110,7 @@ interface StatusBadgeProps {
  * Never raw colored text alone.
  */
 export function StatusBadge({ status, tone, className }: StatusBadgeProps) {
+  const { locale } = useDashboardLocale();
   const resolved = tone ?? statusToneFor(status);
   const { wrap, Icon } = TONE_MAP[resolved];
   const BadgeIcon =
@@ -88,7 +127,9 @@ export function StatusBadge({ status, tone, className }: StatusBadgeProps) {
       )}
     >
       <BadgeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{status}</span>
+      <span>
+        {locale === 'sw' ? (STATUS_SW[status.trim().toLowerCase()] ?? status) : status}
+      </span>
     </span>
   );
 }
