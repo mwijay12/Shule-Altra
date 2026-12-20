@@ -102,7 +102,7 @@ export default function AnalyticsPage() {
         return {
           id: learner.id,
           name: learner.name ?? 'Unnamed',
-          className: learner.className ?? 'Unassigned',
+          className: learner.className ?? learner.class ?? 'Unassigned',
           admissionNumber: learner.admissionNumber ?? learner.id,
           average,
           division:
@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
         return {
           admissionNumber: learner.admissionNumber ?? learner.id,
           name: learner.name ?? 'Unnamed',
-          className: learner.className ?? 'Unassigned',
+          className: learner.className ?? learner.class ?? 'Unassigned',
           present,
           late,
           absent,

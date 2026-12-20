@@ -67,7 +67,7 @@ export function buildAttendanceRows(learners: any[], attendanceRows: any[]) {
     return {
       admissionNumber: learner.admissionNumber ?? learner.id,
       name: learner.name ?? 'Unnamed',
-      className: learner.className ?? 'Unassigned',
+      className: learner.className ?? learner.class ?? 'Unassigned',
       present,
       late,
       absent,

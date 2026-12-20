@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 export interface PaletteStudent {
   id: string;
   name: string;
+  /** The register's stored key is `class`; `className` is an accepted alias. */
+  class?: string;
   className?: string;
   admissionNumber?: string;
 }
@@ -53,7 +55,7 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
     if (!term) return [];
     return students
       .filter((student) =>
-        `${student.name} ${student.className ?? ''} ${student.admissionNumber ?? ''}`
+        `${student.name} ${student.className ?? student.class ?? ''} ${student.admissionNumber ?? ''}`
           .toLowerCase()
           .includes(term)
       )
@@ -72,7 +74,7 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
       ...learnerMatches.map((student) => ({
         key: `student-${student.id}`,
         label: student.name,
-        hint: `${student.className ?? 'Unassigned'} · ${student.admissionNumber ?? student.id}`,
+        hint: `${student.className ?? student.class ?? 'Unassigned'} · ${student.admissionNumber ?? student.id}`,
         href: `/dashboard/students?student=${encodeURIComponent(student.id)}`,
         kind: 'student' as const,
       })),

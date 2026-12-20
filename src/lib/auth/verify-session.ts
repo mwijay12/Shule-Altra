@@ -85,7 +85,16 @@ export async function resolveServerRole(
     headers: { authorization: `Bearer ${idToken}` },
   });
 
-  if (record.status === 404) return { role: 'VIEWER', uid: account.localId };
+  // No staff record means no session. Returning a VIEWER role here used to
+  // hand a stranger's Google account a signed cookie that every server route
+  // treating "has a role" as authentication would accept. A real VIEWER still
+  // works: their record exists and declares the role.
+  if (record.status === 404) {
+    throw new SessionVerificationError(
+      'This account has no staff record at this school. Ask an administrator to invite you.',
+      403
+    );
+  }
   if (record.status === 403) {
     throw new SessionVerificationError('This account is not allowed to read its staff record.', 403);
   }

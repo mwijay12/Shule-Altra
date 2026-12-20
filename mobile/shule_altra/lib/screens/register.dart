@@ -90,6 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     var stream = 'A';
     var type = 'Boarder';
     Uint8List? photoBytes;
+    var phoneError = '';
 
     final created = await showModalBottomSheet<bool>(
       context: context,
@@ -234,7 +235,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextField(
                         controller: phoneCtrl,
                         keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(labelText: 'Guardian phone'),
+                        decoration: InputDecoration(
+                          labelText: 'Guardian phone',
+                          hintText: '0712345678 or +255712345678',
+                          errorText: phoneError.isEmpty ? null : phoneError,
+                        ),
                       ),
                       const SizedBox(height: Space.sm),
                       TextField(
@@ -251,6 +256,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         icon: Icons.person_add_alt_1_rounded,
                         onPressed: () {
                           if (nameCtrl.text.trim().isEmpty) return;
+                          // The same rule the website's enrol form enforces:
+                          // a Tanzanian number, spaces or not. A number the
+                          // school cannot dial is worse than no number, and
+                          // absence alerts are the feature parents notice.
+                          final phone =
+                              phoneCtrl.text.replaceAll(RegExp(r'\s+'), '');
+                          if (!RegExp(r'^(\+255|0)\d{9}$').hasMatch(phone)) {
+                            setSheetState(
+                              () => phoneError =
+                                  'Enter 0712345678 or +255712345678.',
+                            );
+                            return;
+                          }
                           widget.workspace.enrolLearner(
                             name: nameCtrl.text,
                             className: cls,
@@ -259,7 +277,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             guardianName: guardianCtrl.text.trim().isEmpty
                                 ? 'Parent / Guardian'
                                 : guardianCtrl.text,
-                            guardianPhone: phoneCtrl.text,
+                            guardianPhone: phone,
                             guardianEmail: emailCtrl.text,
                             photoBytes: photoBytes,
                           );

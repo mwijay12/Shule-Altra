@@ -44,7 +44,9 @@ async function main() {
     role = 'unrecognised'
     assert.deepEqual(await resolveServerRole('token'), { uid: 'user-1', role: 'VIEWER' })
     recordStatus = 404
-    assert.deepEqual(await resolveServerRole('token'), { uid: 'user-1', role: 'VIEWER' })
+    // No staff record: the resolver refuses, so revalidation fails closed.
+    await assert.rejects(() => resolveServerRole('token'), /no staff record/i)
+    assert.equal(await revalidateLiveSession(claims, 'token'), false)
     recordStatus = 403
     await assert.rejects(() => resolveServerRole('token'), /not allowed/i)
     assert.equal(await revalidateLiveSession(claims, 'token'), false)
