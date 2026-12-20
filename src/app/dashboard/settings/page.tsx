@@ -350,7 +350,7 @@ export default function SettingsPage() {
                      <AlertDialogHeader>
                        <AlertDialogTitle className="text-xl font-semibold tracking-tight">{t("Kupanda kwa data ya majaribio?", "Seed demo data?")}</AlertDialogTitle>
                        <AlertDialogDescription className="text-xs font-medium tracking-tighter leading-relaxed">
-                         {t("Hii itaingiza wanafunzi 150 wa O-level (Kidato 1–4), vituo 16 vya walimu, rekodi 2,932 za tathmini za NECTA na daftari kamili la fedha ndani ya ", "This will inject 150 O-level learners (Form 1–4), 16 faculty nodes, 2,932 NECTA assessment records and the full financial ledger into ")}<b>school-001</b>.
+                         {t("Hii itaingiza wanafunzi 150 wa O-level (Kidato 1–4), walimu 16, rekodi 2,932 za tathmini za NECTA na daftari kamili la fedha ndani ya ", "This will inject 150 O-level learners (Form 1–4), 16 faculty members, 2,932 NECTA assessment records and the full financial ledger into ")}<b>school-001</b>.
                        </AlertDialogDescription>
                      </AlertDialogHeader>
                      <AlertDialogFooter className="gap-2 mt-4">
