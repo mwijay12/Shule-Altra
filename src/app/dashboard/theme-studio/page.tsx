@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useT } from "@/lib/i18n/locale-context";
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/components/admin/theme-provider';
@@ -115,6 +116,7 @@ function PaletteCard({
 export default function ThemeStudioPage() {
   const db = useFirestore();
   const { toast } = useToast();
+  const t = useT();
   const { role, isSuperAdmin, user, loading: authLoading } = useAuth();
   const {
     theme,
@@ -221,7 +223,7 @@ export default function ThemeStudioPage() {
       resetToPublished();
       toast({
         variant: 'destructive',
-        title: 'Could not save the theme',
+        title: t("Imeshindwa kuhifadhi mandhari", "Could not save the theme"),
         description: error instanceof Error ? error.message : 'Check your connection and permissions, then retry.',
       });
     } finally {
@@ -242,13 +244,13 @@ export default function ThemeStudioPage() {
       );
       setTouched(new Set());
       toast({
-        title: 'School identity saved',
-        description: 'Letterheads, report cards and fee statements now use these details.',
+        title: t("Utambulisho wa shule umehifadhiwa", "School identity saved"),
+        description: t("Karatasi za barua, karata za ripoti na taarifa za ada sasa zinatumia maelezo haya.", "Letterheads, report cards and fee statements now use these details."),
       });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Could not save identity',
+        title: t("Imeshindwa kuhifadhi utambulisho", "Could not save identity"),
         description: error instanceof Error ? error.message : 'Check your permissions and try again.',
       });
     } finally {
@@ -261,11 +263,11 @@ export default function ThemeStudioPage() {
     try {
       const src = await uploadSchoolLogo(SCHOOL_ID, file);
       await setDoc(identityRef, { logo: src, updatedAt: serverTimestamp() }, { merge: true });
-      toast({ title: 'Logo updated', description: 'It is now on the sidebar and every letterhead.' });
+      toast({ title: t("Nembo imesasishwa", "Logo updated"), description: t("Sasa ipo kwenye upau wa pembeni na kila karatasi ya barua.", "It is now on the sidebar and every letterhead.") });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Logo not uploaded',
+        title: t("Nembo haijapakishwa", "Logo not uploaded"),
         description: error instanceof Error ? error.message : 'Try a smaller PNG or JPEG.',
       });
     } finally {
@@ -277,11 +279,11 @@ export default function ThemeStudioPage() {
     setUploading(true);
     try {
       await setDoc(identityRef, { logo: '', updatedAt: serverTimestamp() }, { merge: true });
-      toast({ title: 'Logo removed', description: 'Documents fall back to the drawn crest.' });
+      toast({ title: t("Nembo imeondolewa", "Logo removed"), description: t("Nyaraka hurudi kwenye nembo iliyochorwa.", "Documents fall back to the drawn crest.") });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Could not remove the logo',
+        title: t("Imeshindwa kuondoa nembo", "Could not remove the logo"),
         description: error instanceof Error ? error.message : 'Please try again.',
       });
     } finally {
@@ -314,7 +316,7 @@ export default function ThemeStudioPage() {
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Could not build the proof',
+        title: t("Imeshindwa kujenga uthibitisho", "Could not build the proof"),
         description: error instanceof Error ? error.message : 'Please try again.',
       });
     } finally {
@@ -336,7 +338,7 @@ export default function ThemeStudioPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            Theme Studio is restricted
+            {t("Studio ya Mandhari imezuiwa", "Theme Studio is restricted")}
           </CardTitle>
           <CardDescription>
             Only an administrator or the super admin can change the school&apos;s colours, type and
@@ -356,7 +358,7 @@ export default function ThemeStudioPage() {
         <div className="max-w-2xl">
           <h1 className="flex items-center gap-2">
             <PaletteIcon className="h-6 w-6 text-primary" />
-            Theme Studio
+            {t("Studio ya Mandhari", "Theme Studio")}
           </h1>
           <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
             Choose a colour or type pairing to save it immediately. {DEMO_MODE
@@ -390,7 +392,7 @@ export default function ThemeStudioPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Palette</CardTitle>
+              <CardTitle>{t("Rangi", "Palette")}</CardTitle>
               <CardDescription>
                 Select a colour to save it. The miniature shows its light appearance; every option also supports dark mode.
               </CardDescription>
@@ -411,9 +413,9 @@ export default function ThemeStudioPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Appearance</CardTitle>
+              <CardTitle>{t("Mwonekano", "Appearance")}</CardTitle>
               <CardDescription>
-                Light is the default for new workstations. Each person can still switch their own
+                {t("Mwanga ni chaguo msingi kwa vituo vipya. Kila mtu bado anaweza kubadilisha lake binafsi", "Light is the default for new workstations. Each person can still switch their own")}
                 screen without changing the school&apos;s palette.
               </CardDescription>
             </CardHeader>
@@ -447,10 +449,10 @@ export default function ThemeStudioPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Type className="h-4 w-4 text-primary" />
-                Type pairing
+                {t("Ulishaji wa Fonti", "Type pairing")}
               </CardTitle>
               <CardDescription>
-                Headings and body text, chosen together so the dashboard and the prospectus agree.
+                {t("Vichwa na maandishi ya mwili, yamechaguliwa pamoja ili dashibodi na brosha zilingane.", "Headings and body text, chosen together so the dashboard and the prospectus agree.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -485,9 +487,9 @@ export default function ThemeStudioPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>School identity</CardTitle>
+              <CardTitle>{t("Utambulisho wa Shule", "School identity")}</CardTitle>
               <CardDescription>
-                These lines print on every letterhead, report card, fee statement and ID card.
+                {t("Mistari hii huchapishwa kwenye kila karatasi ya barua, karata ya ripoti, taarifa ya ada na kitambulisho.", "These lines print on every letterhead, report card, fee statement and ID card.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -496,7 +498,7 @@ export default function ThemeStudioPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-semibold">School logo</p>
                   <p className="mt-0.5 text-[13px] text-muted-foreground">
-                    PNG or JPEG, under 2MB. Transparent PNG works best. SVG is not accepted because
+                    {t("PNG au JPEG, chini ya 2MB. PNG ya uwazi hufanya kazi vizuri zaidi. SVG haikebaliwa kwa sababu", "PNG or JPEG, under 2MB. Transparent PNG works best. SVG is not accepted because")}
                     the PDF engine cannot embed it.
                   </p>
                 </div>
@@ -513,7 +515,7 @@ export default function ThemeStudioPage() {
                         type="file"
                         accept="image/png,image/jpeg"
                         className="sr-only"
-                        aria-label="Upload school logo"
+                        aria-label={t("Pakia nembo ya shule", "Upload school logo")}
                         disabled={uploading}
                         onChange={(event) => {
                           const file = event.target.files?.[0];
@@ -529,7 +531,7 @@ export default function ThemeStudioPage() {
                       size="icon"
                       onClick={removeLogo}
                       disabled={uploading}
-                      aria-label="Remove school logo"
+                      aria-label={t("Ondoa nembo ya shule", "Remove school logo")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -539,43 +541,43 @@ export default function ThemeStudioPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="brand-name">School name (as printed)</Label>
+                  <Label htmlFor="brand-name">{t("Jina la shule (kama linachapishwa)", "School name (as printed)")}</Label>
                   <Input id="brand-name" {...field('name')} placeholder="Shule Altra Secondary School" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-short">Short name</Label>
+                  <Label htmlFor="brand-short">{t("Jina fupi", "Short name")}</Label>
                   <Input id="brand-short" {...field('shortName')} placeholder="Shule Altra" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-motto">Motto</Label>
+                  <Label htmlFor="brand-motto">{t("Dira", "Motto")}</Label>
                   <Input id="brand-motto" {...field('motto')} placeholder="Elimu Bora, Maisha Bora" />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="brand-address">Postal address</Label>
+                  <Label htmlFor="brand-address">{t("Anwani ya barua", "Postal address")}</Label>
                   <Input id="brand-address" {...field('address')} placeholder="Plot 14, Bagamoyo Road" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-district">District</Label>
+                  <Label htmlFor="brand-district">{t("Wilaya", "District")}</Label>
                   <Input id="brand-district" {...field('district')} placeholder="Kinondoni" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-region">Region</Label>
+                  <Label htmlFor="brand-region">{t("Mkoa", "Region")}</Label>
                   <Input id="brand-region" {...field('region')} placeholder="Dar es Salaam" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-email">Contact email</Label>
+                  <Label htmlFor="brand-email">{t("Barua pepe ya mawasiliano", "Contact email")}</Label>
                   <Input id="brand-email" type="email" {...field('contactEmail')} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-phone">Contact phone</Label>
+                  <Label htmlFor="brand-phone">{t("Simu ya mawasiliano", "Contact phone")}</Label>
                   <Input id="brand-phone" {...field('contactPhone')} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-centre">NECTA centre number</Label>
+                  <Label htmlFor="brand-centre">{t("Namba ya kituo cha NECTA", "NECTA centre number")}</Label>
                   <Input id="brand-centre" {...field('centerId')} placeholder="0412" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="brand-reg">Registration number</Label>
+                  <Label htmlFor="brand-reg">{t("Namba ya usajili", "Registration number")}</Label>
                   <Input id="brand-reg" {...field('registrationNumber')} placeholder="S/DSM/2016/0412" />
                 </div>
               </div>
@@ -596,10 +598,10 @@ export default function ThemeStudioPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-[16px]">
                 <Monitor className="h-4 w-4 text-primary" />
-                Letterhead preview
+                {t("Hakiki ya karatasi ya barua", "Letterhead preview")}
               </CardTitle>
               <CardDescription>
-                Print colours come from the light variant of the palette, whatever mode you are
+                {t("Rangi za kuchapisha hutoka kwenye toleo jepesi la rangi, bila kujali hali uliyonayo", "Print colours come from the light variant of the palette, whatever mode you are")}
                 viewing in.
               </CardDescription>
             </CardHeader>
@@ -649,7 +651,7 @@ export default function ThemeStudioPage() {
 
               <Button variant="outline" onClick={downloadProof} disabled={proving} className="w-full gap-2">
                 {proving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Download a real PDF proof
+                {t("Pakua uthibitisho halisi wa PDF", "Download a real PDF proof")}
               </Button>
               <p className="text-[12px] leading-relaxed text-muted-foreground">
                 Built by the same engine as your report cards, so the logo, colours and address are
