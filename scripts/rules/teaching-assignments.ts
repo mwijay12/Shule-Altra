@@ -6,6 +6,17 @@ import { doc, collection, query, orderBy, startAt, endAt, startAfter, limit, get
 // Run ONLY against the Firestore emulator. Never point this at a real project.
 async function main() {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Start the Firestore emulator first.')
+  // Every expected denial is logged by the SDK as a full RPC error, and that
+  // flood pushes the real assertion failure out of CI's 6,000-character log
+  // tail. Filter only those lines; assertion errors keep printing. A step
+  // marker before each section says how far the run got if it dies again.
+  const keep = (args: unknown[]) =>
+    !args.some((a) => typeof a === 'string' && a.includes('PERMISSION_DENIED'))
+  for (const level of ['error', 'warn'] as const) {
+    const original = console[level].bind(console)
+    console[level] = (...args: unknown[]) => { if (keep(args)) original(...args) }
+  }
+  const step = (name: string) => console.log(`— step: ${name}`)
   const env = await initializeTestEnvironment({ projectId: 'demo-shule-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
   const root = 'schools/school-001'
   try {
@@ -171,6 +182,7 @@ async function main() {
     await assertFails(deleteDoc(doc(teacher, announcementPath)))
     await assertSucceeds(deleteDoc(doc(admin, announcementPath)))
 
+    step('config sidebar and suppliers')
     const sidebarPath = `${root}/config/sidebar`
     await assertFails(setDoc(doc(teacher, sidebarPath), { hidden: ['finance'], revision: 1 }))
     await assertSucceeds(setDoc(doc(admin, sidebarPath), { hidden: ['finance'], revision: 1 }))
@@ -185,6 +197,7 @@ async function main() {
     await assertFails(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 1 }))
     await assertSucceeds(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 2 }))
     await assertFails(deleteDoc(doc(admin, supplierPath)))
+    step('physical TIE books and loans')
     // ── physical TIE books & loans ────────────────────────────────────────
     // The register has to be shared to be useful: a loan held by one learner
     // must be visible to every staff member and impossible for a learner or an
@@ -235,6 +248,7 @@ async function main() {
     await assertFails(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin', learnerId: 's2', learnerName: 'Other' }))
     await assertSucceeds(deleteDoc(doc(admin, loanPath)))
 
+    step('append-only money registers')
     // ── append-only money registers ──────────────────────────────────────
     // The ledger is created once. A teacher never writes it, a non-positive or
     // unknown-status receipt is refused, and nobody — not even an admin — may
@@ -275,6 +289,7 @@ async function main() {
     await assertFails(deleteDoc(doc(admin, pettyPath)))
     await assertFails(getDoc(doc(teacher, pettyPath)))
 
+    step('learner field split')
     // A teacher may correct a guardian's phone number or mark attendance, but
     // may never touch money, conduct points or status from the learner record.
     await assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { guardianPhone: '0712345678', updatedAt: serverTimestamp() }))
