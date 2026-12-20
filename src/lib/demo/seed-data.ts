@@ -61,7 +61,16 @@ const chance = (probability: number) => rand() < probability;
 const daysAgo = (days: number) => DemoTimestamp.fromMillis(Date.now() - days * 86_400_000);
 const minutesAgo = (minutes: number) => DemoTimestamp.fromMillis(Date.now() - minutes * 60_000);
 
-const phone = () => `+255 7${between(1, 8)}${between(10, 99)} ${between(100, 999)} ${between(100, 999)}`;
+/**
+ * Nine digits in the groups carriers print (7XX XXX XXX). The original
+ * one-liner emitted ten — a length no network routes — while consuming the
+ * same four random bands, so the rest of the register stays exactly where
+ * the seed put it; the surplus digit is folded out here.
+ */
+const phone = () => {
+  const digits = `7${between(1, 8)}${between(10, 99)}${between(100, 999)}${between(100, 999)}`.slice(0, 9);
+  return `+255 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)}`;
+};
 
 const pad = (value: number, size = 3) => String(value).padStart(size, '0');
 

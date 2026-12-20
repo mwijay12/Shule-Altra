@@ -24,6 +24,7 @@
     "demo:docs": "tsx --tsconfig tsconfig.json scripts/demo-smoke/documents.ts",
     "demo:email": "tsx --tsconfig tsconfig.json scripts/demo-smoke/email.ts",
     "demo:smtp": "tsx --tsconfig tsconfig.json scripts/demo-smoke/smtp.ts",
+    "demo:sms": "tsx --tsconfig tsconfig.json scripts/demo-smoke/sms.ts",
     "demo:marks": "tsx --tsconfig tsconfig.json scripts/demo-smoke/marks.ts",
     "demo:photos": "tsx --tsconfig tsconfig.json scripts/demo-smoke/photos.ts",
     "demo:smoke:olevel": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/o-level.tsx",
