@@ -313,7 +313,13 @@ service cloud.firestore {
               'attendanceStatus', 'lastAttendanceUpdate',
               'photoUrl', 'photoUpdatedAt', 'photoConsent'
             ])
-            && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time))
+            // A teacher who writes `updatedAt` stamps the server clock — the
+            // value may not be backdated. An update that leaves it alone keeps
+            // the stored timestamp (once set, it exists on every later write,
+            // so requiring `== request.time` would refuse every subsequent
+            // attendance mark that does not refresh it).
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+              || request.resource.data.updatedAt == request.time))
           || (money() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPaid', 'balance', 'lastPaymentDate', 'paymentStatus']))
           || (inRole(['HOSTEL']) && exists(staffPath()) && get(staffPath()).data.get('active', true) == true && validHostelTransfer(request.resource.data, resource.data));
         allow delete: if inRole(['ADMIN']);
