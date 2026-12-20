@@ -62,9 +62,11 @@ import { DuplicateGradeReview } from "@/components/staff/duplicate-grade-review"
 import { CorrectionHistory } from "@/components/academics/correction-history"
 import { marksTemplateRows, parseMarks, type MarkParseResult } from "@/lib/academics/marks-import"
 import { WaveSection } from '@/components/motion/wave-section';
+import { useT } from '@/lib/i18n/locale-context';
 
 export default function AcademicsPage() {
   const { toast } = useToast()
+  const t = useT()
   const db = useFirestore()
   const { user, role } = useAuth()
   const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN'
@@ -178,20 +180,20 @@ export default function AcademicsPage() {
     const subject = formData.get("subject") as string
 
     if (!Number.isFinite(score) || score < 0 || score > 100) {
-      toast({ variant: "destructive", title: "Invalid Score", description: "Score must be between 0 and 100." })
+      toast({ variant: "destructive", title: t("Alama isiyo sahihi", "Invalid Score"), description: t("Lazima iwe kati ya 0 na 100.", "Score must be between 0 and 100.") })
       setIsSaving(false)
       return
     }
 
     try {
-      if (!user || (!isAdmin && (!isTeacher || assignmentsLoading || assignmentsError || !canTeach(assignments ?? [], gradingStudent.class, subject)))) throw new Error('You are not assigned to this class and subject.')
-      if (gradesLoading || gradesError || !grades) throw new Error('The current marks could not be loaded. Try again before recording a mark.')
-      if (grades.some(g => g.studentId === gradingStudent.id && g.subject === subject && (!g.academicYear || g.academicYear === activeYear))) throw new Error('A mark for this subject and exam already exists. Ask an administrator to review it.')
+      if (!user || (!isAdmin && (!isTeacher || assignmentsLoading || assignmentsError || !canTeach(assignments ?? [], gradingStudent.class, subject)))) throw new Error(t('Hujapangwa kwenye darasa na somo hili.', 'You are not assigned to this class and subject.'))
+      if (gradesLoading || gradesError || !grades) throw new Error(t('Alama za sasa hazikupakikwa. Jaribu tena kabla ya kurekodi alama.', 'The current marks could not be loaded. Try again before recording a mark.'))
+      if (grades.some(g => g.studentId === gradingStudent.id && g.subject === subject && (!g.academicYear || g.academicYear === activeYear))) throw new Error(t('Alama ya somo na mtihani huu tayari ipo. Omba msimamizi aikague.', 'A mark for this subject and exam already exists. Ask an administrator to review it.'))
       await saveAssessment(db, { studentId: gradingStudent.id, className: gradingStudent.class, subject, score, term: activeTerm, examType: activeExam, year: activeYear, actorUid: user.uid })
-      toast({ title: "Assessment recorded", description: `Mark added for ${gradingStudent.name}.` })
+      toast({ title: t("Tathmini imerekodiwa", "Assessment recorded"), description: t(`Alama imeongezwa kwa ${gradingStudent.name}.`, `Mark added for ${gradingStudent.name}.`) })
       setGradingStudent(null)
     } catch (err) {
-      toast({ variant: "destructive", title: "Could not save mark", description: err instanceof Error ? err.message : 'Check your connection and permissions.' })
+      toast({ variant: "destructive", title: t("Imeshindwa kuhifadhi alama", "Could not save mark"), description: err instanceof Error ? err.message : t("Angalia muunganisho na ruhusa zako.", "Check your connection and permissions.") })
     } finally {
       setIsSaving(false)
     }
@@ -200,20 +202,20 @@ export default function AcademicsPage() {
   const handleExportReport = async (student: Student) => {
     setIsExporting(student.id)
     try {
-      if (gradesLoading || gradesError || !grades) throw new Error('Marks are not available. Try again.')
-      if (grades.some(g => g.studentId === student.id && !g.academicYear)) throw new Error('Some marks have no academic year. Ask an administrator to review them before exporting.')
+      if (gradesLoading || gradesError || !grades) throw new Error(t('Alama hazipatikani. Jaribu tena.', 'Marks are not available. Try again.'))
+      if (grades.some(g => g.studentId === student.id && !g.academicYear)) throw new Error(t('Baadhi ya alama hazina mwaka wa masomo. Omba msimamizi aiziangalie kabla ya kuhifadhi.', 'Some marks have no academic year. Ask an administrator to review them before exporting.'))
       const rows = grades.filter(g => g.studentId === student.id && g.academicYear === activeYear)
       const bySubject = new Map<string, number>()
       for (const row of rows) {
-        if (bySubject.has(row.subject)) throw new Error('Duplicate marks found for this exam. Resolve them before exporting a report.')
+        if (bySubject.has(row.subject)) throw new Error(t('Zimepatikana alama zilizorudia kwa mtihani huu. Zitatue kabla ya kuhifadhi ripoti.', 'Duplicate marks found for this exam. Resolve them before exporting a report.'))
         bySubject.set(row.subject, row.score)
       }
 
       if (bySubject.size === 0) {
         toast({
           variant: "destructive",
-          title: "No assessments yet",
-          description: `Record subject scores for ${student.name} before issuing a report card.`,
+          title: t("Bado hakuna tathmini", "No assessments yet"),
+          description: t(`Rekodi alama za somo kwa ${student.name} kabla ya kutoa karata ya ripoti.`, `Record subject scores for ${student.name} before issuing a report card.`),
         })
         return
       }
@@ -233,11 +235,11 @@ export default function AcademicsPage() {
 
       })
       toast({
-        title: "Report card PDF ready",
-        description: `${student.name} · selected exam only. Division is not calculated.`,
+        title: t("PDF ya karata ya ripoti tayari", "Report card PDF ready"),
+        description: t(`${student.name} · mtihani uliochaguliwa pekee. Darasa halihesabiwi.`, `${student.name} · selected exam only. Division is not calculated.`),
       })
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Export Failed", description: err.message || "No assessment data found." })
+      toast({ variant: "destructive", title: t("Kuhifadhi kumeshindwa", "Export Failed"), description: err.message || t("Hakuna data ya tathmini iliyopatikana.", "No assessment data found.") })
     } finally {
       setIsExporting(null)
     }
@@ -252,9 +254,9 @@ export default function AcademicsPage() {
       ])
       const data = await buildReportCardData(db, "school-001", student.id, activeTerm, activeExam)
       await exportReportCardToWord(data)
-      toast({ title: "Word transcript ready", description: `Editable copy exported for ${student.name}.` })
+      toast({ title: t("Nakala ya Word tayari", "Word transcript ready"), description: t(`Nakala inayohaririwa imesafirishwa kwa ${student.name}.`, `Editable copy exported for ${student.name}.`) })
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Export Failed", description: err.message || "No assessment data found." })
+      toast({ variant: "destructive", title: t("Kuhifadhi kumeshindwa", "Export Failed"), description: err.message || t("Hakuna data ya tathmini iliyopatikana.", "No assessment data found.") })
     } finally {
       setIsExporting(null)
     }
@@ -278,8 +280,8 @@ export default function AcademicsPage() {
     XLSX.utils.book_append_sheet(book, sheet, "Marks")
     XLSX.writeFile(book, `marks-${activeClass.replace(/\s+/g, "-").toLowerCase()}-${activeTerm.replace(/\s+/g, "-").toLowerCase()}.xlsx`)
     toast({
-      title: "Template ready",
-      description: `${classStudents.length} learners × ${SUBJECTS_SECONDARY.length} subjects · fill the Score column and upload it back.`,
+      title: t("Kiolezo tayari", "Template ready"),
+      description: t(`Wanafunzi ${classStudents.length} × masomo ${SUBJECTS_SECONDARY.length} · jaza safu ya Alama kisha upakie tena.`, `${classStudents.length} learners × ${SUBJECTS_SECONDARY.length} subjects · fill the Score column and upload it back.`),
     })
   }
 
@@ -300,16 +302,16 @@ export default function AcademicsPage() {
       )
       setImportResult(result)
       toast({
-        title: result.stats.errors > 0 ? "Sheet read with problems" : "Sheet ready",
-        description: `${result.stats.valid} marks for ${result.stats.learners} learners · ${result.stats.errors} error(s), ${result.stats.warnings} warning(s).`,
+        title: result.stats.errors > 0 ? t("Karata imesomwa na matatizo", "Sheet read with problems") : t("Karata tayari", "Sheet ready"),
+        description: t(`Alama ${result.stats.valid} kwa wanafunzi ${result.stats.learners} · hitilafu ${result.stats.errors}, tahadhari ${result.stats.warnings}.`, `${result.stats.valid} marks for ${result.stats.learners} learners · ${result.stats.errors} error(s), ${result.stats.warnings} warning(s).`),
         variant: result.stats.errors > 0 ? "destructive" : "default",
       })
     } catch (error: any) {
       setImportResult(null)
       toast({
         variant: "destructive",
-        title: "Could not read that file",
-        description: error?.message ?? "Use the downloaded .xlsx template.",
+        title: t("Imeshindwa kusoma faili hiyo", "Could not read that file"),
+        description: error?.message ?? t("Tumia kiolezo cha .xlsx kilichopakuliwa.", "Use the downloaded .xlsx template."),
       })
     }
   }
@@ -340,8 +342,8 @@ export default function AcademicsPage() {
         )
       }
       toast({
-        title: "Marks imported",
-        description: `${rows.length} assessments across ${importResult.stats.learners} learners · report cards are ready to issue.`,
+        title: t("Alama zimeingizwa", "Marks imported"),
+        description: t(`Tathmini ${rows.length} kwa wanafunzi ${importResult.stats.learners} · karata za ripoti ziko tayari kutozwa.`, `${rows.length} assessments across ${importResult.stats.learners} learners · report cards are ready to issue.`),
       })
       setImportOpen(false)
       setImportResult(null)
@@ -349,8 +351,8 @@ export default function AcademicsPage() {
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Import stopped",
-        description: error?.message ?? "Some rows could not be written.",
+        title: t("Uingizaji umezimishwa", "Import stopped"),
+        description: error?.message ?? t("Baadhi ya safu hazikuandikika.", "Some rows could not be written."),
       })
     } finally {
       setImporting(false)
@@ -359,24 +361,24 @@ export default function AcademicsPage() {
 
   return (
     <div className="space-y-6 max-w-full mx-auto pb-20 px-1 font-body">
-      {isTeacher && <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">You can add marks only for subjects assigned to your class. Ask an administrator to assign your account. Bulk import is temporarily unavailable.</p>}
-      {hasDuplicateMarks && <section role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive space-y-3"><p>Duplicate marks or marks without an academic year need review for {activeClass}, {activeTerm}, {activeExam}, {activeYear}. Class rankings and summaries are suppressed. Other reports may still need review.</p>
-        {isAdmin && <details><summary className="cursor-pointer font-semibold">View records to review ({gradeReview.duplicates.length} duplicate groups, {gradeReview.missingYear.length} missing year)</summary><p className="mt-2 mb-3">Compare records with the original marks before making changes. Missing-year records are shown for review only.</p><div className="max-h-96 overflow-y-auto space-y-3"><DuplicateGradeReview groups={gradeReview.duplicates} students={students ?? []} /><ul className="space-y-2">{gradeReview.missingYear.map(g => <li key={g.id} className="break-all rounded border border-destructive/20 p-2">{students?.find(s => s.id === g.studentId)?.name ?? g.studentId} · {g.subject} · {g.score} · year missing · record: {g.id}</li>)}</ul></div></details>}</section>}
-      {isAdmin && <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">Marks import and Word reports are temporarily unavailable while duplicate handling is reviewed. PDF assessment reports do not calculate division.</p>}
+      {isTeacher && <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">{t("Unaweza kuongeza alama kwa masomo yaliyopangwa kwa darasa lako pekee. Omba msimamizi akague akaunti yako. Uingizaji wa wingi haupatikani kwa muda.", "You can add marks only for subjects assigned to your class. Ask an administrator to assign your account. Bulk import is temporarily unavailable.")}</p>}
+      {hasDuplicateMarks && <section role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive space-y-3"><p>{t("Alama zilizorudia au alama bila mwaka wa masomo zinahitaji ukaguzi kwa", "Duplicate marks or marks without an academic year need review for")} {activeClass}, {activeTerm}, {activeExam}, {activeYear}. {t("Ushindani wa madarasa na muhtasari vimezimwa. Ripoti nyingine bazo zinaweza kuhitaji ukaguzi.", "Class rankings and summaries are suppressed. Other reports may still need review.")}</p>
+        {isAdmin && <details><summary className="cursor-pointer font-semibold">{t("Ona rekodi za kukagua", "View records to review")} ({gradeReview.duplicates.length} {t("vikundi vya kurudia", "duplicate groups")}, {gradeReview.missingYear.length} {t("mwaka unakosekana", "missing year")})</summary><p className="mt-2 mb-3">{t("Linganisha rekodi na alama za asili kabla ya kufanya mabadiliko. Rekodi zenye mwaka unakosekana huonyeshwa kwa ukaguzi pekee.", "Compare records with the original marks before making changes. Missing-year records are shown for review only.")}</p><div className="max-h-96 overflow-y-auto space-y-3"><DuplicateGradeReview groups={gradeReview.duplicates} students={students ?? []} /><ul className="space-y-2">{gradeReview.missingYear.map(g => <li key={g.id} className="break-all rounded border border-destructive/20 p-2">{students?.find(s => s.id === g.studentId)?.name ?? g.studentId} · {g.subject} · {g.score} · {t("mwaka unakosekana", "year missing")} · {t("rekodi", "record")}: {g.id}</li>)}</ul></div></details>}</section>}
+      {isAdmin && <p className="rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">{t("Uingizaji wa alama na ripoti za Word hazipatikani kwa muda wakati ukaguzi wa alama zinazorudia unaendelea. Ripoti za PDF za tathmini hazihesabu darasa.", "Marks import and Word reports are temporarily unavailable while duplicate handling is reviewed. PDF assessment reports do not calculate division.")}</p>}
       {isAdmin && <CorrectionHistory students={students ?? []} />}
       {/* Slim ledger header */}
       <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Academics
+            {t("Taaluma", "Academics")}
           </h1>
           <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
-            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> Candidates · {activeTerm} · {activeExam} · {activeYear}
+            {activeClass} · <AnimatedNumber value={filteredStudents.length} /> {t("Wagombea", "Candidates")} · {activeTerm} · {activeExam} · {activeYear}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Select value={activeClass} onValueChange={setActiveClass}>
-            <SelectTrigger aria-label="Academic class" className="min-h-11 w-auto min-w-[110px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
+            <SelectTrigger aria-label={t("Darasa la taaluma", "Academic class")} className="min-h-11 w-auto min-w-[110px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -387,15 +389,15 @@ export default function AcademicsPage() {
             <Button
               variant="outline"
               disabled
-              title="Unavailable while duplicate handling is reviewed"
+              title={t("Haipatikani wakati ukaguzi wa alama zinazorudia unaendelea", "Unavailable while duplicate handling is reviewed")}
               className="min-h-11 rounded-lg px-3.5 text-sm font-medium"
             >
-              <Upload className="mr-1.5 h-4 w-4" /> Import marks
+              <Upload className="mr-1.5 h-4 w-4" /> {t("Ingiza alama", "Import marks")}
             </Button>
           )}
           <Select value={activeYear} onValueChange={setActiveYear}>
-            <SelectTrigger aria-label="Academic year" className="min-h-11 w-auto min-w-[92px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
-              <SelectValue placeholder="Academic year" />
+            <SelectTrigger aria-label={t("Mwaka wa masomo", "Academic year")} className="min-h-11 w-auto min-w-[92px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
+              <SelectValue placeholder={t("Mwaka wa masomo", "Academic year")} />
             </SelectTrigger>
             <SelectContent>
               {Array.from({ length: 101 }, (_, i) => String(2100 - i)).map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}
@@ -403,45 +405,45 @@ export default function AcademicsPage() {
           </Select>
           <Select value={activeTerm} onValueChange={setActiveTerm}>
             <SelectTrigger className="min-h-11 w-auto min-w-[100px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
-              <SelectValue placeholder="Term" />
+              <SelectValue placeholder={t("Muhula", "Term")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Term 1">Term 1</SelectItem>
-              <SelectItem value="Term 2">Term 2</SelectItem>
-              <SelectItem value="Term 3">Term 3</SelectItem>
+              <SelectItem value="Term 1">{t("Muhula wa 1", "Term 1")}</SelectItem>
+              <SelectItem value="Term 2">{t("Muhula wa 2", "Term 2")}</SelectItem>
+              <SelectItem value="Term 3">{t("Muhula wa 3", "Term 3")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={activeExam} onValueChange={setActiveExam}>
             <SelectTrigger className="min-h-11 w-auto min-w-[112px] rounded-lg border border-input bg-card px-3 text-sm font-medium">
-              <SelectValue placeholder="Exam" />
+              <SelectValue placeholder={t("Mtihani", "Exam")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Mid-Term">Mid-Term</SelectItem>
-              <SelectItem value="Annual">Annual</SelectItem>
-              <SelectItem value="Mock">Mock</SelectItem>
+              <SelectItem value="Mid-Term">{t("Katikati ya Muhula", "Mid-Term")}</SelectItem>
+              <SelectItem value="Annual">{t("Mwaka", "Annual")}</SelectItem>
+              <SelectItem value="Mock">{t("Majaribio", "Mock")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </WaveSection>
 
       {!hasDuplicateMarks && <><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard index={0} label="Candidates" value={filteredStudents.length} icon={Users} tone="primary" sub={`${activeClass} · ${activeTerm}`} />
+        <StatCard index={0} label={t("Wagombea", "Candidates")} value={filteredStudents.length} icon={Users} tone="primary" sub={`${activeClass} · ${activeTerm}`} />
         <StatCard
           index={1}
-          label="Class mean"
+          label={t("Wastani wa darasa", "Class mean")}
           value={classAverage}
           format={(n) => n.toFixed(1)}
           suffix="%"
-          emptyLabel={classPerformance.length === 0 ? 'No marks' : undefined}
+          emptyLabel={classPerformance.length === 0 ? t('Hakuna alama', 'No marks') : undefined}
           icon={Target}
           tone="accent"
           progress={classPerformance.length > 0 ? classAverage : undefined}
-          ratioLabel={classPerformance.length > 0 ? 'Mean score' : undefined}
-          sub={classPerformance.length > 0 ? `${classPerformance.length} subjects marked` : 'Add marks below'}
+          ratioLabel={classPerformance.length > 0 ? t('Wastani wa alama', 'Mean score') : undefined}
+          sub={classPerformance.length > 0 ? t(`masomo ${classPerformance.length} yamepewa alama`, `${classPerformance.length} subjects marked`) : t('Ongeza alama chini', 'Add marks below')}
         />
         <StatCard
           index={2}
-          label="Pass rate"
+          label={t("Kiwango cha kufaulu", "Pass rate")}
           value={classPassRate}
           format={(n) => n.toFixed(1)}
           suffix="%"
@@ -449,27 +451,27 @@ export default function AcademicsPage() {
           icon={ClipboardCheck}
           tone="emerald"
           progress={classPerformance.length > 0 ? classPassRate : undefined}
-          ratioLabel={classPerformance.length > 0 ? 'Grade D or better' : undefined}
-          sub="Threshold: Grade D+"
+          ratioLabel={classPerformance.length > 0 ? t('Darasa D au bora zaidi', 'Grade D or better') : undefined}
+          sub={t("Kizingamuzi: Darasa D+", "Threshold: Grade D+")}
         />
         <StatCard
           index={3}
-          label="Division I"
+          label={t("Darasa I", "Division I")}
           value={divisionOne}
-          emptyLabel={markedCandidates === 0 ? 'Not ranked' : undefined}
+          emptyLabel={markedCandidates === 0 ? t('Haijapangwa', 'Not ranked') : undefined}
           icon={Trophy}
           tone="amber"
           progress={markedCandidates ? (divisionOne / markedCandidates) * 100 : undefined}
-          ratioLabel={markedCandidates > 0 ? 'Share of ranked' : undefined}
-          sub={markedCandidates > 0 ? `${markedCandidates} candidates ranked` : 'No ranked candidates'}
+          ratioLabel={markedCandidates > 0 ? t('Sehemu ya waliochanganywa', 'Share of ranked') : undefined}
+          sub={markedCandidates > 0 ? t(`wagombea ${markedCandidates} wamepangwa`, `${markedCandidates} candidates ranked`) : t('hakuna wagombea waliochanganywa', 'No ranked candidates')}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <ChartPanel title="Mean score by subject" hint={`${activeClass} · ${activeExam}. Amber sits below the 45% pass mark.`} className="lg:col-span-2" data-reveal>
+        <ChartPanel title={t("Wastani wa alama kwa somo", "Mean score by subject")} hint={t(`${activeClass} · ${activeExam}. Rangi ya amber iko chini ya alama ya 45%.`, `${activeClass} · ${activeExam}. Amber sits below the 45% pass mark.`)} className="lg:col-span-2" data-reveal>
           <SubjectAverages performance={classPerformance} />
         </ChartPanel>
-        <ChartPanel title="Divisions awarded" hint="Best seven subjects, CSEE rules." data-reveal>
+        <ChartPanel title={t("Madarasa yaliyotolewa", "Divisions awarded")} hint={t("Masomo mazuri saba, kanuni za CSEE.", "Best seven subjects, CSEE rules.")} data-reveal>
           <DivisionSpread rankings={rankings} />
         </ChartPanel>
       </div>
@@ -477,19 +479,19 @@ export default function AcademicsPage() {
       </>}
       <Tabs defaultValue="ledger" className="space-y-5">
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:w-fit">
-          <TabsTrigger value="ledger" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Grading Ledger</TabsTrigger>
-          <TabsTrigger value="rankings" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Class Rankings</TabsTrigger>
-          <TabsTrigger value="performance" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">Subject Analysis</TabsTrigger>
+          <TabsTrigger value="ledger" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Daftari la Kupima", "Grading Ledger")}</TabsTrigger>
+          <TabsTrigger value="rankings" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Ushindani wa Darasa", "Class Rankings")}</TabsTrigger>
+          <TabsTrigger value="performance" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Uchambuzi wa Somo", "Subject Analysis")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ledger" className="space-y-4">
           <Card className="overflow-hidden rounded-xl border border-border bg-card">
             <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:p-5">
-              <CardTitle className="text-base font-semibold text-foreground">Assessment Register</CardTitle>
+              <CardTitle className="text-base font-semibold text-foreground">{t("Sajili ya Tathmini", "Assessment Register")}</CardTitle>
               <div className="relative w-full sm:w-72">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Find candidate..."
+                  placeholder={t("Tafuta mgombea...", "Find candidate...")}
                   className="min-h-11 rounded-lg bg-card pl-9 text-sm"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -503,10 +505,10 @@ export default function AcademicsPage() {
                 <Table className="min-w-[760px]">
                   <TableHeader className="bg-muted/20">
                     <TableRow className="h-11 border-b border-border">
-                      <TableHead className="pl-5 text-xs font-semibold">Candidate</TableHead>
-                      <TableHead className="text-xs font-semibold">Status</TableHead>
-                      <TableHead className="text-right text-xs font-semibold">Marks Recorded</TableHead>
-                      <TableHead className="pr-5 text-right text-xs font-semibold">Actions</TableHead>
+                      <TableHead className="pl-5 text-xs font-semibold">{t("Mgombea", "Candidate")}</TableHead>
+                      <TableHead className="text-xs font-semibold">{t("Hali", "Status")}</TableHead>
+                      <TableHead className="text-right text-xs font-semibold">{t("Alama Zilizorekodiwa", "Marks Recorded")}</TableHead>
+                      <TableHead className="pr-5 text-right text-xs font-semibold">{t("Vitendo", "Actions")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -525,24 +527,24 @@ export default function AcademicsPage() {
                           <TableCell className="pr-5 text-right">
                             <div className="flex justify-end gap-2">
                               <Button variant="outline" size="sm" disabled={!isAdmin && (!isTeacher || assignmentsLoading || !!assignmentsError || !(assignments ?? []).some(a => a.className === student.class))} className="min-h-9 rounded-lg text-xs font-medium" onClick={() => setGradingStudent(student)}>
-                                Add Assessment <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                                {t("Ongeza Tathmini", "Add Assessment")} <ChevronRight className="ml-1 h-3.5 w-3.5" />
                               </Button>
                               <Button
                                 size="sm"
                                 className="min-h-9 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
                                 onClick={() => handleExportReport(student)}
                                 disabled={isExporting === student.id || gradesLoading || !!gradesError}
-                                title="Selected exam and year; division not calculated"
+                                title={t("Mtihani na mwaka uliochaguliwa; darasa halihesabiwi", "Selected exam and year; division not calculated")}
                               >
                                 {isExporting === student.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
-                                Report Card PDF
+                                {t("PDF ya Karata ya Ripoti", "Report Card PDF")}
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="min-h-9 rounded-lg px-2.5 text-xs font-medium text-muted-foreground"
                                 disabled
-                                title="Unavailable while report calculations are reviewed"
+                                title={t("Haipatikani wakati hesabu za ripoti zinafunguliwa", "Unavailable while report calculations are reviewed")}
                               >
                                 DOCX
                               </Button>
@@ -564,8 +566,8 @@ export default function AcademicsPage() {
               <div className="flex items-center gap-4">
                 <div className="p-4 rounded-3xl bg-primary text-white shadow-xl"><Trophy className="h-6 w-6" /></div>
                 <div>
-                  <CardTitle className="text-xl font-semibold">Class performance</CardTitle>
-                  <CardDescription className="text-[13px] font-bold text-primary/60">NECTA merit ranking</CardDescription>
+                  <CardTitle className="text-xl font-semibold">{t("Utendaji wa Darasa", "Class performance")}</CardTitle>
+                  <CardDescription className="text-[13px] font-bold text-primary/60">{t("Ushindani wa merit wa NECTA", "NECTA merit ranking")}</CardDescription>
                 </div>
               </div>
               <Select value={activeClass} onValueChange={setActiveClass}>
@@ -581,17 +583,17 @@ export default function AcademicsPage() {
               {rankings.length === 0 ? (
                 <div className="p-20 text-center opacity-30 flex flex-col items-center gap-4">
                   <FileText className="h-12 w-12" />
-                  <p className="text-[13px] font-semibold">{hasDuplicateMarks ? 'Rankings unavailable until records are reviewed.' : 'No assessment data detected.'}</p>
+                  <p className="text-[13px] font-semibold">{hasDuplicateMarks ? t('Ushindani haupatikani hadi rekodi zikaguliwe.', 'Rankings unavailable until records are reviewed.') : t('Hakuna data ya tathmini iliyogundulika.', 'No assessment data detected.')}</p>
                 </div>
               ) : (
                 <Table className="min-w-[800px]">
                   <TableHeader className="bg-muted/10">
                     <TableRow className="h-14">
-                      <TableHead className="pl-10 text-[12px] font-semibold">Rank</TableHead>
-                      <TableHead className="text-[12px] font-semibold">Candidate</TableHead>
-                      <TableHead className="text-[12px] font-semibold text-center">Division</TableHead>
-                      <TableHead className="text-[12px] font-semibold text-center">Points</TableHead>
-                      <TableHead className="text-[12px] font-semibold text-right pr-10">Average Score</TableHead>
+                      <TableHead className="pl-10 text-[12px] font-semibold">{t("Nafasi", "Rank")}</TableHead>
+                      <TableHead className="text-[12px] font-semibold">{t("Mgombea", "Candidate")}</TableHead>
+                      <TableHead className="text-[12px] font-semibold text-center">{t("Darasa", "Division")}</TableHead>
+                      <TableHead className="text-[12px] font-semibold text-center">{t("Pointi", "Points")}</TableHead>
+                      <TableHead className="text-[12px] font-semibold text-right pr-10">{t("Wastani wa Alama", "Average Score")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -616,7 +618,7 @@ export default function AcademicsPage() {
                             "px-4 py-1 rounded-full text-[13px] font-black border-none shadow-sm",
                             r.division === 'I' ? "bg-green-100 text-green-700" :
                             r.division === '0' ? "bg-destructive/10 text-destructive" : "bg-blue-50 text-blue-600"
-                          )}>DIV {r.division}</Badge>
+                          )}>{t("DARASA", "DIV")} {r.division}</Badge>
                         </TableCell>
                         <TableCell className="text-center font-semibold text-xs text-primary">{r.totalPoints}</TableCell>
                         <TableCell className="text-right pr-10 font-bold text-sm text-foreground/70">{r.averageScore}%</TableCell>
@@ -644,21 +646,21 @@ export default function AcademicsPage() {
                  <CardContent className="p-8 pt-0 space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                        <div className="p-4 rounded-2xl bg-muted/20 border border-muted shadow-inner">
-                          <p className="text-[11px] font-semibold text-muted-foreground mb-1">Average</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground mb-1">{t("Wastani", "Average")}</p>
                           <p className="text-2xl font-semibold text-primary"><AnimatedNumber value={p!.averageScore} format={(n) => n.toFixed(1)} suffix="%" /></p>
                        </div>
                        <div className="p-4 rounded-2xl bg-muted/20 border border-muted shadow-inner">
-                          <p className="text-[11px] font-semibold text-muted-foreground mb-1">Pass Rate</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground mb-1">{t("Kiwango cha Kufaulu", "Pass Rate")}</p>
                           <p className="text-2xl font-semibold text-green-600"><AnimatedNumber value={p!.passRate} suffix="%" /></p>
                        </div>
                     </div>
                     <div className="space-y-2">
                        <div className="flex justify-between items-center text-[12px] font-semibold text-muted-foreground">
-                          <span>Grade spread</span>
-                          <span>{p!.totalStudents} Candidates</span>
+                          <span>{t("Mgawanyo wa Madarasa", "Grade spread")}</span>
+                          <span>{t(`${p!.totalStudents} Wagombea`, `${p!.totalStudents} Candidates`)}</span>
                        </div>
                        <SegmentedProgress
-                         label={`${p!.subject} grade distribution`}
+                         label={t(`Mgawanyo wa madarasa ya ${p!.subject}`, `${p!.subject} grade distribution`)}
                          segments={[
                            { value: p!.gradeDistribution.A / p!.totalStudents * 100, className: "bg-green-500", label: "A" },
                            { value: p!.gradeDistribution.B / p!.totalStudents * 100, className: "bg-blue-500", label: "B" },
@@ -679,15 +681,15 @@ export default function AcademicsPage() {
       <Dialog open={!!gradingStudent} onOpenChange={(open) => !open && setGradingStudent(null)}>
         <DialogContent className="rounded-[2.5rem] p-0 overflow-hidden max-w-md border-none shadow-2xl">
           <DialogHeader className="bg-primary/5 p-8 border-b text-center">
-            <DialogTitle className="text-xl font-semibold text-primary">Assessment Entry</DialogTitle>
+            <DialogTitle className="text-xl font-semibold text-primary">{t("Kuingiza Tathmini", "Assessment Entry")}</DialogTitle>
             <DialogDescription className="text-[13px] font-bold">{gradingStudent?.name}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveGrade} className="p-8 space-y-6">
             <div className="space-y-2">
-              <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Subject</Label>
+              <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Somo", "Subject")}</Label>
               <Select name="subject" required>
                 <SelectTrigger className="h-12 rounded-xl bg-muted/20 border-none font-bold">
-                  <SelectValue placeholder="Identify subject..." />
+                  <SelectValue placeholder={t("Tambua somo...", "Identify subject...")} />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
                   {SUBJECTS_SECONDARY.filter(s => isAdmin || (isTeacher && canTeach(assignments ?? [], gradingStudent?.class ?? '', s))).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -695,7 +697,7 @@ export default function AcademicsPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Raw Score (%)</Label>
+              <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Alama Halisi (%)", "Raw Score (%)")}</Label>
               <Input
                 name="score"
                 type="number"
@@ -707,14 +709,14 @@ export default function AcademicsPage() {
               />
             </div>
             <div className="p-6 rounded-2xl bg-primary/5 border border-primary/10">
-              <p className="text-[12px] font-semibold text-primary mb-1">Assessment</p>
+              <p className="text-[12px] font-semibold text-primary mb-1">{t("Tathmini", "Assessment")}</p>
               <p className="text-[13px] font-bold text-muted-foreground leading-relaxed tracking-tighter">
-                Recording for {activeTerm} · {activeExam} · {activeYear}. Existing marks require administrator review; imports and legacy marks may still contain duplicates.
+                {t("Inarekodiwa kwa", "Recording for")} {activeTerm} · {activeExam} · {activeYear}. {t("Alama zilizoipo zinahitaji ukaguzi wa msimamizi; uingizaji na alama za zamani bazo zinaweza kuwa na zinazorudia.", "Existing marks require administrator review; imports and legacy marks may still contain duplicates.")}
               </p>
             </div>
             <Button type="submit" disabled={isSaving} className="min-h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
               {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <GraduationCap className="mr-2 h-4 w-4" />}
-              Save marks
+              {t("Hifadhi alama", "Save marks")}
             </Button>
           </form>
         </DialogContent>
@@ -724,9 +726,9 @@ export default function AcademicsPage() {
       <Dialog open={importOpen} onOpenChange={(open) => { setImportOpen(open); if (!open) { setImportResult(null); setImportFileName(null) } }}>
         <DialogContent className="max-w-3xl overflow-hidden rounded-xl border border-border p-0 shadow-lg">
           <DialogHeader className="border-b border-border bg-muted/20 p-5 sm:p-6">
-            <DialogTitle className="text-lg font-semibold tracking-tight text-foreground">Import marks from Excel</DialogTitle>
+            <DialogTitle className="text-lg font-semibold tracking-tight text-foreground">{t("Ingiza alama kutoka Excel", "Import marks from Excel")}</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              {activeClass} · {activeTerm} · {activeExam}. Nothing is written until you press import.
+              {activeClass} · {activeTerm} · {activeExam}. {t("Hakuna kitu kinachoandikwa hadi ubonyeze ingiza.", "Nothing is written until you press import.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -737,11 +739,11 @@ export default function AcademicsPage() {
                 onClick={() => void handleDownloadMarksTemplate()}
                 className="min-h-11 flex-1 rounded-lg text-sm font-medium"
               >
-                <Download className="mr-2 h-4 w-4" /> Download template
+                <Download className="mr-2 h-4 w-4" /> {t("Pakua kiolezo", "Download template")}
               </Button>
               <label className="min-h-11 flex-1 cursor-pointer">
                 <span className="flex min-h-11 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                  <Upload className="mr-2 h-4 w-4" /> Choose filled sheet
+                  <Upload className="mr-2 h-4 w-4" /> {t("Chagua karata iliyojazwa", "Choose filled sheet")}
                 </span>
                 <input
                   type="file"
@@ -753,7 +755,7 @@ export default function AcademicsPage() {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Columns: Admission No · Subject · Score (Term and Exam are taken from the selectors if the sheet omits them).
+              {t("Safu: Namba ya Kujiunga · Somo · Alama (Muhula na Mtihani hutoka kwenye vichujio kama karata haivuni).", "Columns: Admission No · Subject · Score (Term and Exam are taken from the selectors if the sheet omits them).")}
               {importFileName ? ` · ${importFileName}` : ""}
             </p>
 
@@ -761,10 +763,10 @@ export default function AcademicsPage() {
               <div className="space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    { label: "Rows read", value: importResult.stats.read },
-                    { label: "Marks ready", value: importResult.stats.valid },
-                    { label: "Learners", value: importResult.stats.learners },
-                    { label: "Average", value: importResult.stats.average === null ? "No marks" : `${importResult.stats.average}%` },
+                    { label: t("Safu zilizosomwa", "Rows read"), value: importResult.stats.read },
+                    { label: t("Alama zilizotayari", "Marks ready"), value: importResult.stats.valid },
+                    { label: t("Wanafunzi", "Learners"), value: importResult.stats.learners },
+                    { label: t("Wastani", "Average"), value: importResult.stats.average === null ? t("Hakuna alama", "No marks") : `${importResult.stats.average}%` },
                   ].map((cell) => (
                     <div key={cell.label} className="rounded-xl border border-border bg-muted/20 p-3.5">
                       <p className="text-xs font-medium text-muted-foreground">{cell.label}</p>
@@ -777,30 +779,30 @@ export default function AcademicsPage() {
                   <div className="space-y-2">
                     <p className="flex items-center gap-2 text-[12px] font-semibold text-muted-foreground">
                       <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />
-                      {importResult.stats.errors} error(s) · {importResult.stats.warnings} warning(s)
+                      {t(`hitilafu ${importResult.stats.errors}`, `${importResult.stats.errors} error(s)`)} · {t(`tahadhari ${importResult.stats.warnings}`, `${importResult.stats.warnings} warning(s)`)}
                     </p>
                     <div className="max-h-40 space-y-1 overflow-y-auto rounded-2xl border border-border/60 bg-white p-3">
                       {importResult.issues.slice(0, 40).map((issue, index) => (
                         <p key={`${issue.row}-${index}`} className="text-[12px] font-medium leading-relaxed text-muted-foreground">
                           <span className={issue.severity === "error" ? "font-black text-destructive" : "font-black text-orange-600"}>
-                            row {issue.row}
+                            {t("safu", "row")} {issue.row}
                           </span>{" "}
                           {issue.message}
                         </p>
                       ))}
                       {importResult.issues.length > 40 ? (
                         <p className="text-[12px] font-semibold text-muted-foreground">
-                          +{importResult.issues.length - 40} more
+                          +{importResult.issues.length - 40} {t("zaidi", "more")}
                         </p>
                       ) : null}
                     </div>
                     <p className="text-[12px] font-bold text-muted-foreground/80">
-                      Rows with errors are skipped. The rest still import.
+                      {t("Safu zenye hitilafu hupuuzwa. Zilizobaki bado zinaingizwa.", "Rows with errors are skipped. The rest still import.")}
                     </p>
                   </div>
                 ) : (
                   <p className="flex items-center gap-2 text-[12px] font-semibold text-emerald-600">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Every row is clean
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {t("Kila safu ni safi", "Every row is clean")}
                   </p>
                 )}
 
@@ -809,9 +811,9 @@ export default function AcademicsPage() {
                     <Table>
                       <TableHeader className="bg-muted/30">
                         <TableRow>
-                          <TableHead className="text-[11px] font-semibold">Learner</TableHead>
-                          <TableHead className="text-[11px] font-semibold">Subject</TableHead>
-                          <TableHead className="text-[11px] font-semibold text-center">Score</TableHead>
+                          <TableHead className="text-[11px] font-semibold">{t("Mwanafunzi", "Learner")}</TableHead>
+                          <TableHead className="text-[11px] font-semibold">{t("Somo", "Subject")}</TableHead>
+                          <TableHead className="text-[11px] font-semibold text-center">{t("Alama", "Score")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -826,7 +828,7 @@ export default function AcademicsPage() {
                     </Table>
                     {importResult.rows.length > 6 ? (
                       <p className="bg-muted/10 px-4 py-2 text-[11px] font-semibold text-muted-foreground">
-                        +{importResult.rows.length - 6} more rows
+                        +{importResult.rows.length - 6} {t("safu zaidi", "more rows")}
                       </p>
                     ) : null}
                   </div>
@@ -838,12 +840,12 @@ export default function AcademicsPage() {
                   className="h-12 w-full rounded-xl colorful-gradient text-[14px] font-semibold text-white shadow-xl"
                 >
                   {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                  Import {importResult.rows.length} marks
+                  {t(`Ingiza alama ${importResult.rows.length}`, `Import ${importResult.rows.length} marks`)}
                 </Button>
               </div>
             ) : (
               <p className="rounded-2xl border border-dashed border-border/70 bg-muted/10 px-4 py-6 text-center text-[13px] font-bold text-muted-foreground">
-                Download the template, fill the Score column, upload it back.
+                {t("Pakua kiolezo, jaza safu ya Alama, kisha upakie tena.", "Download the template, fill the Score column, upload it back.")}
               </p>
             )}
           </div>
