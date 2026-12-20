@@ -73,7 +73,7 @@ export function SchoolAnnouncementsBoard() {
 
     setPublishing(true);
     try {
-      const actorName = user.displayName || user.email || 'School Admin';
+      const actorName = user.displayName || user.email || (locale === 'sw' ? 'Msimamizi wa Shule' : 'School Admin');
       const payload = buildAnnouncementPayload({
         title,
         body,
@@ -105,7 +105,7 @@ export function SchoolAnnouncementsBoard() {
       toast({
         variant: 'destructive',
         title: locale === 'sw' ? 'Imeshindikana kutuma tangazo' : 'Could not publish announcement',
-        description: error instanceof Error ? error.message : 'Check your permissions and try again.',
+        description: error instanceof Error ? error.message : (locale === 'sw' ? 'Angalia ruhusa zako na ujaribu tena.' : 'Check your permissions and try again.'),
       });
     } finally {
       setPublishing(false);
@@ -131,7 +131,7 @@ export function SchoolAnnouncementsBoard() {
       toast({
         variant: 'destructive',
         title: locale === 'sw' ? 'Imeshindikana kufuta tangazo' : 'Could not remove announcement',
-        description: error instanceof Error ? error.message : 'Only administrators can delete notices.',
+        description: error instanceof Error ? error.message : (locale === 'sw' ? 'Wasimamizi pekee wanaona kufuta matangazo.' : 'Only administrators can delete notices.'),
       });
     } finally {
       setDeletingId(null);

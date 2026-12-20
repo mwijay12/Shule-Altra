@@ -19,6 +19,7 @@
  */
 
 import * as React from 'react';
+import { useT } from '@/lib/i18n/locale-context';
 import {
   Bar,
   BarChart,
@@ -74,7 +75,8 @@ export function ChartPanel({
   );
 }
 
-function Empty({ message }: { message: string }) {
+function Empty({
+  message }: { message: string }) {
   return (
     <div className="grid h-[200px] place-items-center px-6 text-center">
       <p className="max-w-[36ch] text-[13px] leading-relaxed text-muted-foreground">{message}</p>
@@ -238,6 +240,7 @@ export function OccupancyPanel({
   hostels: any[];
   students: any[];
 }) {
+  const t = useT();
   const wings = React.useMemo(() => {
     return (hostels ?? []).map((wing) => {
       const occupied = (students ?? []).filter((s) => s.hostel === wing.name).length;
@@ -261,8 +264,8 @@ export function OccupancyPanel({
     <div className="flex flex-col items-center gap-7 sm:flex-row sm:items-center">
       <RatioDonut
         value={overall}
-        label="Overall occupancy"
-        caption={`${totalOccupied} of ${totalCapacity} beds`}
+        label={t("Ujazo jumla", "Overall occupancy")}
+        caption={t(`${totalOccupied} kati ya ${totalCapacity} vitanda`, `${totalOccupied} of ${totalCapacity} beds`)}
         colour={overall > 90 ? 'hsl(0 72% 55%)' : 'hsl(var(--primary))'}
       />
       <div className="w-full flex-1 space-y-4">
@@ -411,6 +414,7 @@ export function CanteenMix({ sales }: { sales: any[] }) {
 
 /** Who is on the establishment, by role. */
 export function StaffMix({ staff }: { staff: any[] }) {
+  const t = useT();
   const motion = useSeriesMotion(0, 900);
   const rows = React.useMemo(() => {
     const counts = new Map<string, number>();
@@ -419,12 +423,12 @@ export function StaffMix({ staff }: { staff: any[] }) {
       counts.set(role, (counts.get(role) ?? 0) + 1);
     }
     const labels: Record<string, string> = {
-      ADMIN: 'Administration',
-      TEACHER: 'Teaching',
-      ACCOUNTANT: 'Finance',
-      BURSAR: 'Bursary',
-      VIEWER: 'Read only',
-      UNASSIGNED: 'No role yet',
+      ADMIN: t('Utawala', 'Administration'),
+      TEACHER: t('Kufundisha', 'Teaching'),
+      ACCOUNTANT: t('Fedha', 'Finance'),
+      BURSAR: t('Bursari', 'Bursary'),
+      VIEWER: t('Kusoma tu', 'Read only'),
+      UNASSIGNED: t('Bado hakuna wadhifa', 'No role yet'),
     };
     const colours = ['hsl(var(--primary))', 'hsl(160 74% 42%)', 'hsl(38 92% 50%)', 'hsl(var(--accent))', 'hsl(215 16% 60%)'];
     return [...counts.entries()]
@@ -616,6 +620,7 @@ export function DivisionSpread({ rankings }: { rankings: any[] }) {
 
 /** Counts only teaching periods when calculating utilisation. */
 export function WeekUtilisation({ timetable }: { timetable: import('@/lib/timetable').Timetable }) {
+  const t = useT();
   const { teaching, free, breaks, capacity } = summarizeTimetable(timetable);
   if (capacity === 0) return <Empty message="This timetable has no teaching periods yet." />;
   const pct = (teaching / capacity) * 100;
@@ -623,11 +628,11 @@ export function WeekUtilisation({ timetable }: { timetable: import('@/lib/timeta
   return (
     <ChartFrame height={230}>
       <div className="flex flex-col items-center gap-4 py-2 sm:flex-row sm:justify-center sm:gap-10">
-        <RatioDonut value={pct} label="teaching slots filled" caption={`${teaching} of ${capacity} teaching slots`} colour="hsl(var(--primary))" />
+        <RatioDonut value={pct} label={t("nafasi za kufundisha zimejaa", "teaching slots filled")} caption={t(`${teaching} kati ya ${capacity} nafasi za kufundisha`, `${teaching} of ${capacity} teaching slots`)} colour="hsl(var(--primary))" />
         <dl className="space-y-3 text-[13px]">
-          <div><dt className="text-muted-foreground">Scheduled lessons</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{teaching}</dd></div>
-          <div><dt className="text-muted-foreground">Unallocated teaching slots</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{free}</dd></div>
-          <div><dt className="text-muted-foreground">Scheduled breaks (excluded)</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{breaks}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Masomo yaliyopangwa", "Scheduled lessons")}</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{teaching}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Nafasi za kufundisha hazijapangwa", "Unallocated teaching slots")}</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{free}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Mapumziko yaliyopangwa (imeondolewa)", "Scheduled breaks (excluded)")}</dt><dd className="text-lg font-semibold tabular-nums text-foreground">{breaks}</dd></div>
         </dl>
       </div>
     </ChartFrame>

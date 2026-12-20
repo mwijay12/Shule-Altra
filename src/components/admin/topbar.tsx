@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { Bell, Globe, Moon, Search, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/components/admin/theme-provider';
-import { useDashboardLocale } from '@/lib/i18n/locale-context';
+import { useDashboardLocale, useT } from '@/lib/i18n/locale-context';
 import { DrawerTrigger } from '@/components/admin/nav/app-frame';
 
 export interface NotificationItem {
@@ -40,6 +40,7 @@ export function Topbar({
   notifications,
   role,
 }: TopbarProps) {
+  const t = useT();
   const { theme, toggleTheme } = useTheme();
   const { locale, toggleLocale } = useDashboardLocale();
   const [notifOpen, setNotifOpen] = React.useState(false);
@@ -88,7 +89,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenSearch}
-          aria-label="Open search"
+          aria-label={t("Fungua utafutaji", "Open search")}
           className={cn(
             'inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             'w-11 md:w-auto md:px-3'
@@ -118,7 +119,7 @@ export function Topbar({
           <button
             type="button"
             onClick={() => setNotifOpen((open) => !open)}
-            aria-label="Notifications"
+            aria-label={t("Arifa", "Notifications")}
             className="relative grid h-11 w-11 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bell className="h-4 w-4" />
@@ -182,7 +183,7 @@ export function Topbar({
         <button
           type="button"
           onClick={toggleTheme}
-          aria-label="Toggle dark mode"
+          aria-label={t("Badilisha hali ya giza", "Toggle dark mode")}
           className="hidden h-11 w-11 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -191,7 +192,7 @@ export function Topbar({
         <Link
           href="/dashboard/settings"
           title={role ?? 'Administrator'}
-          aria-label={role ?? 'Administrator settings'}
+          aria-label={t(role ?? 'Mipangilio ya msimamizi', role ?? 'Administrator settings')}
           className="hidden h-10 w-10 place-items-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid"
         >
           {initials}

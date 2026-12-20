@@ -31,7 +31,7 @@ import { GlidingTooltip, GrowingBar, useSeriesFocus } from '@/components/motion/
 import { DURATION, SPRING_TACTILE } from '@/lib/motion/tokens';
 import { KpiCard } from '@/components/admin/kpi-card';
 import { RevenueChart, formatCompactTzs } from '@/components/admin/revenue-chart';
-import { RANGE_OPTIONS, useRange, type RangeKey } from '@/components/admin/range-context';
+import { RANGE_OPTIONS, RANGE_LABEL_SW, useRange, type RangeKey } from '@/components/admin/range-context';
 import { downloadClassRanking, downloadAttendanceRegister } from '@/lib/pdf/class-report';
 import { MorphingChart } from '@/components/admin/charts/morphing-chart';
 import { cn } from '@/lib/utils';
@@ -248,7 +248,7 @@ export default function AnalyticsPage() {
             {t('Uchambuzi', 'Analytics')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {label} · <AnimatedNumber value={perLearner.length} /> {t('wanafunzi wenye tathmini zilizorekodiwa', 'learners with recorded assessments')}
+            {t(RANGE_LABEL_SW[label] ?? label, label)} · <AnimatedNumber value={perLearner.length} /> {t('wanafunzi wenye tathmini zilizorekodiwa', 'learners with recorded assessments')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">

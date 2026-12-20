@@ -21,6 +21,7 @@
  */
 
 import * as React from 'react';
+import { useT } from '@/lib/i18n/locale-context';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
@@ -126,6 +127,7 @@ export function ResizableSidebar({
   onDrawerOpenChange,
   className,
 }: ResizableSidebarProps) {
+  const t = useT();
   const reduceMotion = useReducedMotion();
   const shellRef = React.useRef<HTMLDivElement | null>(null);
   const panelRef = React.useRef<HTMLDivElement | null>(null);
@@ -521,7 +523,7 @@ export function ResizableSidebar({
 
       <nav
         id="desktop-dashboard-navigation"
-        aria-label="Dashboard navigation"
+        aria-label={t("Menyu ya dashibodi", "Dashboard navigation")}
         onKeyDown={rowsKeyDown}
         className="mt-2 min-h-0 flex-1 overflow-y-auto overflow-x-visible overscroll-contain px-2 pb-3"
       >
@@ -561,7 +563,7 @@ export function ResizableSidebar({
       <aside
         ref={asideRef}
         data-sidebar-panel
-        aria-label="Dashboard"
+        aria-label={t("Dashibodi", "Dashboard")}
         className={cn(
           'relative shrink-0 border-r border-border bg-card',
           drawerMode ? 'hidden' : 'block',
@@ -574,7 +576,7 @@ export function ResizableSidebar({
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize navigation"
+          aria-label={t("Badilisha ukubwa wa menyu", "Resize navigation")}
           aria-valuenow={width}
           aria-valuemin={RAIL_WIDTH}
           aria-valuemax={360}
@@ -624,7 +626,7 @@ export function ResizableSidebar({
           >
             <button
               type="button"
-              aria-label="Close navigation"
+              aria-label={t("Funga menyu", "Close navigation")}
               onClick={() => onDrawerOpenChange(false)}
               className="absolute inset-0 bg-black/45"
             />

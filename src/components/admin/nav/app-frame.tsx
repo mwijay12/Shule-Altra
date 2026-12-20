@@ -42,7 +42,7 @@ import {
 } from '@/components/admin/nav/nav-model';
 import { ROLE_LABEL, ROLE_LABEL_SW } from '@/lib/documents/registry';
 import { SidebarDrawerProvider, useSidebarDrawer } from '@/components/admin/nav/drawer-context';
-import { useDashboardLocale } from '@/lib/i18n/locale-context';
+import { useDashboardLocale, useT } from '@/lib/i18n/locale-context';
 
 export type AppFrameProps = {
   children: React.ReactNode;
@@ -78,6 +78,7 @@ export function AppFrame({
   notice,
   footerSlot,
 }: AppFrameProps) {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const { brand, ready } = useSchoolBrand();
@@ -109,7 +110,7 @@ export function AppFrame({
   const header = (
     <Link
       href="/dashboard"
-      aria-label="Dashboard home"
+      aria-label={t("Kurasa ya dashibodi", "Dashboard home")}
       className="flex items-center gap-2.5 overflow-hidden rounded-lg px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
     >
       <span className="relative shrink-0">
@@ -135,7 +136,7 @@ export function AppFrame({
         'flex h-8 w-full items-center gap-2 rounded-lg border border-border bg-background px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
         'justify-center',
       )}
-      aria-label="Search records"
+      aria-label={t("Tafuta rekodi", "Search records")}
     >
       <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">Search</span>
@@ -167,7 +168,7 @@ export function AppFrame({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label="Account menu"
+            aria-label={t("Menu ya akaunti", "Account menu")}
             className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronsUpDown className="h-3.5 w-3.5" />
@@ -206,7 +207,7 @@ export function AppFrame({
         <Link
           href="/dashboard/finance"
           className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-primary text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-          aria-label="Record payment"
+          aria-label={t("Rekodi malipo", "Record payment")}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="group-data-[collapsed=true]:hidden">Record payment</span>
@@ -272,13 +273,14 @@ export function AppFrame({
 
 /** Rendered by the topbar at small widths; opens the drawer. */
 export function DrawerTrigger({ className }: { className?: string }) {
+  const t = useT();
   const open = useSidebarDrawer();
   return (
     <button
       type="button"
       data-drawer-trigger
       onClick={() => open(true)}
-      aria-label="Open navigation"
+      aria-label={t("Fungua menyu", "Open navigation")}
       className={cn(
         'grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,

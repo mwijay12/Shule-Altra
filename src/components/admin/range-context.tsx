@@ -15,6 +15,13 @@ export const RANGE_OPTIONS: Array<{ key: RangeKey; label: string; short: string 
   { key: 'term', label: 'This term', short: 'TERM' },
 ];
 
+export const RANGE_LABEL_SW: Record<string, string> = {
+  'Last 7 days': 'Siku 7 zilizopita',
+  'Last 30 days': 'Siku 30 zilizopita',
+  'Last 90 days': 'Siku 90 zilizopita',
+  'This term': 'Muhula huu',
+};
+
 export const RANGE_DAYS: Record<RangeKey, number> = {
   '7d': 7,
   '30d': 30,
