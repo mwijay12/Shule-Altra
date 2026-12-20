@@ -17,6 +17,10 @@ async function main() {
     console[level] = (...args: unknown[]) => { if (keep(args)) original(...args) }
   }
   const step = (name: string) => console.log(`— step: ${name}`)
+  // Names each assertion so a CI failure points at the exact line.
+  const expect = async (name: string, p: Promise<unknown>) => {
+    try { await p } catch (error) { console.error(`— failed assert: ${name}`); throw error }
+  }
   const env = await initializeTestEnvironment({ projectId: 'demo-shule-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
   const root = 'schools/school-001'
   try {
@@ -304,20 +308,20 @@ async function main() {
     step('learner field split')
     // A teacher may correct a guardian's phone number or mark attendance, but
     // may never touch money, conduct points or status from the learner record.
-    await assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { guardianPhone: '0712345678', updatedAt: serverTimestamp() }))
-    await assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { attendanceStatus: 'Absent', lastAttendanceUpdate: '08:15' }))
-    await assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { balance: 0 }))
-    await assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { totalPaid: 999999 }))
-    await assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { conductPoints: 0 }))
-    await assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { status: 'Archived' }))
+    await expect('teacher updates guardianPhone+updatedAt', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { guardianPhone: '0712345678', updatedAt: serverTimestamp() })))
+    await expect('teacher marks attendance', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { attendanceStatus: 'Absent', lastAttendanceUpdate: '08:15' })))
+    await expect('teacher cannot touch balance', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { balance: 0 })))
+    await expect('teacher cannot touch totalPaid', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { totalPaid: 999999 })))
+    await expect('teacher cannot touch conductPoints', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { conductPoints: 0 })))
+    await expect('teacher cannot change status', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { status: 'Archived' })))
     // Photographs stay inside the teacher's whitelist — the student sheet has
     // an attach-photo control — but a wholesale document overwrite does not.
-    await assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { photoUrl: 'https://cdn.example/s1.jpg' }))
+    await expect('teacher sets photoUrl', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { photoUrl: 'https://cdn.example/s1.jpg' })))
     // An enrolment without its identity fields is refused for everyone.
-    await assertFails(setDoc(doc(teacher, `${root}/students/new-1`), { name: 'No Class Learner', status: 'Active' }))
-    await assertFails(setDoc(doc(teacher, `${root}/students/new-2`), { id: 'wrong-id', name: 'Mismatched Id', class: 'Form 1', status: 'Active' }))
-    await assertFails(setDoc(doc(teacher, `${root}/students/new-3`), { id: 'new-3', name: 'Odd Status', class: 'Form 1', status: 'Graduated' }))
-    await assertSucceeds(setDoc(doc(teacher, `${root}/students/new-4`), { id: 'new-4', name: 'Proper Learner', class: 'Form 1', status: 'Active' }))
+    await expect('create without class refused', assertFails(setDoc(doc(teacher, `${root}/students/new-1`), { name: 'No Class Learner', status: 'Active' })))
+    await expect('create with mismatched id refused', assertFails(setDoc(doc(teacher, `${root}/students/new-2`), { id: 'wrong-id', name: 'Mismatched Id', class: 'Form 1', status: 'Active' })))
+    await expect('create with unknown status refused', assertFails(setDoc(doc(teacher, `${root}/students/new-3`), { id: 'new-3', name: 'Odd Status', class: 'Form 1', status: 'Graduated' })))
+    await expect('proper enrolment accepted', assertSucceeds(setDoc(doc(teacher, `${root}/students/new-4`), { id: 'new-4', name: 'Proper Learner', class: 'Form 1', status: 'Active' })))
 
     console.log('PHYSICAL BOOKS AND LOANS RULES PASSED')
     console.log('APPEND-ONLY MONEY AND LEARNER FIELD SPLIT RULES PASSED')
