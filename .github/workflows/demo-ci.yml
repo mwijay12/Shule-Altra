@@ -89,6 +89,8 @@ jobs:
         run: npm run demo:smoke:trust
       - name: SMS channel (providers, quotas, audiences)
         run: npm run demo:sms
+      - name: SMS room UI (preview, confirm, dry-run honesty)
+        run: npm run demo:smoke:sms-room
       - name: Firestore seed (dry run)
         run: npm run firebase:seed -- --dry-run
 

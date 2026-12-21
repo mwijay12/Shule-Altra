@@ -13,7 +13,9 @@ import {
   MessageCircle,
   Zap,
   AlertCircle,
-  Loader2
+  Loader2,
+  Send,
+  X
 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -40,6 +42,20 @@ export default function AttendancePage() {
   const [streamFilter, setStreamFilter] = useState("all")
   const [markingAll, setMarkingAll] = useState(false)
   const [activeDate, setActiveDate] = useState('')
+  // Absence alerts: preview first, confirm second — the server recomputes
+  // the audience both times, so the numbers below are never typed by hand.
+  const [absencePreview, setAbsencePreview] = useState<null | {
+    template: string
+    title: string
+    recipients: number
+    sendable: number
+    text: string
+    segments: number
+    to: string
+    provider: string
+    note: string
+  }>(null)
+  const [smsBusy, setSmsBusy] = useState<null | "preview" | "send">(null)
   useEffect(() => {
     // Computed on the client to avoid a hydration mismatch between server locale and browser locale
     setActiveDate(new Date().toLocaleDateString('en-GB'))
@@ -119,6 +135,64 @@ export default function AttendancePage() {
     } finally {
       if (saved) void recordAudit({ action: 'update', path: 'schools/school-001/students', summary: `Marked ${saved} filtered learners present at ${time}.`, label: `${saved} learners` })
       setMarkingAll(false)
+    }
+  }
+
+  const openAbsenceSms = async () => {
+    if (smsBusy) return
+    setSmsBusy("preview")
+    try {
+      const response = await fetch("/api/notifications/sms", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ template: "absence-alert", mode: "preview" }),
+      })
+      const body = await response.json()
+      if (!response.ok) {
+        toast({ variant: "destructive", title: t("Imekataliwa", "Refused"), description: body?.error ?? t("Chumba cha SMS kimekataa.", "The SMS room said no.") })
+        return
+      }
+      setAbsencePreview(body)
+    } catch {
+      toast({ variant: "destructive", title: t("Hitilafu ya mtandao", "Network error"), description: t("Hakuna kilichohakikiwa.", "Nothing was previewed.") })
+    } finally {
+      setSmsBusy(null)
+    }
+  }
+
+  const confirmAbsenceSms = async () => {
+    if (!absencePreview || smsBusy) return
+    setSmsBusy("send")
+    try {
+      const response = await fetch("/api/notifications/sms", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ template: absencePreview.template, mode: "send" }),
+      })
+      const body = await response.json()
+      if (!response.ok) {
+        toast({ variant: "destructive", title: t("Imekataliwa", "Refused"), description: body?.error ?? t("Chumba cha SMS kimekataa.", "The SMS room said no.") })
+        return
+      }
+      const record = body as { auditId: string; attempted: number; accepted: number; failed: number; provider: string; error?: string }
+      setAbsencePreview(null)
+      toast({
+        variant: record.failed > 0 || record.error ? "destructive" : "default",
+        title:
+          record.provider === "dry-run"
+            ? t(`Ujumbe ${record.attempted} umehaririwa (majaribio)`, `${record.attempted} rendered (dry run)`)
+            : record.failed > 0
+              ? t(`Ujumbe ${record.accepted} kati ya ${record.attempted} umepokelewa · ${record.failed} umeshindwa`, `${record.accepted} of ${record.attempted} accepted · ${record.failed} failed`)
+              : t(`Ujumbe ${record.accepted} kati ya ${record.attempted} umepokelewa`, `${record.accepted} of ${record.attempted} accepted`),
+        description:
+          record.provider === "dry-run"
+            ? t("Hakuna kinachotoka nje. Weka gateway ya simu au Beem chini ya Mawasiliano ili kutuma halisi.", "Nothing left the school. Configure a phone gateway or Beem in Communications to deliver for real.")
+            : record.error ?? t(`Ukaguzi ${record.auditId.slice(0, 8)}`, `Audit ${record.auditId.slice(0, 8)}`),
+      })
+    } catch {
+      toast({ variant: "destructive", title: t("Hitilafu ya mtandao", "Network error"), description: t("Hakuna kilichotoka nje.", "Nothing left the school.") })
+    } finally {
+      setSmsBusy(null)
     }
   }
 
@@ -306,17 +380,78 @@ export default function AttendancePage() {
         </ChartPanel>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-start">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
           <CloudOff className="h-4 w-4" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">{t("Jinsi tahadhari za kutokuwepo zinavyofanya kazi", "How absence alerts work")}</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {t("Kumweka mwanafunzi kuwa hayupo hurekodiwa mara moja kwenye sajili. Ikiwa webhook ya otomatiki imewashwa kwenye Mipangilio, tukio hutumwa hapo; ikizimwa, hakuna ujumbe unaotumwa. Barua pepe za walezi hutumwa kutoka Mawasiliano.", "Marking a learner absent saves it to the register immediately. If the automation webhook is enabled in Settings, the event is forwarded there; when it is off, no message is sent. Guardian emails are sent from Communications.")}
+            {t("Kumweka mwanafunzi kuwa hayupo hurekodiwa mara moja kwenye sajili. Ikiwa webhook ya otomatiki imewashwa kwenye Mipangilio, tukio hutumwa hapo; ikizimwa, hakuna ujumbe unaotumwa. Barua pepe za walezi hutumwa kutoka Mawasiliano, na arifa za SMS kutoka Chumba cha SMS kilicho huko huko.", "Marking a learner absent saves it to the register immediately. If the automation webhook is enabled in Settings, the event is forwarded there; when it is off, no message is sent. Guardian emails go from Communications, and SMS absence alerts from its SMS room.")}
           </p>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 rounded-lg px-3 text-xs font-medium"
+          disabled={smsBusy !== null || isLoading}
+          onClick={() => void openAbsenceSms()}
+        >
+          {smsBusy ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
+          {t("Arifa za SMS", "SMS alerts")}
+        </Button>
       </div>
+
+      {absencePreview && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-foreground/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setAbsencePreview(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-border/60 bg-background shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
+              <div>
+                <p className="text-[12px] font-semibold text-muted-foreground">
+                  {t("Hakiki", "Preview")} · {absencePreview.recipients} {t("walezi", "guardians")} · {t("kwa", "to")} {absencePreview.to} ·{" "}
+                  {t(`segu ${absencePreview.segments}`, `${absencePreview.segments} segment${absencePreview.segments === 1 ? "" : "s"}`)}
+                </p>
+                <p className="mt-1 text-[14px] font-semibold text-foreground">{absencePreview.title}</p>
+              </div>
+              <button
+                onClick={() => setAbsencePreview(null)}
+                className="grid h-8 w-8 place-items-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label={t("Funga hakiki", "Close preview")}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <pre className="whitespace-pre-wrap rounded-2xl border border-border/60 bg-muted/40 px-4 py-4 font-mono text-[13px] leading-relaxed text-foreground">
+                {absencePreview.text}
+              </pre>
+              <p className="mt-3 text-[12px] font-medium leading-relaxed text-muted-foreground">{absencePreview.note}</p>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border/60 px-5 py-4">
+              <Button variant="outline" size="sm" className="h-9 rounded-full px-4 text-[12px] font-semibold" onClick={() => setAbsencePreview(null)}>
+                {t("Funga", "Close")}
+              </Button>
+              <Button
+                size="sm"
+                disabled={smsBusy !== null}
+                onClick={() => void confirmAbsenceSms()}
+                className="h-9 rounded-full colorful-gradient px-4 text-[12px] font-semibold text-white"
+              >
+                {smsBusy === "send" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
+                {t("Thibitisha kutuma", "Confirm send")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -31,6 +31,7 @@ import { ChartPanel, DeliveryRuns } from "@/components/admin/module-charts";
 import { useToast } from "@/hooks/use-toast";
 import { GuardianEmail } from "@/components/students/guardian-email";
 import { SchoolAnnouncementsBoard } from "@/components/communications/school-announcements";
+import { SmsRoom } from "@/components/communications/sms-room";
 import { useT } from "@/lib/i18n/locale-context";
 
 type Template = {
@@ -220,7 +221,7 @@ export default function CommunicationsPage() {
             {t("Chumba cha barua", "Mail room")}
           </h1>
           <p className="max-w-2xl text-[14px] font-medium leading-relaxed text-muted-foreground">
-            {t("Tuma ujumbe binafsi wa fedha kutoka maelezo yaliyorekodiwa ya wanafunzi. Violezo vya zamani vilivyo chini ni majaribio tu na haviwezi kutumwa.", "Send individual finance messages from recorded learner details. The older bulk templates below are sample previews only and cannot be sent.")}
+            {t("Tuma ujumbe binafsi wa fedha kutoka maelezo yaliyorekodiwa ya wanafunzi. Violezo vya zamani vilivyo chini ni majaribio tu na haviwezi kutumwa, na chumba cha SMS kiko chini ya ukurasa huu.", "Send individual finance messages from recorded learner details. The older bulk templates below are sample previews only and cannot be sent, and the SMS room sits further down this page.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -435,6 +436,8 @@ export default function CommunicationsPage() {
           </div>
         </section>
       )}
+
+      <SmsRoom />
 
       {preview && (
         <div

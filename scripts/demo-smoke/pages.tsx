@@ -29,6 +29,9 @@ import CommunicationsPage from '@/app/dashboard/communications/page';
 import { EMAIL_POLICY, buildAudience, canSendTemplate } from '@/lib/email/audience';
 import { providerStatus } from '@/lib/email/provider';
 import { SCHOOL, TEMPLATE_TITLES } from '@/lib/email/templates';
+import { buildSmsAudience } from '@/lib/sms/audience';
+import { providerStatus as smsProviderStatus } from '@/lib/sms/provider';
+import { SMS_TEMPLATE_IDS } from '@/lib/sms/templates';
 import { ROLE_LABEL } from '@/lib/documents/registry';
 import { formatTZSCompact } from '@/lib/finance-engine';
 import LoginPage from '@/app/login/page';
@@ -122,12 +125,48 @@ const mailRoom = {
   }),
 };
 
+/**
+ * The SMS room below the mail room asks its own route the same question.
+ * Answer it the same way, straight from the libraries, so the section
+ * renders its real cards instead of an error toast.
+ */
+const smsStatus = smsProviderStatus();
+const smsRoom = {
+  provider: smsStatus.provider,
+  endpoint: smsStatus.endpoint ?? null,
+  note: smsStatus.note,
+  limits: smsStatus.limits,
+  testMode: { enabled: false, recipients: [] },
+  role: 'ADMIN',
+  roleLabel: ROLE_LABEL.ADMIN,
+  templates: SMS_TEMPLATE_IDS.map((id) => {
+    const audience = buildSmsAudience(EMAIL_POLICY[id].audience).length;
+    return {
+      id,
+      title: TEMPLATE_TITLES[id],
+      audience: EMAIL_POLICY[id].audience,
+      audienceSize: audience,
+      sendable: Math.min(audience, smsStatus.limits.maxPerSend, smsStatus.limits.dailyRemaining),
+      sample: null,
+      allowed: canSendTemplate('ADMIN', id),
+      reason: EMAIL_POLICY[id].reason,
+      roles: EMAIL_POLICY[id].roles.map((role) => ROLE_LABEL[role]),
+    };
+  }),
+};
+
 const realFetch = globalThis.fetch;
 
 globalThis.fetch = (async (input: any, init?: any) => {
   const url = typeof input === 'string' ? input : input?.url ?? '';
   if (url.includes('/api/notifications/email')) {
     return new Response(JSON.stringify(mailRoom), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+  if (url.includes('/api/notifications/sms')) {
+    return new Response(JSON.stringify(smsRoom), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });

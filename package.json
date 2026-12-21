@@ -58,6 +58,7 @@
     "demo:smoke:route-visibility": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/route-visibility.tsx",
     "demo:smoke:print-themes": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/print-themes.tsx",
     "demo:smoke:attendance-filters": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/attendance-filters.tsx",
+    "demo:smoke:sms-room": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/sms-room.tsx",
     "demo:smoke:theme-sync": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/theme-sync.tsx",
     "demo:smoke:guide": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/guide.ts",
     "demo:smoke:finance-payment": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/finance-payment.ts",
