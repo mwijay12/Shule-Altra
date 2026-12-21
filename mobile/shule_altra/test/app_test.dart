@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Your school,'), findsOneWidget);
+    expect(find.textContaining('Shule yako,'), findsOneWidget);
     await gateway.close();
   });
 
@@ -71,14 +71,14 @@ void main() {
     expect(find.text('Explore with demo account'), findsNothing);
     expect(find.textContaining('Mwalimu'), findsNothing);
     expect(find.textContaining('Nyerere'), findsNothing);
-    expect(find.textContaining('Your school,'), findsOneWidget);
+    expect(find.textContaining('Shule yako,'), findsOneWidget);
 
-    await tapText(tester, 'Next');
-    expect(find.textContaining('Instant PDF print'), findsOneWidget);
+    await tapText(tester, 'Endelea');
+    expect(find.textContaining('Kuchapisha PDF'), findsOneWidget);
 
-    await tapText(tester, 'Next');
-    expect(find.textContaining('Tailored to every'), findsOneWidget);
-    expect(find.text('Sign in to Shule Altra'), findsOneWidget);
+    await tapText(tester, 'Endelea');
+    expect(find.textContaining('Imeundwa kwa kila'), findsOneWidget);
+    expect(find.text('Ingia kwenye Shule Altra'), findsOneWidget);
     expect(find.text('Explore with demo account'), findsNothing);
     await gateway.close();
   });
@@ -89,11 +89,11 @@ void main() {
     await tester.pumpWidget(_app(gateway));
     await tester.pumpAndSettle();
 
-    await tapText(tester, 'Skip');
+    await tapText(tester, 'Ruka');
     expect(find.byType(ShuleGradientAscii), findsOneWidget);
-    expect(find.textContaining('School operations,'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.textContaining('Shughuli za shule,'), findsOneWidget);
+    expect(find.text('Ingia'), findsOneWidget);
+    expect(find.text('Endelea kwa Google'), findsOneWidget);
     expect(find.text('One-tap demo roles'), findsNothing);
     expect(find.text('Administrator · Head Master'), findsNothing);
     await gateway.close();
@@ -110,7 +110,7 @@ void main() {
     // Sign in via real form as Hostel Warden
     await tester.enterText(find.byType(TextField).first, 'warden@shule.pro');
     await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
-    await tapText(tester, 'Sign in');
+    await tapText(tester, 'Ingia');
 
     final dock = find.byType(ShuleGlassDock);
     expect(find.descendant(of: dock, matching: find.text('Hostels')), findsOneWidget);
@@ -166,13 +166,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ShuleGlassDock), findsOneWidget);
-    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
     expect(find.text('150'), findsOneWidget);
 
-    await tapText(tester, 'EN');
-    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
     await tapText(tester, 'SW');
     expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+    await tapText(tester, 'EN');
+    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
 
     // Admin can preview any role right from Home and see the preview banner to exit back to Admin.
     await tapText(tester, 'Bursar');
@@ -180,7 +180,7 @@ void main() {
     expect(find.descendant(of: find.byType(ShuleGlassDock), matching: find.text('Finance')), findsOneWidget);
     await tapText(tester, 'Exit');
     expect(find.text('Admin preview · Bursar'), findsNothing);
-    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
 
     await gateway.close();
   });
@@ -236,39 +236,39 @@ void main() {
     await tapText(tester, 'More');
 
     await tester.scrollUntilVisible(
-      find.text('Dark'),
+      find.text('Giza'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tapText(tester, 'Dark');
+    await tapText(tester, 'Giza');
     final darkTokens = ShuleTokens.of(tester.element(find.byType(ShuleGlassDock)));
     expect(darkTokens.brightness, Brightness.dark);
 
-    await tapText(tester, 'Light');
+    await tapText(tester, 'Mwanga');
     final lightTokens = ShuleTokens.of(tester.element(find.byType(ShuleGlassDock)));
     expect(lightTokens.brightness, Brightness.light);
 
     await tester.scrollUntilVisible(
-      find.text('Notifications'),
+      find.text('Arifa'),
       220,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Arifa'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Food, Kitchen & Suppliers'),
+      find.text('Chakula, Jiko na Wasambazaji'),
       240,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Food, Kitchen & Suppliers'), findsOneWidget);
+    expect(find.text('Chakula, Jiko na Wasambazaji'), findsOneWidget);
     expect(find.text('Shule Guide'), findsNothing);
 
     await tester.scrollUntilVisible(
-      find.text('Sign out'),
+      find.text('Toka'),
       -260,
       scrollable: find.byType(Scrollable).first,
     );
-    await tapText(tester, 'Sign out');
+    await tapText(tester, 'Toka');
     expect(find.byType(ShuleGradientAscii), findsOneWidget);
     await gateway.close();
   });
@@ -283,7 +283,7 @@ void main() {
     await tapText(tester, 'AI');
     expect(find.text('Shule Altra AI'), findsOneWidget);
     await tapText(tester, 'More');
-    expect(find.text('More & Settings'), findsOneWidget);
+    expect(find.text('Zaidi na Mipangilio'), findsOneWidget);
 
     // Back 1 -> returns to AI
     await tester.binding.handlePopRoute();
@@ -293,7 +293,7 @@ void main() {
     // Back 2 -> returns to Home
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+    expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
 
     // Back 3 on Home -> shows exit confirmation instead of closing immediately
     await tester.binding.handlePopRoute();

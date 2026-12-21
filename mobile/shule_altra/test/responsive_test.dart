@@ -45,17 +45,17 @@ void main() {
         );
         await _expectNoOverflow(tester, 'onboarding page 1');
 
-        await _tap(tester, 'Next');
+        await _tap(tester, 'Endelea');
         await _expectNoOverflow(tester, 'onboarding page 2');
-        await _tap(tester, 'Next');
+        await _tap(tester, 'Endelea');
         await _expectNoOverflow(tester, 'onboarding page 3');
 
-        await _tap(tester, 'Sign in to Shule Altra');
+        await _tap(tester, 'Ingia kwenye Shule Altra');
         await _expectNoOverflow(tester, 'staff sign-in');
 
         await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
         await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
-        await _tap(tester, 'Sign in');
+        await _tap(tester, 'Ingia');
         await _expectNoOverflow(tester, 'home');
 
         await _tap(tester, 'Learners');
