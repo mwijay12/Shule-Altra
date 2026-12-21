@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../app/theme_controller.dart';
 import '../data/demo_credentials.dart';
@@ -56,7 +57,11 @@ class _SignInScreenState extends State<SignInScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Enter your official school email and password.');
+      setState(
+        () => _error = ShuleLocaleScope.isSwahiliOf(context)
+            ? 'Weka barua pepe rasmi ya shule na nenosiri lako.'
+            : 'Enter your official school email and password.',
+      );
       return;
     }
 
@@ -93,8 +98,9 @@ class _SignInScreenState extends State<SignInScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error =
-            'Invalid school email or password. Check your credentials and try again.';
+        _error = ShuleLocaleScope.isSwahiliOf(context)
+            ? 'Barua pepe au nenosiri sahihi. Angalia taarifa zako kisha jaribu tena.'
+            : 'Invalid school email or password. Check your credentials and try again.';
       });
       return;
     }
@@ -105,7 +111,10 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!widget.session.signedIn) {
       setState(() {
         _busy = false;
-        _error = widget.session.failure ?? 'Could not sign in with those credentials.';
+        _error = widget.session.failure ??
+            (ShuleLocaleScope.isSwahiliOf(context)
+                ? 'Imeshindikana kuingia kwa taarifa hizi.'
+                : 'Could not sign in with those credentials.');
       });
       return;
     }
@@ -124,8 +133,9 @@ class _SignInScreenState extends State<SignInScreen> {
     HapticFeedback.lightImpact();
     if (widget.session.acceptsDemoCredential) {
       setState(
-        () => _error =
-            'Google sign-in requires a live Firebase school configuration.',
+        () => _error = ShuleLocaleScope.isSwahiliOf(context)
+            ? 'Kuingia kwa Google kunahitaji usanidi halisi wa Firebase wa shule.'
+            : 'Google sign-in requires a live Firebase school configuration.',
       );
       return;
     }
@@ -164,6 +174,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
     final screenH = MediaQuery.sizeOf(context).height;
     final heroHeight = (screenH * 0.42).clamp(250.0, 390.0);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -236,7 +247,7 @@ class _SignInScreenState extends State<SignInScreen> {
                             ),
                             if (widget.onBack != null)
                               IconButton(
-                                tooltip: 'Back',
+                                tooltip: sw ? 'Rudi' : 'Back',
                                 onPressed: widget.onBack,
                                 icon: const Icon(
                                   Icons.close_rounded,
@@ -248,11 +259,13 @@ class _SignInScreenState extends State<SignInScreen> {
                         SizedBox(height: (heroHeight - 135).clamp(100.0, 230.0)),
 
                         // Bold editorial typography below the horizon fade
-                        const Rise(
+                        Rise(
                           offsetY: 14,
                           child: Text(
-                            'School operations,\ntyped in clarity.',
-                            style: TextStyle(
+                            sw
+                                ? 'Shughuli za shule,\nzikieleweka kirahisi.'
+                                : 'School operations,\ntyped in clarity.',
+                            style: const TextStyle(
                               fontFamily: 'Outfit',
                               color: inkWhite,
                               fontSize: 33,
@@ -263,12 +276,14 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                         ),
                         const SizedBox(height: Space.md),
-                        const Rise(
+                        Rise(
                           delay: Duration(milliseconds: 55),
                           offsetY: 12,
                           child: Text(
-                            'Sign in with your verified staff account to access attendance, finance, NECTA analytics, and AI tools.',
-                            style: TextStyle(
+                            sw
+                                ? 'Ingia kwenye akaunti rasmi ya wafanyakazi ili kufikia mahudhurio, fedha, uchambuzi wa NECTA, na zana za AI.'
+                                : 'Sign in with your verified staff account to access attendance, finance, NECTA analytics, and AI tools.',
+                            style: const TextStyle(
                               fontFamily: 'PlusJakartaSans',
                               color: inkMuted,
                               fontSize: 14.5,
@@ -297,7 +312,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                   fontWeight: FontWeight.w500,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: 'Official school email',
+                                  hintText: sw
+                                      ? 'Barua pepe rasmi ya shule'
+                                      : 'Official school email',
                                   hintStyle: const TextStyle(color: inkMuted),
                                   prefixIcon: const Icon(
                                     Icons.mail_outline_rounded,
@@ -340,7 +357,7 @@ class _SignInScreenState extends State<SignInScreen> {
                                   fontWeight: FontWeight.w500,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: 'Password',
+                                  hintText: sw ? 'Nenosiri' : 'Password',
                                   hintStyle: const TextStyle(color: inkMuted),
                                   prefixIcon: const Icon(
                                     Icons.lock_outline_rounded,
@@ -349,8 +366,8 @@ class _SignInScreenState extends State<SignInScreen> {
                                   ),
                                   suffixIcon: IconButton(
                                     tooltip: _obscure
-                                        ? 'Show password'
-                                        : 'Hide password',
+                                        ? (sw ? 'Onyesha nenosiri' : 'Show password')
+                                        : (sw ? 'Ficha nenosiri' : 'Hide password'),
                                     onPressed: () =>
                                         setState(() => _obscure = !_obscure),
                                     icon: Icon(
@@ -450,20 +467,20 @@ class _SignInScreenState extends State<SignInScreen> {
                                         color: obsidian,
                                       ),
                                     )
-                                  : const Row(
+                                  : Row(
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          'Sign in',
-                                          style: TextStyle(
+                                          sw ? 'Ingia' : 'Sign in',
+                                          style: const TextStyle(
                                             fontFamily: 'PlusJakartaSans',
                                             fontSize: 15.5,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        SizedBox(width: 6),
-                                        Icon(
+                                        const SizedBox(width: 6),
+                                        const Icon(
                                           Icons.chevron_right_rounded,
                                           size: 20,
                                         ),
@@ -496,9 +513,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                 Icons.g_mobiledata_rounded,
                                 size: 24,
                               ),
-                              label: const Text(
-                                'Continue with Google',
-                                style: TextStyle(
+                              label: Text(
+                                sw ? 'Endelea kwa Google' : 'Continue with Google',
+                                style: const TextStyle(
                                   fontFamily: 'PlusJakartaSans',
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w600,

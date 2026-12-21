@@ -22,6 +22,17 @@ import 'campus_care.dart';
 import 'modules.dart';
 import 'reports.dart';
 
+String _permLabel(String status, bool sw) {
+  if (!sw) return status;
+  return switch (status) {
+    'Allowed' => 'Ruhusiwa',
+    'Open Settings' => 'Fungua Mipangilio',
+    'Not enabled' => 'Haijawashwa',
+    'Ready on Android' => 'Tayari kwenye Android',
+    _ => status,
+  };
+}
+
 class MoreScreen extends StatefulWidget {
   const MoreScreen({
     super.key,
@@ -62,21 +73,33 @@ class _MoreScreenState extends State<MoreScreen> {
     final status = await ShuleMediaService.requestNotifications();
     await _refreshPermissions();
     if (!mounted) return;
-    setState(() => _deviceFeedback = 'Notifications permission: $status');
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
+    setState(
+      () => _deviceFeedback = sw
+          ? 'Ruhusa ya arifa: ${_permLabel(status, sw)}'
+          : 'Notifications permission: ${_permLabel(status, sw)}',
+    );
   }
 
   Future<void> _sendTestAlert() async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     await ShuleMediaService.requestNotifications();
     final sent = await ShuleNotificationService.sendAlert(
-      title: 'Shule Altra Notification Test',
-      body: '${SchoolProfile.schoolName} alerts are active on this phone.',
+      title: sw ? 'Jaribio la Arifa za Shule Altra' : 'Shule Altra Notification Test',
+      body: sw
+          ? 'Arifa za ${SchoolProfile.schoolName} zimewashwa kwenye simu hii.'
+          : '${SchoolProfile.schoolName} alerts are active on this phone.',
     );
     await _refreshPermissions();
     if (!mounted) return;
     setState(
       () => _deviceFeedback = sent
-          ? 'Test school notification sent to your status bar.'
-          : 'Notification queued (native status-bar banners appear on Android phones).',
+          ? (sw
+              ? 'Arifa ya majaribio ya shule imefika kwenye upau wa hali.'
+              : 'Test school notification sent to your status bar.')
+          : (sw
+              ? 'Arifa imepangwa (bango la hali huonekana kwenye simu za Android).'
+              : 'Notification queued (native status-bar banners appear on Android phones).'),
     );
   }
 
@@ -84,14 +107,24 @@ class _MoreScreenState extends State<MoreScreen> {
     final status = await ShuleMediaService.requestPhotos();
     await _refreshPermissions();
     if (!mounted) return;
-    setState(() => _deviceFeedback = 'Gallery & Photos permission: $status');
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
+    setState(
+      () => _deviceFeedback = sw
+          ? 'Ruhusa ya Gallery na Picha: ${_permLabel(status, sw)}'
+          : 'Gallery & Photos permission: ${_permLabel(status, sw)}',
+    );
   }
 
   Future<void> _requestCameraPerm() async {
     final status = await ShuleMediaService.requestCamera();
     await _refreshPermissions();
     if (!mounted) return;
-    setState(() => _deviceFeedback = 'Camera permission: $status');
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
+    setState(
+      () => _deviceFeedback = sw
+          ? 'Ruhusa ya Kamera: ${_permLabel(status, sw)}'
+          : 'Camera permission: ${_permLabel(status, sw)}',
+    );
   }
 
   void _push(Widget screen) {
@@ -100,6 +133,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
   void _openChangePasswordSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final passCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     final gw = widget.session.gateway;
@@ -126,25 +160,34 @@ class _MoreScreenState extends State<MoreScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Account Password & Security', style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
-                'Change your initial staff password or send a password setup/reset link to ${widget.workspace.activeStaff.email}.',
+                sw ? 'Nenosiri na Usalama wa Akaunti' : 'Account Password & Security',
+                style: Theme.of(ctx).textTheme.headlineSmall,
+              ),
+              Text(
+                sw
+                    ? 'Badilisha nenosiri lako la kwanza la mfanyakazi au tuma kiungo cha kusawazisha kwa ${widget.workspace.activeStaff.email}.'
+                    : 'Change your initial staff password or send a password setup/reset link to ${widget.workspace.activeStaff.email}.',
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.md),
               TextField(
                 controller: passCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New Password (min 6 characters)',
+                decoration: InputDecoration(
+                  labelText: sw
+                      ? 'Nenosiri Jipya (herufi 6+)'
+                      : 'New Password (min 6 characters)',
                 ),
               ),
               const SizedBox(height: Space.sm),
               TextField(
                 controller: confirmCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm New Password',
+                decoration: InputDecoration(
+                  labelText: sw
+                      ? 'Thibitisha Nenosiri Jipya'
+                      : 'Confirm New Password',
                 ),
               ),
               const SizedBox(height: Space.md),
@@ -154,7 +197,13 @@ class _MoreScreenState extends State<MoreScreen> {
                   final p2 = confirmCtrl.text.trim();
                   if (p1.length < 6 || p1 != p2) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Passwords must match and be at least 6 characters.')),
+                      SnackBar(
+                        content: Text(
+                          sw
+                              ? 'Nenosiri lazima zilingane na angalau herufi 6.'
+                              : 'Passwords must match and be at least 6 characters.',
+                        ),
+                      ),
                     );
                     return;
                   }
@@ -164,7 +213,11 @@ class _MoreScreenState extends State<MoreScreen> {
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Password updated cleanly!')),
+                        SnackBar(
+                          content: Text(
+                            sw ? 'Nenosiri umesasishwa!' : 'Password updated cleanly!',
+                          ),
+                        ),
                       );
                     } catch (e) {
                       if (!ctx.mounted) return;
@@ -175,14 +228,18 @@ class _MoreScreenState extends State<MoreScreen> {
                   } else {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Demo mode active — password updates apply on live Firebase accounts.'),
+                      SnackBar(
+                        content: Text(
+                          sw
+                              ? 'Hali ya demo inawaka — masasisho ya nenosiri hutumika kwenye akaunti halisi za Firebase.'
+                              : 'Demo mode active — password updates apply on live Firebase accounts.',
+                        ),
                       ),
                     );
                   }
                 },
                 icon: const Icon(Icons.lock_reset_rounded, size: 18),
-                label: const Text('Update Password'),
+                label: Text(sw ? 'Sasisha Nenosiri' : 'Update Password'),
               ),
               const SizedBox(height: Space.xs),
               OutlinedButton.icon(
@@ -194,7 +251,13 @@ class _MoreScreenState extends State<MoreScreen> {
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Password setup/reset email sent to $email.')),
+                        SnackBar(
+                          content: Text(
+                            sw
+                                ? 'Barua pepe ya kusawazisha nenosiri imetumwa kwa $email.'
+                                : 'Password setup/reset email sent to $email.',
+                          ),
+                        ),
                       );
                     } catch (e) {
                       if (!ctx.mounted) return;
@@ -205,12 +268,22 @@ class _MoreScreenState extends State<MoreScreen> {
                   } else {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Reset link ready for live account ($email).')),
+                      SnackBar(
+                        content: Text(
+                          sw
+                              ? 'Kiungo cha kusawazisha kiko tayari kwa akaunti halisi ($email).'
+                              : 'Reset link ready for live account ($email).',
+                        ),
+                      ),
                     );
                   }
                 },
                 icon: const Icon(Icons.mark_email_read_outlined, size: 18),
-                label: const Text('Send Password Setup / Reset Email'),
+                label: Text(
+                  sw
+                      ? 'Tuma Barua ya Kusawazisha Nenosiri'
+                      : 'Send Password Setup / Reset Email',
+                ),
               ),
             ],
           ),
@@ -221,6 +294,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
   void _openPitchStudioSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final id = widget.workspace.identity;
     final nameCtrl = TextEditingController(text: id.shortName);
     final mottoCtrl = TextEditingController(text: id.motto);
@@ -263,9 +337,16 @@ class _MoreScreenState extends State<MoreScreen> {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('5-Min White-Label Pitch Studio', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Preview any school name AND logo on this phone and on printed PDF Report Cards & Fee Receipts (local session only — zero database edits).',
+                  sw
+                      ? 'Studio ya Chapa ya Dakika 5'
+                      : '5-Min White-Label Pitch Studio',
+                  style: Theme.of(ctx).textTheme.headlineSmall,
+                ),
+                Text(
+                  sw
+                      ? 'Hakiki jina na nembo yoyote ya shule kwenye simu hii na kwenye PDF zilizochapishwa (kwa kikao hiki pekee — hakubadilishaji database).'
+                      : 'Preview any school name AND logo on this phone and on printed PDF Report Cards & Fee Receipts (local session only — zero database edits).',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -297,7 +378,11 @@ class _MoreScreenState extends State<MoreScreen> {
                         },
                         icon: const Icon(Icons.image_outlined, size: 18),
                         label: Text(
-                          pickedLogo != null ? 'Change School Logo' : 'Pick School Logo (Gallery)',
+                          pickedLogo != null
+                              ? (sw ? 'Badilisha Nembo ya Shule' : 'Change School Logo')
+                              : (sw
+                                  ? 'Chagua Nembo ya Shule (Gallery)'
+                                  : 'Pick School Logo (Gallery)'),
                         ),
                       ),
                     ),
@@ -306,15 +391,19 @@ class _MoreScreenState extends State<MoreScreen> {
                 const SizedBox(height: Space.md),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'School Name',
-                    hintText: 'e.g. St. Francis Secondary School',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Jina la Shule' : 'School Name',
+                    hintText: sw
+                        ? 'mf. Shule ya Sekondari ya Mtakatifu Franciska'
+                        : 'e.g. St. Francis Secondary School',
                   ),
                 ),
                 const SizedBox(height: Space.sm),
                 TextField(
                   controller: mottoCtrl,
-                  decoration: const InputDecoration(labelText: 'School Motto'),
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Motto ya Shule' : 'School Motto',
+                  ),
                 ),
                 const SizedBox(height: Space.sm),
                 Row(
@@ -322,14 +411,18 @@ class _MoreScreenState extends State<MoreScreen> {
                     Expanded(
                       child: TextField(
                         controller: districtCtrl,
-                        decoration: const InputDecoration(labelText: 'District'),
+                        decoration: InputDecoration(
+                          labelText: sw ? 'Wilaya' : 'District',
+                        ),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: TextField(
                         controller: regionCtrl,
-                        decoration: const InputDecoration(labelText: 'Region'),
+                        decoration: InputDecoration(
+                          labelText: sw ? 'Mkoa' : 'Region',
+                        ),
                       ),
                     ),
                   ],
@@ -337,7 +430,11 @@ class _MoreScreenState extends State<MoreScreen> {
                 const SizedBox(height: Space.sm),
                 TextField(
                   controller: centerCtrl,
-                  decoration: const InputDecoration(labelText: 'NECTA Center / Reg ID'),
+                  decoration: InputDecoration(
+                    labelText: sw
+                        ? 'Kituo cha NECTA / ID ya Usajili'
+                        : 'NECTA Center / Reg ID',
+                  ),
                 ),
                 const SizedBox(height: Space.md),
                 Wrap(
@@ -358,13 +455,17 @@ class _MoreScreenState extends State<MoreScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Applied "${nameCtrl.text.trim()}" & logo to App + Printed PDFs.',
+                              sw
+                                  ? 'Imewekwa "${nameCtrl.text.trim()}" na nembo kwenye App + PDF zilizochapishwa.'
+                                  : 'Applied "${nameCtrl.text.trim()}" & logo to App + Printed PDFs.',
                             ),
                           ),
                         );
                       },
                       icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                      label: const Text('Apply Name & Logo'),
+                      label: Text(
+                        sw ? 'Weka Jina na Nembo' : 'Apply Name & Logo',
+                      ),
                     ),
                     if (widget.workspace.isPitchCustomized)
                       OutlinedButton(
@@ -372,7 +473,9 @@ class _MoreScreenState extends State<MoreScreen> {
                           widget.workspace.resetPitchIdentity();
                           Navigator.pop(ctx);
                         },
-                        child: const Text('Reset to Shule Altra'),
+                        child: Text(
+                          sw ? 'Rudia Shule Altra' : 'Reset to Shule Altra',
+                        ),
                       ),
                   ],
                 ),
@@ -391,16 +494,19 @@ class _MoreScreenState extends State<MoreScreen> {
       builder: (context, _) {
         final staff = widget.workspace.activeStaff;
         final currentMode = widget.themeController.mode;
+        final sw = ShuleLocaleScope.isSwahiliOf(context);
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             Text(
-              'More & Settings',
+              sw ? 'Zaidi na Mipangilio' : 'More & Settings',
               style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
             ),
             Text(
-              '${widget.workspace.identity.shortName} · Full website parity',
+              sw
+                  ? '${widget.workspace.identity.shortName} · Sawa na tovuti kamili'
+                  : '${widget.workspace.identity.shortName} · Full website parity',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: Space.lg),
@@ -437,15 +543,19 @@ class _MoreScreenState extends State<MoreScreen> {
                         Expanded(
                           child: Text(
                             widget.workspace.isLive
-                                ? 'Admin role preview (live data stays active)'
-                                : 'Switch staff role (adapts bottom bar)',
+                                ? (sw
+                                    ? 'Hakiki wadhifa wa msimamizi (data halisi inaendelea)'
+                                    : 'Admin role preview (live data stays active)')
+                                : (sw
+                                    ? 'Badilisha wadhifa wa mfanyakazi (menyu chini hubadilika)'
+                                    : 'Switch staff role (adapts bottom bar)'),
                             style: Theme.of(context).textTheme.labelMedium,
                           ),
                         ),
                         if (widget.workspace.isPreviewingRole)
                           TextButton(
                             onPressed: widget.workspace.resetRolePreview,
-                            child: const Text('Back to Admin'),
+                            child: Text(sw ? 'Rudi ku Msimamizi' : 'Back to Admin'),
                           ),
                       ],
                     ),
@@ -463,7 +573,9 @@ class _MoreScreenState extends State<MoreScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Viewing as ${role.label} — bottom navigation updated for ${role.department}.',
+                                    sw
+                                        ? 'Unaona kama ${role.label} — menyu chini imesasishwa kwa ${role.department}.'
+                                        : 'Viewing as ${role.label} — bottom navigation updated for ${role.department}.',
                                   ),
                                 ),
                               );
@@ -474,7 +586,9 @@ class _MoreScreenState extends State<MoreScreen> {
                   ] else ...[
                     const SizedBox(height: Space.sm),
                     Text(
-                      'Live role: ${staff.role} · ${widget.workspace.identity.name}',
+                      sw
+                          ? 'Wadhifa halisi: ${staff.role} · ${widget.workspace.identity.name}'
+                          : 'Live role: ${staff.role} · ${widget.workspace.identity.name}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -486,12 +600,14 @@ class _MoreScreenState extends State<MoreScreen> {
                       OutlinedButton.icon(
                         onPressed: () => _openChangePasswordSheet(context),
                         icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                        label: const Text('Password & Security'),
+                        label: Text(
+                          sw ? 'Nenosiri na Usalama' : 'Password & Security',
+                        ),
                       ),
                       OutlinedButton.icon(
                         onPressed: widget.onSignOut,
                         icon: const Icon(Icons.logout_rounded, size: 18),
-                        label: const Text('Sign out'),
+                        label: Text(sw ? 'Toka' : 'Sign out'),
                       ),
                     ],
                   ),
@@ -500,9 +616,11 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             if (widget.workspace.canPreviewRoles) ...[
               const SizedBox(height: Space.lg),
-              const SectionHead(
-                title: 'Altraware Pitch Studio',
-                trailing: '5-Min Demo',
+              SectionHead(
+                title: sw
+                    ? 'Studio ya Chapa ya Altraware'
+                    : 'Altraware Pitch Studio',
+                trailing: sw ? 'Demo ya Dakika 5' : '5-Min Demo',
               ),
               const SizedBox(height: Space.sm),
               ShuleArtSurface(
@@ -520,12 +638,18 @@ class _MoreScreenState extends State<MoreScreen> {
                           children: [
                             Text(
                               widget.workspace.isPitchCustomized
-                                  ? 'Pitching: ${widget.workspace.identity.shortName}'
-                                  : 'White-Label School Branding',
+                                  ? (sw
+                                      ? 'Inaonyesha: ${widget.workspace.identity.shortName}'
+                                      : 'Pitching: ${widget.workspace.identity.shortName}')
+                                  : (sw
+                                      ? 'Chapa ya Shule ya White-Label'
+                                      : 'White-Label School Branding'),
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             Text(
-                              'Swap school name, logo & NECTA center on phone + printed PDFs locally without touching live data.',
+                              sw
+                                  ? 'Badilisha jina la shule, nembo na kituo cha NECTA kwenye simu + PDF bila kugusa data halisi.'
+                                  : 'Swap school name, logo & NECTA center on phone + printed PDFs locally without touching live data.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -553,14 +677,22 @@ class _MoreScreenState extends State<MoreScreen> {
                         children: [
                           Text(
                             widget.workspace.demoModulesEnabled
-                                ? 'Showcase Demo Data: Active'
-                                : 'Showcase Demo Data: Wiped (Clean Client)',
+                                ? (sw
+                                    ? 'Data ya Onyesho: Inawaka'
+                                    : 'Showcase Demo Data: Active')
+                                : (sw
+                                    ? 'Data ya Onyesho: Imefutwa (Mteja Safi)'
+                                    : 'Showcase Demo Data: Wiped (Clean Client)'),
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                           Text(
                             widget.workspace.demoModulesEnabled
-                                ? 'Food, Fuel, Menu, Suppliers, TIE Books, Facilities & Sick Bay are pre-populated for demos.'
-                                : 'Operational demo data wiped cleanly for real school onboarding.',
+                                ? (sw
+                                    ? 'Chakula, mafuta, menyu, wasambazaji, vitabu vya TIE, miundombinu na zahanati zimewekwa tayari kwa maonyesho.'
+                                    : 'Food, Fuel, Menu, Suppliers, TIE Books, Facilities & Sick Bay are pre-populated for demos.')
+                                : (sw
+                                    ? 'Data ya kazi ya demo imefutwa kwa usajili halisi wa shule.'
+                                    : 'Operational demo data wiped cleanly for real school onboarding.'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -572,34 +704,51 @@ class _MoreScreenState extends State<MoreScreen> {
                         if (widget.workspace.demoModulesEnabled) {
                           widget.workspace.wipeOperationalDemoData();
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Wiped operational demo data (clean client slate).'),
+                            SnackBar(
+                              content: Text(
+                                sw
+                                    ? 'Data ya kazi ya demo imefutwa (mteja safi).'
+                                    : 'Wiped operational demo data (clean client slate).',
+                              ),
                             ),
                           );
                         } else {
                           widget.workspace.restoreOperationalDemoData();
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Restored realistic Tanzanian demo data across all modules.'),
+                            SnackBar(
+                              content: Text(
+                                sw
+                                    ? 'Data halisi ya Tanzania imerudishwa kwenye moduli zote.'
+                                    : 'Restored realistic Tanzanian demo data across all modules.',
+                              ),
                             ),
                           );
                         }
                       },
-                      child: Text(widget.workspace.demoModulesEnabled ? 'Wipe' : 'Enable'),
+                      child: Text(
+                        widget.workspace.demoModulesEnabled
+                            ? (sw ? 'Futa' : 'Wipe')
+                            : (sw ? 'Washa' : 'Enable'),
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
             const SizedBox(height: Space.xl),
-            const SectionHead(title: 'Appearance', trailing: 'Adapts to phone'),
+            SectionHead(
+              title: sw ? 'Mwonekano' : 'Appearance',
+              trailing: sw ? 'Inafaa na simu' : 'Adapts to phone',
+            ),
             const SizedBox(height: Space.sm),
             ShuleGlassCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Light theme is enabled by default for crisp readability. Switch to Dark or Auto (Phone) anytime.',
+                    sw
+                        ? 'Mandhari ya mwanga imewashwa kwa msingi ili kusomeka vizuri. Badilisha kuwa Giza au Otomatiki (Simu) wakati wowote.'
+                        : 'Light theme is enabled by default for crisp readability. Switch to Dark or Auto (Phone) anytime.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.md),
@@ -608,17 +757,17 @@ class _MoreScreenState extends State<MoreScreen> {
                     runSpacing: Space.sm,
                     children: [
                       ChoicePill(
-                        label: 'Light',
+                        label: sw ? 'Mwanga' : 'Light',
                         selected: currentMode == ThemeMode.light,
                         onSelected: () => widget.themeController.setMode(ThemeMode.light),
                       ),
                       ChoicePill(
-                        label: 'Dark',
+                        label: sw ? 'Giza' : 'Dark',
                         selected: currentMode == ThemeMode.dark,
                         onSelected: () => widget.themeController.setMode(ThemeMode.dark),
                       ),
                       ChoicePill(
-                        label: 'Auto (Phone)',
+                        label: sw ? 'Otomatiki (Simu)' : 'Auto (Phone)',
                         selected: currentMode == ThemeMode.system,
                         onSelected: () => widget.themeController.setMode(ThemeMode.system),
                       ),
@@ -629,7 +778,10 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             if (ShuleLocaleScope.maybeOf(context) != null) ...[
               const SizedBox(height: Space.xl),
-              const SectionHead(title: 'Language', trailing: 'EN / SW'),
+              SectionHead(
+                title: sw ? 'Lugha' : 'Language',
+                trailing: 'EN / SW',
+              ),
               const SizedBox(height: Space.sm),
               Builder(
                 builder: (context) {
@@ -639,7 +791,9 @@ class _MoreScreenState extends State<MoreScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Choose a single interface language across the mobile workspace.',
+                          sw
+                              ? 'Chagua lugha moja ya kiolesura kwenye sehemu nzima ya simu.'
+                              : 'Choose a single interface language across the mobile workspace.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: Space.md),
@@ -666,53 +820,67 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
             ],
             const SizedBox(height: Space.xl),
-            const SectionHead(title: 'Device permissions', trailing: 'Android ready'),
+            SectionHead(
+              title: sw ? 'Ruhusa za Kifaa' : 'Device permissions',
+              trailing: sw ? 'Tayari kwa Android' : 'Android ready',
+            ),
             const SizedBox(height: Space.sm),
             if (_deviceFeedback != null) ...[
               Notice(
                 tone: NoticeTone.done,
-                title: 'Device capability',
+                title: sw ? 'Uwezo wa kifaa' : 'Device capability',
                 body: _deviceFeedback!,
               ),
               const SizedBox(height: Space.sm),
             ],
             _PermissionRow(
               icon: Icons.notifications_active_outlined,
-              title: 'Notifications',
-              subtitle: 'School notices, attendance reminders & fee alerts',
+              title: sw ? 'Arifa' : 'Notifications',
+              subtitle: sw
+                  ? 'Taarifa za shule, vikumbusho vya mahudhurio na tahadhari za ada'
+                  : 'School notices, attendance reminders & fee alerts',
               status: _perms.notifications,
               onAllow: _requestNotificationPerm,
-              extraActionLabel: 'Test alert',
+              extraActionLabel: sw ? 'Jaribu arifa' : 'Test alert',
               onExtraAction: _sendTestAlert,
             ),
             const SizedBox(height: Space.sm),
             _PermissionRow(
               icon: Icons.photo_library_outlined,
-              title: 'Gallery & Photos',
-              subtitle: 'Pick learner passport photos from phone gallery',
+              title: sw ? 'Gallery na Picha' : 'Gallery & Photos',
+              subtitle: sw
+                  ? 'Chagua picha za wanafunzi kutoka gallery ya simu'
+                  : 'Pick learner passport photos from phone gallery',
               status: _perms.photos,
               onAllow: _requestGalleryPerm,
             ),
             const SizedBox(height: Space.sm),
             _PermissionRow(
               icon: Icons.photo_camera_outlined,
-              title: 'Camera',
-              subtitle: 'Capture student ID photos on campus',
+              title: sw ? 'Kamera' : 'Camera',
+              subtitle: sw
+                  ? 'Piga picha za kitambulisho shuleni'
+                  : 'Capture student ID photos on campus',
               status: _perms.camera,
               onAllow: _requestCameraPerm,
             ),
             const SizedBox(height: Space.xl),
             SectionHead(
-              title: 'School modules',
-              trailing: '${staff.label} access',
+              title: sw ? 'Moduli za shule' : 'School modules',
+              trailing: sw
+                  ? 'Ruhusiwa kwa ${staff.label}'
+                  : '${staff.label} access',
             ),
             const SizedBox(height: Space.sm),
             if (widget.workspace.access.canManageStaff) ...[
               _ModuleRow(
                 icon: Icons.admin_panel_settings_rounded,
-                title: 'Staff & Access Management',
-                subtitle:
-                    '${widget.workspace.activeStaffCount} active of ${widget.workspace.staffRoster.length} staff · roles, hostels & routes',
+                title: sw
+                    ? 'Usimamizi wa Wafanyakazi na Ruhusa'
+                    : 'Staff & Access Management',
+                subtitle: sw
+                    ? 'Hai ${widget.workspace.activeStaffCount} kati ya ${widget.workspace.staffRoster.length} · wadhifa, bweni na njia'
+                    : '${widget.workspace.activeStaffCount} active of ${widget.workspace.staffRoster.length} staff · roles, hostels & routes',
                 onTap: () => _push(CampusScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -721,11 +889,13 @@ class _MoreScreenState extends State<MoreScreen> {
               _ModuleRow(
                 icon: Icons.domain_rounded,
                 title: widget.workspace.access.canViewHostels
-                    ? 'Boarding Hostels'
-                    : 'Transport Routes',
+                    ? (sw ? 'Bweni la Wanafunzi' : 'Boarding Hostels')
+                    : (sw ? 'Njia za Usafiri' : 'Transport Routes'),
                 subtitle: widget.workspace.access.canViewHostels
-                    ? '5 boarding wings · live occupancy'
-                    : '5 school bus routes · drivers & riders',
+                    ? (sw ? 'Mabweni 5 · uwezo halisi' : '5 boarding wings · live occupancy')
+                    : (sw
+                        ? 'Njia 5 za basi · madereva na abiria'
+                        : '5 school bus routes · drivers & riders'),
                 onTap: () => _push(CampusScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -733,8 +903,12 @@ class _MoreScreenState extends State<MoreScreen> {
             if (widget.workspace.access.canViewAnalytics) ...[
               _ModuleRow(
                 icon: Icons.analytics_outlined,
-                title: 'Role Analytics & Forecasts',
-                subtitle: 'Live metrics tailored to ${staff.label}',
+                title: sw
+                    ? 'Uchambuzi na Makadirio kwa Wadhifa'
+                    : 'Role Analytics & Forecasts',
+                subtitle: sw
+                    ? 'Takwimu halisi kwa ${staff.label}'
+                    : 'Live metrics tailored to ${staff.label}',
                 onTap: () => _push(AnalyticsScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -742,8 +916,10 @@ class _MoreScreenState extends State<MoreScreen> {
             if (widget.workspace.access.canBroadcast) ...[
               _ModuleRow(
                 icon: Icons.campaign_outlined,
-                title: 'Communications',
-                subtitle: 'Guardian & staff notices with live notifications',
+                title: sw ? 'Mawasiliano' : 'Communications',
+                subtitle: sw
+                    ? 'Taarifa za walezi na wafanyakazi kwa arifa halisi'
+                    : 'Guardian & staff notices with live notifications',
                 onTap: () => _push(CommunicationsScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -751,8 +927,12 @@ class _MoreScreenState extends State<MoreScreen> {
             if (widget.workspace.access.canViewCanteen) ...[
               _ModuleRow(
                 icon: Icons.soup_kitchen_rounded,
-                title: 'Food, Kitchen & Suppliers',
-                subtitle: 'Dry store rations, weekly menu, gas/mkaa, suppliers & audit PDF',
+                title: sw
+                    ? 'Chakula, Jiko na Wasambazaji'
+                    : 'Food, Kitchen & Suppliers',
+                subtitle: sw
+                    ? 'Ration za ghala, menyu ya wiki, gesi/mkaa, wasambazaji na PDF ya ukaguzi'
+                    : 'Dry store rations, weekly menu, gas/mkaa, suppliers & audit PDF',
                 onTap: () => _push(CanteenScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -760,9 +940,12 @@ class _MoreScreenState extends State<MoreScreen> {
             if (widget.workspace.access.canViewInventory) ...[
               _ModuleRow(
                 icon: Icons.build_circle_outlined,
-                title: 'Facilities & Maintenance',
-                subtitle:
-                    '${widget.workspace.facilities.length} rooms & labs · ${widget.workspace.openMaintenanceCount} open faults · ${widget.workspace.assets.length} assets',
+                title: sw
+                    ? 'Miundombinu na Matengenezo'
+                    : 'Facilities & Maintenance',
+                subtitle: sw
+                    ? 'Vyumba na maabara ${widget.workspace.facilities.length} · hitilafu ${widget.workspace.openMaintenanceCount} · vifaa ${widget.workspace.assets.length}'
+                    : '${widget.workspace.facilities.length} rooms & labs · ${widget.workspace.openMaintenanceCount} open faults · ${widget.workspace.assets.length} assets',
                 onTap: () => _push(InventoryScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
@@ -771,25 +954,32 @@ class _MoreScreenState extends State<MoreScreen> {
                 widget.workspace.access.canViewAcademics) ...[
               _ModuleRow(
                 icon: Icons.local_hospital_outlined,
-                title: 'Sick Bay & Gate Pass',
-                subtitle:
-                    'Zahanati (${widget.workspace.activeSickBayCount} resting) · Exeat (${widget.workspace.activeGateOutCount} checked out)',
+                title: sw
+                    ? 'Zahanati na Tiketi ya Lango'
+                    : 'Sick Bay & Gate Pass',
+                subtitle: sw
+                    ? 'Zahanati (${widget.workspace.activeSickBayCount} wapumziko) · Kutoka (${widget.workspace.activeGateOutCount})'
+                    : 'Zahanati (${widget.workspace.activeSickBayCount} resting) · Exeat (${widget.workspace.activeGateOutCount} checked out)',
                 onTap: () => _push(CampusCareScreen(workspace: widget.workspace)),
               ),
               const SizedBox(height: Space.sm),
             ],
             _ModuleRow(
               icon: Icons.print_rounded,
-              title: 'Printing & Official PDFs',
-              subtitle: 'Website-exact vector PDFs scoped to your role',
+              title: sw ? 'Kuchapisha na PDF Rasmi' : 'Printing & Official PDFs',
+              subtitle: sw
+                  ? 'PDF za vector sawa na tovuti kwa wadhifa wako'
+                  : 'Website-exact vector PDFs scoped to your role',
               onTap: () => _push(ReportsScreen(workspace: widget.workspace)),
             ),
             if (widget.workspace.access.canViewAudit) ...[
               const SizedBox(height: Space.sm),
               _ModuleRow(
                 icon: Icons.history_rounded,
-                title: 'Audit Trail',
-                subtitle: '${widget.workspace.auditTrail.length} logged institutional actions',
+                title: sw ? 'Ukaguzi wa Kumbukumbu' : 'Audit Trail',
+                subtitle: sw
+                    ? 'Matukio ${widget.workspace.auditTrail.length} yameandikwa'
+                    : '${widget.workspace.auditTrail.length} logged institutional actions',
                 onTap: () => _push(AuditTrailScreen(workspace: widget.workspace)),
               ),
             ],
@@ -797,8 +987,10 @@ class _MoreScreenState extends State<MoreScreen> {
               const SizedBox(height: Space.sm),
               _ModuleRow(
                 icon: Icons.slideshow_rounded,
-                title: 'Replay welcome tour',
-                subtitle: 'View the Shule Altra onboarding screens again',
+                title: sw ? 'Onyesha tena ziara ya karibu' : 'Replay welcome tour',
+                subtitle: sw
+                    ? 'Angalia tena skrini za utangulizi za Shule Altra'
+                    : 'View the Shule Altra onboarding screens again',
                 onTap: widget.onShowOnboarding!,
               ),
             ],
@@ -870,6 +1062,7 @@ class _PermissionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final allowed = status == 'Allowed';
     return ShuleGlassCard(
       padding: const EdgeInsets.all(Space.md),
@@ -890,7 +1083,7 @@ class _PermissionRow extends StatelessWidget {
                 ),
               ),
               StatusPill(
-                label: status,
+                label: _permLabel(status, sw),
                 background: allowed
                     ? tokens.success.withValues(alpha: 0.14)
                     : tokens.blueWash,
@@ -905,7 +1098,11 @@ class _PermissionRow extends StatelessWidget {
             children: [
               OutlinedButton(
                 onPressed: onAllow,
-                child: Text(allowed ? 'Recheck permission' : 'Allow $title'),
+                child: Text(
+                  sw
+                      ? (allowed ? 'Angalia tena ruhusa' : 'Ruhusu $title')
+                      : (allowed ? 'Recheck permission' : 'Allow $title'),
+                ),
               ),
               if (extraActionLabel != null && onExtraAction != null)
                 FilledButton.tonal(

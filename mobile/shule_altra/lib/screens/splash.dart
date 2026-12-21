@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/locale_controller.dart';
 import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
@@ -83,6 +84,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
 
     final shieldCurve = CurvedAnimation(
       parent: _controller,
@@ -156,7 +158,9 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                           const SizedBox(height: Space.xs),
                           Text(
-                            'SCHOOL OPERATIONS · TANZANIA',
+                            sw
+                                ? 'OPERESHENI ZA SHULE · TANZANIA'
+                                : 'SCHOOL OPERATIONS · TANZANIA',
                             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                   color: tokens.blueInk,
                                   letterSpacing: 1.4,

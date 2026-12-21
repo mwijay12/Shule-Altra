@@ -14,6 +14,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/locale_controller.dart';
 import '../app/theme_controller.dart';
 import '../design/glass.dart';
 import '../design/gradient_ascii.dart';
@@ -39,30 +40,45 @@ class _OnboardingSlide {
   final List<String> metrics;
 }
 
-const List<_OnboardingSlide> _slides = <_OnboardingSlide>[
+List<_OnboardingSlide> _slidesOf(bool sw) => <_OnboardingSlide>[
   _OnboardingSlide(
-    eyebrow: 'SCHOOL COMMAND DESK',
-    title: 'Your school,\nin clear view.',
-    body:
-        'Follow daily attendance, fee collections, and NECTA CSEE performance across Form 1 to Form 4 from one reliable workspace.',
+    eyebrow: sw ? 'DAFTARI KUU LA SHULE' : 'SCHOOL COMMAND DESK',
+    title: sw
+        ? 'Shule yako,\niko wazi.'
+        : 'Your school,\nin clear view.',
+    body: sw
+        ? 'Fuatilia mahudhurio ya kila siku, ukusanyaji wa ada, na ufaulu wa NECTA CSEE kutoka Kidato cha 1 hadi 4 kutoka sehemu moja inayoaminika.'
+        : 'Follow daily attendance, fee collections, and NECTA CSEE performance across Form 1 to Form 4 from one reliable workspace.',
     scene: _SlideScene.command,
-    metrics: ['150 learners', '96.7% present', 'Form 1–4'],
+    metrics: sw
+        ? ['Wanafunzi 150', '96.7% wapo', 'Kidato 1–4']
+        : ['150 learners', '96.7% present', 'Form 1–4'],
   ),
   _OnboardingSlide(
-    eyebrow: 'OFFICIAL DOCUMENTS & PDFS',
-    title: 'Instant PDF print\nin one tap.',
-    body:
-        'Generate official Shule Altra report cards, TZS fee statements, ID cards, and timetables ready for Android printing or sharing.',
+    eyebrow: sw ? 'HATI RASMI NA PDF' : 'OFFICIAL DOCUMENTS & PDFS',
+    title: sw
+        ? 'Kuchapisha PDF\nkwa mguso mmoja.'
+        : 'Instant PDF print\nin one tap.',
+    body: sw
+        ? 'Tengeneza ripoti rasmi za Shule Altra, taarifa za ada za TZS, vitambulisho, na ratiba tayari kwa kuchapisha au kushiriki kwenye Android.'
+        : 'Generate official Shule Altra report cards, TZS fee statements, ID cards, and timetables ready for Android printing or sharing.',
     scene: _SlideScene.documents,
-    metrics: ['Report cards', 'Fee statements', 'Student IDs'],
+    metrics: sw
+        ? ['Ripoti za maendeleo', 'Taarifa za ada', 'Vitambulisho']
+        : ['Report cards', 'Fee statements', 'Student IDs'],
   ),
   _OnboardingSlide(
-    eyebrow: 'ROLE-BASED WORKSPACES',
-    title: 'Tailored to every\nschool role.',
-    body:
-        'Every staff member gets tools built for their daily desk — from Head Master and Bursar to Hostel Warden, Teacher, Transport, and Canteen.',
+    eyebrow: sw ? 'SEHEMU KWA KILA WADHIFA' : 'ROLE-BASED WORKSPACES',
+    title: sw
+        ? 'Imeundwa kwa kila\nkazi shuleni.'
+        : 'Tailored to every\nschool role.',
+    body: sw
+        ? 'Kila mfanyakazi anapata zana zilizojengwa kwa meza yake — kutoka Mkuu wa Shule na Mkusanyaji Ada hadi Mlinzi wa Bweni, Mwalimu, Usafiri, na Kanzo.'
+        : 'Every staff member gets tools built for their daily desk — from Head Master and Bursar to Hostel Warden, Teacher, Transport, and Canteen.',
     scene: _SlideScene.roles,
-    metrics: ['6 staff roles', 'Hardened AI', 'ClickPesa'],
+    metrics: sw
+        ? ['Wadhifa 6', 'AI salama', 'ClickPesa']
+        : ['6 staff roles', 'Hardened AI', 'ClickPesa'],
   ),
 ];
 
@@ -124,7 +140,8 @@ class _OnboardingPageState extends State<OnboardingPage>
   }
 
   void _next() {
-    if (_page < _slides.length - 1) {
+    if (_page <
+        _slidesOf(ShuleLocaleScope.isSwahiliOf(context)).length - 1) {
       HapticFeedback.selectionClick();
       final prefs = MotionPrefs.of(context);
       if (prefs.reduced) {
@@ -159,7 +176,9 @@ class _OnboardingPageState extends State<OnboardingPage>
     final tokens = ShuleTokens.of(context);
     final prefs = MotionPrefs.of(context);
     final themeCtrl = widget.themeController;
-    final isLast = _page == _slides.length - 1;
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
+    final slides = _slidesOf(sw);
+    final isLast = _page == slides.length - 1;
 
     return Scaffold(
       backgroundColor: tokens.canvas,
@@ -229,7 +248,9 @@ class _OnboardingPageState extends State<OnboardingPage>
                                 ThemeMode.dark => Icons.dark_mode_rounded,
                               };
                               return IconButton(
-                                tooltip: 'Switch appearance',
+                                tooltip: sw
+                                    ? 'Badilisha mwonekano'
+                                    : 'Switch appearance',
                                 onPressed: _cycleTheme,
                                 icon: Icon(
                                   icon,
@@ -245,7 +266,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                               HapticFeedback.selectionClick();
                               widget.onSignIn();
                             },
-                            child: const Text('Skip'),
+                            child: Text(sw ? 'Ruka' : 'Skip'),
                           ),
                       ],
                     ),
@@ -255,7 +276,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                   Expanded(
                     child: PageView.builder(
                       controller: _controller,
-                      itemCount: _slides.length,
+                      itemCount: slides.length,
                       onPageChanged: (index) {
                         if (index != _page) {
                           HapticFeedback.selectionClick();
@@ -263,7 +284,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                         }
                       },
                       itemBuilder: (context, index) {
-                        final item = _slides[index];
+                        final item = slides[index];
                         final delta = prefs.reduced
                             ? 0.0
                             : (index - _pageOffset).clamp(-1.0, 1.0);
@@ -371,7 +392,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                       children: [
                         Row(
                           children: [
-                            for (var i = 0; i < _slides.length; i++) ...[
+                            for (var i = 0; i < slides.length; i++) ...[
                               AnimatedContainer(
                                 duration: prefs.fast,
                                 curve: Curves2.enter,
@@ -385,12 +406,12 @@ class _OnboardingPageState extends State<OnboardingPage>
                                       BorderRadius.circular(Corners.pill),
                                 ),
                               ),
-                              if (i < _slides.length - 1)
+                              if (i < slides.length - 1)
                                 const SizedBox(width: Space.sm),
                             ],
                             const Spacer(),
                             Text(
-                              '0${_page + 1} / 0${_slides.length}',
+                              '0${_page + 1} / 0${slides.length}',
                               style: Theme.of(context)
                                   .textTheme
                                   .labelMedium
@@ -405,7 +426,11 @@ class _OnboardingPageState extends State<OnboardingPage>
                         ),
                         const SizedBox(height: Space.lg),
                         GradientButton(
-                          label: isLast ? 'Sign in to Shule Altra' : 'Next',
+                          label: isLast
+                              ? (sw
+                                  ? 'Ingia kwenye Shule Altra'
+                                  : 'Sign in to Shule Altra')
+                              : (sw ? 'Endelea' : 'Next'),
                           icon: isLast
                               ? Icons.login_rounded
                               : Icons.arrow_forward_rounded,

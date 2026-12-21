@@ -1,8 +1,9 @@
 /// Lightweight EN / SW locale controller for Shule Altra mobile.
 ///
-/// Mirrors the web dashboard's `DashboardLocaleProvider`: defaults to English
-/// (`en`) for full consistency and lets administrators toggle cleanly between
-/// English and Swahili (`sw`) so no screen ever mixes two languages.
+/// Mirrors the web dashboard's `DashboardLocaleProvider`: defaults to Swahili
+/// (`sw`) — the language guardians and staff actually speak — and lets
+/// administrators toggle cleanly between Swahili and English (`en`) so no
+/// screen ever mixes two languages. The choice persists per device.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ enum AppLocale { en, sw }
 
 class LocaleController extends ChangeNotifier {
   LocaleController({
-    AppLocale initial = AppLocale.en,
+    AppLocale initial = AppLocale.sw,
     this.persist = true,
   }) : _locale = initial;
 
