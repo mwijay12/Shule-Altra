@@ -162,7 +162,7 @@ void main() {
 
     await tester.tap(find.descendant(of: dock, matching: find.text('Learners')));
     await tester.pumpAndSettle();
-    expect(find.text('150 shown'), findsOneWidget);
+    expect(find.text('150 zimeonyeshwa'), findsOneWidget);
 
     await gateway.close();
     await tester.pumpWidget(const SizedBox.shrink());

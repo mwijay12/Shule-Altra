@@ -9,6 +9,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
@@ -19,6 +20,32 @@ import '../format.dart';
 import '../services/device_services.dart';
 import 'learner_detail.dart';
 import 'modules.dart';
+
+/// Swahili display labels for filter/state values (stored values stay English).
+String _registerLabel(String value, bool sw) {
+  if (!sw) return value;
+  return switch (value) {
+    'All' => 'Zote',
+    'Owes fees' => 'Wadaiwa',
+    'Cleared' => 'Wamelipa',
+    'Boarder' => 'Wa bweni',
+    'Day' => 'Wa mchana',
+    'Absent / Late' => 'Hawapo/chelewa',
+    'Form 1' => 'Darasa 1',
+    'Form 2' => 'Darasa 2',
+    'Form 3' => 'Darasa 3',
+    'Form 4' => 'Darasa 4',
+    'Present' => 'Yupo',
+    'Absent' => 'Hayupo',
+    'Late' => 'Amchelewa',
+    'Learners' => 'Wanafunzi',
+    'Boarders' => 'Walezi',
+    'Fee Balances' => 'Salio la Ada',
+    'Bus Riders' => 'Abiria wa Basi',
+    'Student Cards' => 'Vitambulisho vya Wanafunzi',
+    _ => value,
+  };
+}
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({
@@ -82,6 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _openEnrolSheet() async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final nameCtrl = TextEditingController();
     final guardianCtrl = TextEditingController();
     final phoneCtrl = TextEditingController(text: '+255 7');
@@ -126,10 +154,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                       const SizedBox(height: Space.md),
-                      Text('Enrol new learner', style: Theme.of(ctx).textTheme.headlineSmall),
+                      Text(sw ? 'Sajili mwanafunzi mpya' : 'Enrol new learner', style: Theme.of(ctx).textTheme.headlineSmall),
                       const SizedBox(height: Space.xs),
                       Text(
-                        'Adds directly to ${SchoolProfile.schoolName} with optional passport photo.',
+                        sw
+                            ? 'Huongeza moja kwa moja kwenye ${SchoolProfile.schoolName} ukiwa na picha ya pasipoti hiari.'
+                            : 'Adds directly to ${SchoolProfile.schoolName} with optional passport photo.',
                         style: Theme.of(ctx).textTheme.bodySmall,
                       ),
                       const SizedBox(height: Space.md),
@@ -162,7 +192,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     if (bytes != null) setSheetState(() => photoBytes = bytes);
                                   },
                                   icon: const Icon(Icons.photo_library_outlined, size: 17),
-                                  label: const Text('Gallery'),
+                                  label: Text(sw ? 'Picha' : 'Gallery'),
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () async {
@@ -171,7 +201,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     if (bytes != null) setSheetState(() => photoBytes = bytes);
                                   },
                                   icon: const Icon(Icons.photo_camera_outlined, size: 17),
-                                  label: const Text('Camera'),
+                                  label: Text(sw ? 'Kamera' : 'Camera'),
                                 ),
                               ],
                             ),
@@ -182,9 +212,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextField(
                         controller: nameCtrl,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Learner full name',
-                          hintText: 'e.g. Asha Ramadhani',
+                        decoration: InputDecoration(
+                          labelText: sw ? 'Jina kamili la mwanafunzi' : 'Learner full name',
+                          hintText: sw ? 'mf. Asha Ramadhani' : 'e.g. Asha Ramadhani',
                         ),
                       ),
                       const SizedBox(height: Space.sm),
@@ -193,9 +223,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               value: cls,
-                              decoration: const InputDecoration(labelText: 'Form'),
+                              decoration: InputDecoration(labelText: sw ? 'Darasa' : 'Form'),
                               items: const ['Form 1', 'Form 2', 'Form 3', 'Form 4']
-                                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                                  .map((c) => DropdownMenuItem(value: c, child: Text(_registerLabel(c, sw))))
                                   .toList(),
                               onChanged: (v) => setSheetState(() => cls = v ?? cls),
                             ),
@@ -204,9 +234,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               value: stream,
-                              decoration: const InputDecoration(labelText: 'Stream'),
+                              decoration: InputDecoration(labelText: sw ? 'Mkondo' : 'Stream'),
                               items: const ['A', 'B']
-                                  .map((s) => DropdownMenuItem(value: s, child: Text('Stream $s')))
+                                  .map((s) => DropdownMenuItem(value: s, child: Text(sw ? 'Mkondo $s' : 'Stream $s')))
                                   .toList(),
                               onChanged: (v) => setSheetState(() => stream = v ?? stream),
                             ),
@@ -216,9 +246,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: Space.sm),
                       DropdownButtonFormField<String>(
                         value: type,
-                        decoration: const InputDecoration(labelText: 'Category'),
+                        decoration: InputDecoration(labelText: sw ? 'Kategoria' : 'Category'),
                         items: const ['Boarder', 'Day']
-                            .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                            .map((t) => DropdownMenuItem(value: t, child: Text(_registerLabel(t, sw))))
                             .toList(),
                         onChanged: (v) => setSheetState(() => type = v ?? type),
                       ),
@@ -226,9 +256,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextField(
                         controller: guardianCtrl,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Guardian name',
-                          hintText: 'e.g. Ramadhani Ally',
+                        decoration: InputDecoration(
+                          labelText: sw ? 'Jina la mlezi' : 'Guardian name',
+                          hintText: sw ? 'mf. Ramadhani Ally' : 'e.g. Ramadhani Ally',
                         ),
                       ),
                       const SizedBox(height: Space.sm),
@@ -236,7 +266,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: phoneCtrl,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                          labelText: 'Guardian phone',
+                          labelText: sw ? 'Simu ya mlezi' : 'Guardian phone',
                           hintText: '0712345678 or +255712345678',
                           errorText: phoneError.isEmpty ? null : phoneError,
                         ),
@@ -245,14 +275,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextField(
                         controller: emailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Guardian email (optional)',
+                        decoration: InputDecoration(
+                          labelText: sw ? 'Barua pepe ya mlezi (hiari)' : 'Guardian email (optional)',
                           hintText: 'parent@example.com',
                         ),
                       ),
                       const SizedBox(height: Space.lg),
                       GradientButton(
-                        label: 'Save & enrol learner',
+                        label: sw ? 'Hifadhi na sajili mwanafunzi' : 'Save & enrol learner',
                         icon: Icons.person_add_alt_1_rounded,
                         onPressed: () {
                           if (nameCtrl.text.trim().isEmpty) return;
@@ -264,8 +294,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               phoneCtrl.text.replaceAll(RegExp(r'\s+'), '');
                           if (!RegExp(r'^(\+255|0)\d{9}$').hasMatch(phone)) {
                             setSheetState(
-                              () => phoneError =
-                                  'Enter 0712345678 or +255712345678.',
+                              () => phoneError = sw
+                                  ? 'Weka 0712345678 au +255712345678.'
+                                  : 'Enter 0712345678 or +255712345678.',
                             );
                             return;
                           }
@@ -275,7 +306,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             stream: stream,
                             type: type,
                             guardianName: guardianCtrl.text.trim().isEmpty
-                                ? 'Parent / Guardian'
+                                ? (sw ? 'Mlezi' : 'Parent / Guardian')
                                 : guardianCtrl.text,
                             guardianPhone: phone,
                             guardianEmail: emailCtrl.text,
@@ -296,16 +327,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (created == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Learner enrolled into Shule Altra.')),
+        SnackBar(content: Text(sw ? 'Mwanafunzi amesajiliwa kwenye Shule Altra.' : 'Learner enrolled into Shule Altra.')),
       );
     }
   }
 
   Future<void> _printRegister(List<Learner> visible) async {
     final access = widget.workspace.access;
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final title = _selectedClass == 'All'
-        ? '${widget.headerTitle} Register'
-        : '$_selectedClass ${widget.headerTitle} Register';
+        ? '${_registerLabel(widget.headerTitle, sw)} ${sw ? 'Sajili' : 'Register'}'
+        : '${_registerLabel(_selectedClass, sw)} ${_registerLabel(widget.headerTitle, sw)} ${sw ? 'Sajili' : 'Register'}';
     await ShulePdfService.printDocument(
       name: '${title.replaceAll(' ', '_')}.pdf',
       build: () => ShulePdfService.buildClassRegisterPdf(
@@ -319,6 +351,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     return ListenableBuilder(
       listenable: Listenable.merge([widget.workspace, widget.session]),
       builder: (context, _) {
@@ -341,11 +374,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                widget.headerTitle,
+                                _registerLabel(widget.headerTitle, sw),
                                 style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
                               ),
                               Text(
-                                '${SchoolProfile.schoolName} · ${all.length} O-Level learners',
+                                sw ? '${SchoolProfile.schoolName} · ${all.length} wanafunzi wa O-Level' : '${SchoolProfile.schoolName} · ${all.length} O-Level learners',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -355,7 +388,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           FilledButton.icon(
                             onPressed: _openEnrolSheet,
                             icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                            label: const Text('Enrol'),
+                            label: Text(sw ? 'Sajili' : 'Enrol'),
                           ),
                       ],
                     ),
@@ -367,39 +400,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           Expanded(
                             child: MetricBlock(
                               value: '${all.length}',
-                              label: 'Enrolled',
-                              caption: '${widget.workspace.boarderCount} boarders',
+                              label: sw ? 'Wamesajiliwa' : 'Enrolled',
+                              caption: sw ? '${widget.workspace.boarderCount} wa bweni' : '${widget.workspace.boarderCount} boarders',
                             ),
                           ),
                           Expanded(
                             child: MetricBlock(
                               value: '${widget.workspace.attendanceRate.toStringAsFixed(1)}%',
-                              label: 'Present',
-                              caption: '${widget.workspace.absentCount} absent',
+                              label: sw ? 'Yupo' : 'Present',
+                              caption: sw ? '${widget.workspace.absentCount} hayupo' : '${widget.workspace.absentCount} absent',
                             ),
                           ),
                           Expanded(
                             child: widget.workspace.access.canViewFinance
                                 ? MetricBlock(
                                     value: formatCompactTzs(widget.workspace.totalOutstandingFees),
-                                    label: 'Outstanding',
-                                    caption: '${widget.workspace.learnersWithBalanceCount} owing',
+                                    label: sw ? 'Deni' : 'Outstanding',
+                                    caption: sw ? '${widget.workspace.learnersWithBalanceCount} wanadaiwa' : '${widget.workspace.learnersWithBalanceCount} owing',
                                   )
                                 : widget.workspace.access.canViewHostels
                                     ? MetricBlock(
                                         value: '${SchoolProfile.hostels.length}',
-                                        label: 'Hostel wings',
-                                        caption: '${widget.workspace.boarderCount} boarders',
+                                        label: sw ? 'Mabweni' : 'Hostel wings',
+                                        caption: sw ? '${widget.workspace.boarderCount} wa bweni' : '${widget.workspace.boarderCount} boarders',
                                       )
                                     : widget.workspace.access.canViewTransport
                                         ? MetricBlock(
                                             value: '${SchoolProfile.routes.length}',
-                                            label: 'Bus routes',
-                                            caption: '${widget.workspace.dayScholarCount} riders',
+                                            label: sw ? 'Njia za basi' : 'Bus routes',
+                                            caption: sw ? '${widget.workspace.dayScholarCount} abiria' : '${widget.workspace.dayScholarCount} riders',
                                           )
                                         : MetricBlock(
                                             value: '4',
-                                            label: 'Forms',
+                                            label: sw ? 'Darasa' : 'Forms',
                                             caption: 'O-Level F1–F4',
                                           ),
                           ),
@@ -411,16 +444,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _search,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        hintText: 'Search name, ALT-2026 ID, wing, route or guardian',
+                        hintText: sw ? 'Tafuta jina, ALT-2026 ID, bweni, njia au mlezi' : 'Search name, ALT-2026 ID, wing, route or guardian',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: _search.text.isEmpty
                             ? IconButton(
-                                tooltip: 'Print filtered register PDF',
+                                tooltip: sw ? 'Chapisha PDF ya orodha iliyochujwa' : 'Print filtered register PDF',
                                 onPressed: () => _printRegister(visible),
                                 icon: const Icon(Icons.print_rounded),
                               )
                             : IconButton(
-                                tooltip: 'Clear search',
+                                tooltip: sw ? 'Futa utafutaji' : 'Clear search',
                                 onPressed: () {
                                   _search.clear();
                                   setState(() {});
@@ -436,7 +469,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         children: [
                           for (final cls in _classFilters) ...[
                             ChoicePill(
-                              label: cls,
+                              label: _registerLabel(cls, sw),
                               selected: _selectedClass == cls,
                               onSelected: () => setState(() => _selectedClass = cls),
                             ),
@@ -454,7 +487,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ? _statusFilters
                               : const <String>['All', 'Boarder', 'Day', 'Absent / Late']) ...[
                             ChoicePill(
-                              label: filter,
+                              label: _registerLabel(filter, sw),
                               compact: true,
                               selected: _statusFilter == filter,
                               onSelected: () => setState(() => _statusFilter = filter),
@@ -469,15 +502,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       children: [
                         Expanded(
                           child: SectionHead(
-                            title: _selectedClass == 'All' ? 'Directory' : _selectedClass,
-                            trailing: '${visible.length} shown',
+                            title: _selectedClass == 'All'
+                                ? (sw ? 'Orodha' : 'Directory')
+                                : _registerLabel(_selectedClass, sw),
+                            trailing: sw ? '${visible.length} zimeonyeshwa' : '${visible.length} shown',
                           ),
                         ),
                         const SizedBox(width: Space.xs),
                         TextButton.icon(
                           onPressed: () => _printRegister(visible),
                           icon: const Icon(Icons.print_outlined, size: 18),
-                          label: const Text('Print PDF'),
+                          label: Text(sw ? 'Chapisha PDF' : 'Print PDF'),
                         ),
                       ],
                     ),
@@ -490,8 +525,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, Space.dockClearance),
                 sliver: SliverToBoxAdapter(
                   child: EmptyState(
-                    title: 'No matching learners',
-                    body: 'Try clearing the search query or choosing a different class filter.',
+                    title: sw ? 'Hakuna wanafunzi waliofanana' : 'No matching learners',
+                    body: sw
+                        ? 'Jaribu kufuta utafutaji au chagua kichuja tofauti cha darasa.'
+                        : 'Try clearing the search query or choosing a different class filter.',
                     action: OutlinedButton(
                       onPressed: () {
                         _search.clear();
@@ -500,7 +537,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           _statusFilter = 'All';
                         });
                       },
-                      child: const Text('Reset filters'),
+                      child: Text(sw ? 'Weka upya vichujio' : 'Reset filters'),
                     ),
                   ),
                 ),
@@ -555,6 +592,7 @@ class _LearnerRowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final owes = (learner.balance ?? 0) > 0;
     final tag = extra.hostel.isNotEmpty ? extra.hostel : extra.route;
     return ShuleGlassCard(
@@ -606,7 +644,7 @@ class _LearnerRowCard extends StatelessWidget {
                   runSpacing: Space.xs,
                   children: [
                     StatusPill(
-                      label: attendance,
+                      label: _registerLabel(attendance, sw),
                       background: attendance == 'Present'
                           ? tokens.success.withValues(alpha: 0.14)
                           : attendance == 'Absent'
@@ -620,12 +658,12 @@ class _LearnerRowCard extends StatelessWidget {
                     ),
                     if (showBalance)
                       StatusPill(
-                        label: owes ? formatTzs(learner.balance) : 'Cleared',
+                        label: owes ? formatTzs(learner.balance) : (sw ? 'Wamelipa' : 'Cleared'),
                         background: owes ? tokens.blueWash : tokens.success.withValues(alpha: 0.12),
                         foreground: owes ? tokens.blueInk : tokens.success,
                       ),
                     StatusPill(
-                      label: '${extra.conductPoints} PTS',
+                      label: sw ? '${extra.conductPoints} pointi' : '${extra.conductPoints} PTS',
                       background: tokens.innerSurface,
                       foreground: tokens.inkMuted,
                     ),

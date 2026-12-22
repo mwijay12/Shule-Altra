@@ -129,7 +129,7 @@ void main() {
     // Tap Boarders tab -> pre-filtered to 101 boarders
     await tester.tap(find.descendant(of: dock, matching: find.text('Boarders')));
     await tester.pumpAndSettle();
-    expect(find.text('101 shown'), findsOneWidget);
+    expect(find.text('101 zimeonyeshwa'), findsOneWidget);
 
     // Switch role to Bursar inside More -> Finance / Balances / AI / Analytics / More
     await tester.tap(find.descendant(of: dock, matching: find.text('More')));

@@ -7,12 +7,32 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
+
+/// Swahili labels for stored category/slot/status values (values stay English).
+String _deskLabel(String value, bool sw) {
+  if (!sw) return value;
+  return switch (value) {
+    'Leadership' => 'Uongozi',
+    'Academic Effort' => 'Bidii ya Masomo',
+    'Discipline' => 'Nidhamu',
+    'Attendance' => 'Mahudhurio',
+    'Morning Assembly (07:30)' => 'Mkutano wa Asubuhi (07:30)',
+    'Dining & Break (13:15)' => 'Chakula na Mapumziko (13:15)',
+    'Evening Prep (19:30)' => 'Prep ya Jioni (19:30)',
+    'Gate & Discipline' => 'Geti na Nidhamu',
+    'Normal' => 'Kawaida',
+    'Attention' => 'Tahadhari',
+    'Resolved' => 'Imetatuliwa',
+    _ => value,
+  };
+}
 
 class TeacherDeskView extends StatelessWidget {
   const TeacherDeskView({
@@ -29,6 +49,7 @@ class TeacherDeskView extends StatelessWidget {
   void _openClassRemarkSheet(BuildContext context, List<Learner> classLearners) {
     if (classLearners.isEmpty) return;
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var selected = classLearners.first;
     final ctrl = TextEditingController(
       text: workspace.classTeacherRemarkFor(selected.id),
@@ -68,9 +89,11 @@ class TeacherDeskView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('Class Teacher Remark', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(sw ? 'Maelezo ya Mwalimu wa Darasa' : 'Class Teacher Remark', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Prints directly on the learner\'s official end-of-term NECTA Report Card.',
+                  sw
+                      ? 'Huchapishwa moja kwa moja kwenye Kitabu cha Matokeo cha NECTA cha mwisho wa muhula.'
+                      : 'Prints directly on the learner\'s official end-of-term NECTA Report Card.',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -100,9 +123,11 @@ class TeacherDeskView extends StatelessWidget {
                 TextField(
                   controller: ctrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Class Teacher comment',
-                    hintText: 'Comment on discipline, attendance & academic progress…',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Maoni ya Mwalimu wa Darasa' : 'Class Teacher comment',
+                    hintText: sw
+                        ? 'Maoni kuhusu nidhamu, mahudhurio na maendeleo ya masomo…'
+                        : 'Comment on discipline, attendance & academic progress…',
                   ),
                 ),
                 const SizedBox(height: Space.md),
@@ -111,11 +136,11 @@ class TeacherDeskView extends StatelessWidget {
                     workspace.setClassTeacherRemark(selected.id, ctrl.text);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Saved Class Teacher remark for ${selected.name}.')),
+                      SnackBar(content: Text(sw ? 'Maelezo ya mwalimu wa darasa yamehifadhiwa kwa ${selected.name}.' : 'Saved Class Teacher remark for ${selected.name}.')),
                     );
                   },
                   icon: const Icon(Icons.save_rounded, size: 18),
-                  label: const Text('Save Remark'),
+                  label: Text(sw ? 'Hifadhi Maelezo' : 'Save Remark'),
                 ),
               ],
             ),
@@ -128,6 +153,7 @@ class TeacherDeskView extends StatelessWidget {
   void _openConductSheet(BuildContext context, List<Learner> classLearners) {
     if (classLearners.isEmpty) return;
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var selected = classLearners.first;
     var delta = 5;
     var category = 'Leadership';
@@ -167,9 +193,11 @@ class TeacherDeskView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('Log Student Conduct', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(sw ? 'Rekodi Tabia ya Mwanafunzi' : 'Log Student Conduct', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Award commendations (+5) or log discipline cautions (-5) for parent transparency.',
+                  sw
+                      ? 'Kupa sifa (+5) au kuandika onyo la nidhamu (-5) kwa uwazi kwa mzazi.'
+                      : 'Award commendations (+5) or log discipline cautions (-5) for parent transparency.',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -216,7 +244,7 @@ class TeacherDeskView extends StatelessWidget {
                   children: [
                     for (final cat in const ['Leadership', 'Academic Effort', 'Discipline', 'Attendance'])
                       ChoicePill(
-                        label: cat,
+                        label: _deskLabel(cat, sw),
                         compact: true,
                         selected: category == cat,
                         onSelected: () => setModalState(() => category = cat),
@@ -227,9 +255,11 @@ class TeacherDeskView extends StatelessWidget {
                 TextField(
                   controller: noteCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Note',
-                    hintText: 'e.g. Led morning revision group / Late to prep…',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Kumbuka' : 'Note',
+                    hintText: sw
+                        ? 'mf. Aliongoza kikundi cha kusoma asubuhi / Amechelewa prep…'
+                        : 'e.g. Led morning revision group / Late to prep…',
                   ),
                 ),
                 const SizedBox(height: Space.md),
@@ -246,13 +276,15 @@ class TeacherDeskView extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Logged ${delta > 0 ? '+$delta' : '$delta'} conduct pts for ${selected.name}.',
+                          sw
+                              ? 'Imeandikwa pointi ${delta > 0 ? '+$delta' : '$delta'} za tabia kwa ${selected.name}.'
+                              : 'Logged ${delta > 0 ? '+$delta' : '$delta'} conduct pts for ${selected.name}.',
                         ),
                       ),
                     );
                   },
                   icon: const Icon(Icons.verified_rounded, size: 18),
-                  label: const Text('Record Conduct Entry'),
+                  label: Text(sw ? 'Rekodi Kumbukumbu ya Tabia' : 'Record Conduct Entry'),
                 ),
               ],
             ),
@@ -264,6 +296,7 @@ class TeacherDeskView extends StatelessWidget {
 
   void _openTodLogSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var slot = 'Morning Assembly (07:30)';
     var status = 'Normal';
     final noteCtrl = TextEditingController();
@@ -302,9 +335,11 @@ class TeacherDeskView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('Teacher on Duty (TOD) Entry', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(sw ? 'Kuingia kwa Mwalimu wa Zamu (TOD)' : 'Teacher on Duty (TOD) Entry', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Official daily duty logbook reviewed by the Head Master.',
+                  sw
+                      ? 'Daftari rasmi la zamu la kila siku linalosomwa na Mkuu wa Shule.'
+                      : 'Official daily duty logbook reviewed by the Head Master.',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -319,7 +354,7 @@ class TeacherDeskView extends StatelessWidget {
                       'Gate & Discipline',
                     ])
                       ChoicePill(
-                        label: s,
+                        label: _deskLabel(s, sw),
                         compact: true,
                         selected: slot == s,
                         onSelected: () => setModalState(() => slot = s),
@@ -332,7 +367,7 @@ class TeacherDeskView extends StatelessWidget {
                   children: [
                     for (final st in const ['Normal', 'Attention', 'Resolved'])
                       ChoicePill(
-                        label: st,
+                        label: _deskLabel(st, sw),
                         compact: true,
                         selected: status == st,
                         onSelected: () => setModalState(() => status = st),
@@ -343,9 +378,11 @@ class TeacherDeskView extends StatelessWidget {
                 TextField(
                   controller: noteCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Duty report observation',
-                    hintText: 'Uniform check, meal quality, lab safety, dorm lights-out…',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Uchunguzi wa ripoti ya zamu' : 'Duty report observation',
+                    hintText: sw
+                        ? 'Ukaguzi wa sare, ubora wa chakula, usalama wa maabara, taa za bweni kuzimwa…'
+                        : 'Uniform check, meal quality, lab safety, dorm lights-out…',
                   ),
                 ),
                 const SizedBox(height: Space.md),
@@ -355,11 +392,11 @@ class TeacherDeskView extends StatelessWidget {
                     workspace.addTodLog(slot: slot, note: noteCtrl.text, status: status);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Recorded Teacher on Duty log entry.')),
+                      SnackBar(content: Text(sw ? 'Kumbukumbu ya zamu imeandikwa.' : 'Recorded Teacher on Duty log entry.')),
                     );
                   },
                   icon: const Icon(Icons.assignment_turned_in_rounded, size: 18),
-                  label: const Text('Save TOD Log'),
+                  label: Text(sw ? 'Hifadhi Kumbukumbu za TOD' : 'Save TOD Log'),
                 ),
               ],
             ),
@@ -371,6 +408,7 @@ class TeacherDeskView extends StatelessWidget {
 
   void _openClubSessionSheet(BuildContext context, SchoolClub club) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final noteCtrl = TextEditingController(text: club.latestNote);
 
     showModalBottomSheet<void>(
@@ -408,7 +446,9 @@ class TeacherDeskView extends StatelessWidget {
               const SizedBox(height: Space.md),
               Text(club.name, style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
-                'Patron: ${club.patron} · ${club.meetingSlot} · ${club.memberIds.length} members',
+                sw
+                    ? 'Msimamizi: ${club.patron} · ${club.meetingSlot} · ${club.memberIds.length} wanachama'
+                    : 'Patron: ${club.patron} · ${club.meetingSlot} · ${club.memberIds.length} members',
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.md),
@@ -416,8 +456,10 @@ class TeacherDeskView extends StatelessWidget {
                 controller: noteCtrl,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  labelText: 'Session activity & progress note',
-                  hintText: 'Attendance, competition prep, project milestone…',
+                  labelText: sw ? 'Shughuli na maendeleo ya kikao' : 'Session activity & progress note',
+                  hintText: sw
+                      ? 'Hudhurio, maandalizi ya mashindano, hatua ya mradi…'
+                      : 'Attendance, competition prep, project milestone…',
                 ),
               ),
               const SizedBox(height: Space.md),
@@ -426,11 +468,11 @@ class TeacherDeskView extends StatelessWidget {
                   workspace.logClubSession(clubId: club.id, note: noteCtrl.text);
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Updated ${club.name} session log.')),
+                    SnackBar(content: Text(sw ? 'Kumbukumbu za kikao cha ${club.name} zimesasishwa.' : 'Updated ${club.name} session log.')),
                   );
                 },
                 icon: const Icon(Icons.groups_rounded, size: 18),
-                label: const Text('Save Club Update'),
+                label: Text(sw ? 'Hifadhi Sasisho la Kiklubi' : 'Save Club Update'),
               ),
             ],
           ),
@@ -442,6 +484,7 @@ class TeacherDeskView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final duty = workspace.teacherDutyProfile;
     final myClassLearners = workspace.learners
         .where((l) => l.className == duty.classTeacherClass && l.stream == duty.classTeacherStream)
@@ -465,11 +508,11 @@ class TeacherDeskView extends StatelessWidget {
                   runSpacing: Space.xs,
                   children: [
                     StatusPill(
-                      label: 'Class Teacher · ${duty.classLabel}',
+                      label: sw ? 'Mwalimu wa Darasa · ${duty.classLabel}' : 'Class Teacher · ${duty.classLabel}',
                       icon: Icons.school_outlined,
                     ),
-                    const StatusPill(
-                      label: 'TOD Week 8',
+                    StatusPill(
+                      label: sw ? 'Wiki ya TOD 8' : 'TOD Week 8',
                       icon: Icons.assignment_ind_outlined,
                     ),
                   ],
@@ -485,22 +528,24 @@ class TeacherDeskView extends StatelessWidget {
                     Expanded(
                       child: MetricBlock(
                         value: '${myClassLearners.length}',
-                        label: '${duty.classLabel} learners',
-                        caption: '$presentInMyClass present today',
+                        label: sw ? 'Wanafunzi wa ${duty.classLabel}' : '${duty.classLabel} learners',
+                        caption: sw ? '$presentInMyClass wapo leo' : '$presentInMyClass present today',
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: '${duty.assignedSubjects.length}',
-                        label: 'Subject loads',
-                        caption: '${duty.assignedSubjects.fold<int>(0, (s, e) => s + e.periodsPerWeek)} periods/wk',
+                        label: sw ? 'Mizigo ya masomo' : 'Subject loads',
+                        caption: sw
+                            ? '${duty.assignedSubjects.fold<int>(0, (s, e) => s + e.periodsPerWeek)} vipindi/wiki'
+                            : '${duty.assignedSubjects.fold<int>(0, (s, e) => s + e.periodsPerWeek)} periods/wk',
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: '${workspace.clubs.length}',
-                        label: 'School clubs',
-                        caption: 'Co-curricular',
+                        label: sw ? 'Miklubu ya shule' : 'School clubs',
+                        caption: sw ? 'Nje ya darasa' : 'Co-curricular',
                       ),
                     ),
                   ],
@@ -513,17 +558,17 @@ class TeacherDeskView extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () => onJumpToAttendance(duty.classTeacherClass),
                       icon: const Icon(Icons.fact_check_rounded, size: 18),
-                      label: Text('${duty.classLabel} Roll Call'),
+                      label: Text(sw ? 'Kupiga Ngwara ${duty.classLabel}' : '${duty.classLabel} Roll Call'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _openClassRemarkSheet(context, myClassLearners),
                       icon: const Icon(Icons.rate_review_outlined, size: 18),
-                      label: const Text('Report Remarks'),
+                      label: Text(sw ? 'Maelezo ya Ripoti' : 'Report Remarks'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _openConductSheet(context, myClassLearners),
                       icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                      label: const Text('Conduct Log'),
+                      label: Text(sw ? 'Kumbukumbu za Tabia' : 'Conduct Log'),
                     ),
                   ],
                 ),
@@ -535,8 +580,8 @@ class TeacherDeskView extends StatelessWidget {
 
         // 2. Subject Teacher Loads
         SectionHead(
-          title: 'Subject Teacher Loads',
-          trailing: 'Tap to enter marks',
+          title: sw ? 'Mizigo ya Walimu wa Masomo' : 'Subject Teacher Loads',
+          trailing: sw ? 'Gusa kuingiza alama' : 'Tap to enter marks',
         ),
         const SizedBox(height: Space.sm),
         for (final load in duty.assignedSubjects) ...[
@@ -558,14 +603,16 @@ class TeacherDeskView extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         Text(
-                          '${load.periodsPerWeek} periods/week · NECTA Mark Entry & Analytics',
+                          sw
+                              ? '${load.periodsPerWeek} vipindi/wiki · Kuingiza Alama za NECTA na Uchambuzi'
+                              : '${load.periodsPerWeek} periods/week · NECTA Mark Entry & Analytics',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                     ),
                   ),
                   StatusPill(
-                    label: 'Marks',
+                    label: sw ? 'Alama' : 'Marks',
                     background: tokens.blueWash,
                     foreground: tokens.blueInk,
                   ),
@@ -579,8 +626,8 @@ class TeacherDeskView extends StatelessWidget {
         const SizedBox(height: Space.md),
         // 3. Clubs, Sports & Societies Patron
         SectionHead(
-          title: 'Clubs & Co-Curricular Patron',
-          trailing: '${workspace.clubs.length} active clubs',
+          title: sw ? 'Msimamizi wa Miklubu na Shughuli za Nje' : 'Clubs & Co-Curricular Patron',
+          trailing: sw ? '${workspace.clubs.length} miklubu hai' : '${workspace.clubs.length} active clubs',
         ),
         const SizedBox(height: Space.sm),
         for (final club in workspace.clubs) ...[
@@ -618,7 +665,7 @@ class TeacherDeskView extends StatelessWidget {
                         ),
                       ),
                       StatusPill(
-                        label: '${club.memberIds.length} members',
+                        label: sw ? '${club.memberIds.length} wanachama' : '${club.memberIds.length} members',
                         background: tokens.blueWash,
                         foreground: tokens.blueInk,
                       ),
@@ -642,13 +689,13 @@ class TeacherDeskView extends StatelessWidget {
         // 4. Teacher on Duty (TOD) Logbook
         Row(
           children: [
-            const Expanded(
-              child: SectionHead(title: 'Teacher on Duty (TOD) Logbook'),
+            Expanded(
+              child: SectionHead(title: sw ? 'Daftari la Mwalimu wa Zamu (TOD)' : 'Teacher on Duty (TOD) Logbook'),
             ),
             TextButton.icon(
               onPressed: () => _openTodLogSheet(context),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Log Duty'),
+              label: Text(sw ? 'Rekodi Zamu' : 'Log Duty'),
             ),
           ],
         ),
@@ -662,10 +709,10 @@ class TeacherDeskView extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(log.slot, style: Theme.of(context).textTheme.titleSmall),
+                      child: Text(_deskLabel(log.slot, sw), style: Theme.of(context).textTheme.titleSmall),
                     ),
                     StatusPill(
-                      label: log.status,
+                      label: _deskLabel(log.status, sw),
                       background: log.status == 'Attention'
                           ? tokens.warning.withValues(alpha: 0.16)
                           : tokens.success.withValues(alpha: 0.14),
@@ -689,8 +736,8 @@ class TeacherDeskView extends StatelessWidget {
         if (workspace.conductNotes.isNotEmpty) ...[
           const SizedBox(height: Space.md),
           SectionHead(
-            title: 'Recent Conduct Log',
-            trailing: '${workspace.conductNotes.length} entries',
+            title: sw ? 'Kumbukumbu Mpya za Tabia' : 'Recent Conduct Log',
+            trailing: sw ? '${workspace.conductNotes.length} kumbukumbu' : '${workspace.conductNotes.length} entries',
           ),
           const SizedBox(height: Space.sm),
           for (final entry in workspace.conductNotes.take(4)) ...[
@@ -721,7 +768,7 @@ class TeacherDeskView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${entry.learnerName} · ${entry.category}',
+                          '${entry.learnerName} · ${_deskLabel(entry.category, sw)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall,

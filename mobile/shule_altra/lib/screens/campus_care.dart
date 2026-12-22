@@ -7,12 +7,27 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../design/card_art.dart';
 import '../design/glass.dart';
 import '../design/tokens.dart';
 import '../design/widgets.dart';
+
+/// Swahili labels for stored disposition/status values (values stay English).
+String _careLabel(String value, bool sw) {
+  if (!sw) return value;
+  return switch (value) {
+    'Resting' => 'Pumziko',
+    'Returned to Class' => 'Amerudi Darasani',
+    'Hospital Referral' => 'Kuelekezwa Hospitali',
+    'Approved' => 'Imeidhinishwa',
+    'Checked Out' => 'Ametoka',
+    'Returned' => 'Amerudi',
+    _ => value,
+  };
+}
 
 class CampusCareScreen extends StatefulWidget {
   const CampusCareScreen({super.key, required this.workspace});
@@ -28,6 +43,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
 
   void _openSickBaySheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var search = '';
     Learner? picked = widget.workspace.learners.isNotEmpty
         ? widget.workspace.learners.first
@@ -78,9 +94,11 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                     ),
                   ),
                   const SizedBox(height: Space.md),
-                  Text('Record Sick Bay Visit', style: Theme.of(ctx).textTheme.headlineSmall),
+                  Text(sw ? 'Rekodi Ziara ya Zahanati' : 'Record Sick Bay Visit', style: Theme.of(ctx).textTheme.headlineSmall),
                   Text(
-                    'Log symptoms, first-aid medication, and guardian notification status.',
+                    sw
+                        ? 'Rekodi dalili, dawa ya kwanza, na hali ya kumjulisha mlezi.'
+                        : 'Log symptoms, first-aid medication, and guardian notification status.',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.sm),
@@ -88,7 +106,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                     onChanged: (v) => setModalState(() => search = v.trim()),
                     decoration: const InputDecoration(
                       isDense: true,
-                      hintText: 'Search learner (500+ ready)…',
+                      hintText: sw ? 'Tafuta mwanafunzi (500+ tayari)…' : 'Search learner (500+ ready)…',
                       prefixIcon: Icon(Icons.search_rounded, size: 18),
                     ),
                   ),
@@ -114,8 +132,8 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   TextField(
                     controller: symptomsCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Symptoms / Observation',
-                      hintText: 'e.g. Fever 38.2C, stomach ache, sports sprain…',
+                      labelText: sw ? 'Dalili / Uchunguzi' : 'Symptoms / Observation',
+                      hintText: sw ? 'mf. Hombo 38.2C, maumivu ya tumbo, msongo wa mchezo…' : 'e.g. Fever 38.2C, stomach ache, sports sprain…',
                     ),
                   ),
                   const SizedBox(height: Space.sm),
@@ -123,8 +141,8 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                     controller: treatmentCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'First Aid / Medication Given',
-                      hintText: 'e.g. Paracetamol, ORS, ice compress, clinic referral…',
+                      labelText: sw ? 'Dawa ya Kwanza / Iliyotolewa' : 'First Aid / Medication Given',
+                      hintText: sw ? 'mf. Paracetamol, ORS, barafu, kuelekezwa kliniki…' : 'e.g. Paracetamol, ORS, ice compress, clinic referral…',
                     ),
                   ),
                   const SizedBox(height: Space.sm),
@@ -134,7 +152,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                     children: [
                       for (final d in const ['Resting', 'Returned to Class', 'Hospital Referral'])
                         ChoicePill(
-                          label: d,
+                          label: _careLabel(d, sw),
                           compact: true,
                           selected: disposition == d,
                           onSelected: () => setModalState(() => disposition = d),
@@ -143,7 +161,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Parent / Guardian Notified'),
+                    title: Text(sw ? 'Mlezi Amefahamiwa' : 'Parent / Guardian Notified'),
                     subtitle: Text(picked != null ? picked!.guardianPhone : ''),
                     value: notifyParent,
                     onChanged: (v) => setModalState(() => notifyParent = v),
@@ -163,11 +181,11 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                             );
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Logged Sick Bay visit for ${picked!.name}.')),
+                              SnackBar(content: Text(sw ? 'Ziara ya zahanati imeandikwa kwa ${picked!.name}.' : 'Logged Sick Bay visit for ${picked!.name}.')),
                             );
                           },
                     icon: const Icon(Icons.local_hospital_rounded, size: 18),
-                    label: const Text('Save Sick Bay Record'),
+                    label: Text(sw ? 'Hifadhi Kumbukumbu ya Zahanati' : 'Save Sick Bay Record'),
                   ),
                 ],
               ),
@@ -180,6 +198,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
 
   void _openGatePassSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var search = '';
     Learner? picked = widget.workspace.learners.isNotEmpty
         ? widget.workspace.learners.first
@@ -229,9 +248,11 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                     ),
                   ),
                   const SizedBox(height: Space.md),
-                  Text('Issue Official Gate Pass (Exeat)', style: Theme.of(ctx).textTheme.headlineSmall),
+                  Text(sw ? 'Toa Kibali Rasmi cha Geti (Exeat)' : 'Issue Official Gate Pass (Exeat)', style: Theme.of(ctx).textTheme.headlineSmall),
                   Text(
-                    'Security verifies authorized guardian pickup & return at the school gate.',
+                    sw
+                        ? 'Usalama unathibitisha kuchukua na kurudi kwa mlezi aliyoidhinishwa mlango wa shule.'
+                        : 'Security verifies authorized guardian pickup & return at the school gate.',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.sm),
@@ -271,20 +292,20 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   TextField(
                     controller: reasonCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Reason for Exeat / Gate Pass',
-                      hintText: 'e.g. Hospital clinic, Mid-term pickup, Family emergency…',
+                      labelText: sw ? 'Sababu ya Exeat / Kibali cha Geti' : 'Reason for Exeat / Gate Pass',
+                      hintText: sw ? 'mf. Kliniki ya hospitali, kuchukua katikati ya muhula, dharura ya kifamilia…' : 'e.g. Hospital clinic, Mid-term pickup, Family emergency…',
                     ),
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: escortCtrl,
-                    decoration: const InputDecoration(labelText: 'Authorized Escort / Parent Name'),
+                    decoration: InputDecoration(labelText: sw ? 'Jina la Mlezi aliyoidhinishwa' : 'Authorized Escort / Parent Name'),
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Escort Phone Number'),
+                    decoration: InputDecoration(labelText: sw ? 'Namba ya Simu ya Mlezi' : 'Escort Phone Number'),
                   ),
                   const SizedBox(height: Space.md),
                   FilledButton.icon(
@@ -300,11 +321,11 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                             );
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Issued Gate Pass for ${picked!.name}.')),
+                              SnackBar(content: Text(sw ? 'Kibali cha geti kimetolewa kwa ${picked!.name}.' : 'Issued Gate Pass for ${picked!.name}.')),
                             );
                           },
                     icon: const Icon(Icons.verified_user_rounded, size: 18),
-                    label: const Text('Approve Gate Pass'),
+                    label: Text(sw ? 'Idhinisha Kibali cha Geti' : 'Approve Gate Pass'),
                   ),
                 ],
               ),
@@ -318,9 +339,10 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Sick Bay & Gate Pass')),
+      appBar: AppBar(title: Text(sw ? 'Zahanati na Kibali cha Geti' : 'Sick Bay & Gate Pass')),
       body: ShuleBackdrop(
         child: ListenableBuilder(
           listenable: widget.workspace,
@@ -340,15 +362,15 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                             Expanded(
                               child: MetricBlock(
                                 value: '${widget.workspace.activeSickBayCount}',
-                                label: 'In Sick Bay',
-                                caption: '${widget.workspace.sickBayVisits.length} total logs',
+                                label: sw ? 'Zahanatini' : 'In Sick Bay',
+                                caption: sw ? '${widget.workspace.sickBayVisits.length} kumbukumbu zote' : '${widget.workspace.sickBayVisits.length} total logs',
                               ),
                             ),
                             Expanded(
                               child: MetricBlock(
                                 value: '${widget.workspace.activeGateOutCount}',
-                                label: 'Out on Exeat',
-                                caption: '${widget.workspace.gatePasses.length} passes',
+                                label: sw ? 'Nje kwa Exeat' : 'Out on Exeat',
+                                caption: sw ? '${widget.workspace.gatePasses.length} vitambulisho' : '${widget.workspace.gatePasses.length} passes',
                               ),
                             ),
                           ],
@@ -361,12 +383,12 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                             FilledButton.icon(
                               onPressed: () => _openSickBaySheet(context),
                               icon: const Icon(Icons.medical_services_rounded, size: 18),
-                              label: const Text('Log Sick Bay'),
+                              label: Text(sw ? 'Rekodi Zahanati' : 'Log Sick Bay'),
                             ),
                             OutlinedButton.icon(
                               onPressed: () => _openGatePassSheet(context),
                               icon: const Icon(Icons.badge_outlined, size: 18),
-                              label: const Text('Issue Gate Pass'),
+                              label: Text(sw ? 'Toa Kibali cha Geti' : 'Issue Gate Pass'),
                             ),
                           ],
                         ),
@@ -378,13 +400,13 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                 Row(
                   children: [
                     ChoicePill(
-                      label: 'Sick Bay (Zahanati)',
+                      label: sw ? 'Zahanati' : 'Sick Bay (Zahanati)',
                       selected: _tab == 'sickbay',
                       onSelected: () => setState(() => _tab = 'sickbay'),
                     ),
                     const SizedBox(width: Space.xs),
                     ChoicePill(
-                      label: 'Gate Pass / Exeat',
+                      label: sw ? 'Kibali cha Geti / Exeat' : 'Gate Pass / Exeat',
                       selected: _tab == 'gatepass',
                       onSelected: () => setState(() => _tab = 'gatepass'),
                     ),
@@ -393,8 +415,8 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                 const SizedBox(height: Space.md),
                 if (_tab == 'sickbay') ...[
                   SectionHead(
-                    title: 'Sick Bay Medical Log',
-                    trailing: '${widget.workspace.sickBayVisits.length} visits',
+                    title: sw ? 'Kumbukumbu za Zahanati' : 'Sick Bay Medical Log',
+                    trailing: sw ? '${widget.workspace.sickBayVisits.length} ziara' : '${widget.workspace.sickBayVisits.length} visits',
                   ),
                   const SizedBox(height: Space.sm),
                   for (final v in widget.workspace.sickBayVisits) ...[
@@ -419,7 +441,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                                 ),
                               ),
                               StatusPill(
-                                label: v.disposition,
+                                label: _careLabel(v.disposition, sw),
                                 background: v.disposition == 'Hospital Referral'
                                     ? tokens.danger.withValues(alpha: 0.14)
                                     : v.disposition == 'Resting'
@@ -434,14 +456,16 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                             ],
                           ),
                           const SizedBox(height: Space.xs),
-                          Text('Symptoms: ${v.symptoms}', style: Theme.of(context).textTheme.bodySmall),
+                          Text(sw ? 'Dalili: ${v.symptoms}' : 'Symptoms: ${v.symptoms}', style: Theme.of(context).textTheme.bodySmall),
                           if (v.treatment.isNotEmpty)
-                            Text('Treatment: ${v.treatment}', style: Theme.of(context).textTheme.bodySmall),
+                            Text(sw ? 'Matibabu: ${v.treatment}' : 'Treatment: ${v.treatment}', style: Theme.of(context).textTheme.bodySmall),
                           const SizedBox(height: Space.xs),
                           Row(
                             children: [
                               StatusPill(
-                                label: v.parentNotified ? 'Parent Notified' : 'Parent Pending',
+                                label: v.parentNotified
+                                    ? (sw ? 'Mlezi amefahamiwa' : 'Parent Notified')
+                                    : (sw ? 'Mlezi anaksubiri' : 'Parent Pending'),
                                 background: tokens.blueWash,
                                 foreground: tokens.blueInk,
                               ),
@@ -452,7 +476,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                                     v.id,
                                     'Returned to Class',
                                   ),
-                                  child: const Text('Return to Class'),
+                                  child: Text(sw ? 'Rudi Darasani' : 'Return to Class'),
                                 ),
                             ],
                           ),
@@ -463,8 +487,8 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   ],
                 ] else ...[
                   SectionHead(
-                    title: 'Authorized Gate Passes (Exeat)',
-                    trailing: '${widget.workspace.gatePasses.length} records',
+                    title: sw ? 'Vitambulisho vya Geti Vilivyoidhinishwa (Exeat)' : 'Authorized Gate Passes (Exeat)',
+                    trailing: sw ? '${widget.workspace.gatePasses.length} kumbukumbu' : '${widget.workspace.gatePasses.length} records',
                   ),
                   const SizedBox(height: Space.sm),
                   for (final g in widget.workspace.gatePasses) ...[
@@ -485,7 +509,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                                         style: Theme.of(context).textTheme.titleSmall),
                                     Text('${g.reason} · ${g.timeLabel}',
                                         style: Theme.of(context).textTheme.bodySmall),
-                                    Text('Escort: ${g.escortName} (${g.escortPhone})',
+                                    Text(sw ? 'Mwakilishi: ${g.escortName} (${g.escortPhone})' : 'Escort: ${g.escortName} (${g.escortPhone})',
                                         style: Theme.of(context).textTheme.labelSmall),
                                   ],
                                 ),
@@ -496,7 +520,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                           Row(
                             children: [
                               StatusPill(
-                                label: g.status,
+                                label: _careLabel(g.status, sw),
                                 background: g.status == 'Checked Out'
                                     ? tokens.warning.withValues(alpha: 0.16)
                                     : g.status == 'Returned'
@@ -513,13 +537,13 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                                 TextButton(
                                   onPressed: () =>
                                       widget.workspace.updateGatePassStatus(g.id, 'Checked Out'),
-                                  child: const Text('Check Out'),
+                                  child: Text(sw ? 'Thibitisha Kutoka' : 'Check Out'),
                                 ),
                               if (g.status == 'Checked Out')
                                 TextButton(
                                   onPressed: () =>
                                       widget.workspace.updateGatePassStatus(g.id, 'Returned'),
-                                  child: const Text('Mark Returned'),
+                                  child: Text(sw ? 'Weka Amerudi' : 'Mark Returned'),
                                 ),
                             ],
                           ),
