@@ -455,7 +455,7 @@ class TeacherDeskView extends StatelessWidget {
               TextField(
                 controller: noteCtrl,
                 maxLines: 3,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: sw ? 'Shughuli na maendeleo ya kikao' : 'Session activity & progress note',
                   hintText: sw
                       ? 'Hudhurio, maandalizi ya mashindano, hatua ya mradi…'

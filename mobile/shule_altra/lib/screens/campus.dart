@@ -179,7 +179,7 @@ class _CampusScreenState extends State<CampusScreen> {
                     TextField(
                       controller: emailCtrl,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: sw ? 'Barua pepe iliyoidhinishwa (Gmail/kazi)' : 'Authorized Gmail / Work Email',
                         hintText: 'mwalimu.juma@gmail.com',
                       ),

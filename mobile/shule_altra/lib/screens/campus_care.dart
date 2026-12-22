@@ -104,7 +104,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     onChanged: (v) => setModalState(() => search = v.trim()),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
                       hintText: sw ? 'Tafuta mwanafunzi (500+ tayari)…' : 'Search learner (500+ ready)…',
                       prefixIcon: Icon(Icons.search_rounded, size: 18),
@@ -131,7 +131,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: symptomsCtrl,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: sw ? 'Dalili / Uchunguzi' : 'Symptoms / Observation',
                       hintText: sw ? 'mf. Hombo 38.2C, maumivu ya tumbo, msongo wa mchezo…' : 'e.g. Fever 38.2C, stomach ache, sports sprain…',
                     ),
@@ -140,7 +140,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   TextField(
                     controller: treatmentCtrl,
                     maxLines: 2,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: sw ? 'Dawa ya Kwanza / Iliyotolewa' : 'First Aid / Medication Given',
                       hintText: sw ? 'mf. Paracetamol, ORS, barafu, kuelekezwa kliniki…' : 'e.g. Paracetamol, ORS, ice compress, clinic referral…',
                     ),
@@ -291,7 +291,7 @@ class _CampusCareScreenState extends State<CampusCareScreen> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: reasonCtrl,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: sw ? 'Sababu ya Exeat / Kibali cha Geti' : 'Reason for Exeat / Gate Pass',
                       hintText: sw ? 'mf. Kliniki ya hospitali, kuchukua katikati ya muhula, dharura ya kifamilia…' : 'e.g. Hospital clinic, Mid-term pickup, Family emergency…',
                     ),
