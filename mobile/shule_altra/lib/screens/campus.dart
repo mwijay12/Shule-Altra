@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../design/glass.dart';
 import '../design/motion.dart';
@@ -47,6 +48,7 @@ class _CampusScreenState extends State<CampusScreen> {
   ];
 
   Future<void> _openAddStaffSheet(SchoolWorkspace w) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final nameCtrl = TextEditingController();
     final deptCtrl = TextEditingController(text: 'Sciences');
     final titleCtrl = TextEditingController(text: 'Subject Master');
@@ -93,21 +95,23 @@ class _CampusScreenState extends State<CampusScreen> {
                       ),
                     ),
                     const SizedBox(height: Space.md),
-                    Text('Authorize staff member', style: Theme.of(ctx).textTheme.headlineSmall),
+                    Text(sw ? 'Idhinisha mwalimu' : 'Authorize staff member', style: Theme.of(ctx).textTheme.headlineSmall),
                     Text(
-                      'Pre-authorize their Gmail or work email. When they sign in with Google (or set a password), Shule Altra assigns this exact role automatically.',
+                      sw
+                          ? 'Idhinisha barua pepe yao ya Gmail au ya kazi. Wakitiingia kwa Google (au kuweka nenosiri), Shule Altra humpa wadhifa huu moja kwa moja.'
+                          : 'Pre-authorize their Gmail or work email. When they sign in with Google (or set a password), Shule Altra assigns this exact role automatically.',
                       style: Theme.of(ctx).textTheme.bodySmall,
                     ),
                     const SizedBox(height: Space.md),
                     TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Full name',
-                        hintText: 'e.g. Mwl. Juma Bakari',
+                      decoration: InputDecoration(
+                        labelText: sw ? 'Jina kamili' : 'Full name',
+                        hintText: sw ? 'mf. Mwl. Juma Bakari' : 'e.g. Mwl. Juma Bakari',
                       ),
                     ),
                     const SizedBox(height: Space.sm),
-                    Text('Assign Role', style: Theme.of(ctx).textTheme.labelMedium),
+                    Text(sw ? 'Pega Wadhifa' : 'Assign Role', style: Theme.of(ctx).textTheme.labelMedium),
                     const SizedBox(height: Space.xs),
                     Wrap(
                       spacing: Space.xs,
@@ -122,20 +126,20 @@ class _CampusScreenState extends State<CampusScreen> {
                               setSheetState(() {
                                 role = r;
                                 deptCtrl.text = switch (r) {
-                                  'ADMIN' => 'Administration',
-                                  'BURSAR' => 'Accounts',
-                                  'HOSTEL' => 'Boarding & Hostels',
-                                  'TRANSPORT' => 'Campus Transport',
-                                  'CANTEEN' => 'Food & Catering',
-                                  _ => 'Academics',
+                                  'ADMIN' => sw ? 'Utawala' : 'Administration',
+                                  'BURSAR' => sw ? 'Hesabu' : 'Accounts',
+                                  'HOSTEL' => sw ? 'Ulezi na Bweni' : 'Boarding & Hostels',
+                                  'TRANSPORT' => sw ? 'Usafiri wa Shule' : 'Campus Transport',
+                                  'CANTEEN' => sw ? 'Chakula na Upishi' : 'Food & Catering',
+                                  _ => sw ? 'Masomo' : 'Academics',
                                 };
                                 if (r != 'TEACHER') {
                                   titleCtrl.text = switch (r) {
-                                    'ADMIN' => 'School Administrator',
-                                    'BURSAR' => 'School Bursar',
-                                    'HOSTEL' => 'Hostel Warden',
-                                    'TRANSPORT' => 'Transport Coordinator',
-                                    'CANTEEN' => 'Food & Kitchen Manager',
+                                    'ADMIN' => sw ? 'Msimamizi wa Shule' : 'School Administrator',
+                                    'BURSAR' => sw ? 'Mhasibu wa Shule' : 'School Bursar',
+                                    'HOSTEL' => sw ? 'Msimamizi wa Bweni' : 'Hostel Warden',
+                                    'TRANSPORT' => sw ? 'Msajili wa Usafiri' : 'Transport Coordinator',
+                                    'CANTEEN' => sw ? 'Meneja wa Chakula na Jiko' : 'Food & Kitchen Manager',
                                     _ => r,
                                   };
                                 }
@@ -147,12 +151,12 @@ class _CampusScreenState extends State<CampusScreen> {
                     const SizedBox(height: Space.xs),
                     Notice(
                       tone: NoticeTone.info,
-                      title: '$role access scope · Google Sign-In ready',
+                      title: sw ? '$role · Ruhusa za kuingia · Google tayari' : '$role access scope · Google Sign-In ready',
                       body: preview.summary,
                     ),
                     if (role == 'TEACHER') ...[
                       const SizedBox(height: Space.sm),
-                      Text('Subject Specialty (for Timetable & AI)', style: Theme.of(ctx).textTheme.labelMedium),
+                      Text(sw ? 'Ujuzi wa Somo (kwa Ratiba na AI)' : 'Subject Specialty (for Timetable & AI)', style: Theme.of(ctx).textTheme.labelMedium),
                       const SizedBox(height: Space.xs),
                       Wrap(
                         spacing: Space.xs,
@@ -176,7 +180,7 @@ class _CampusScreenState extends State<CampusScreen> {
                       controller: emailCtrl,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        labelText: 'Authorized Gmail / Work Email',
+                        labelText: sw ? 'Barua pepe iliyoidhinishwa (Gmail/kazi)' : 'Authorized Gmail / Work Email',
                         hintText: 'mwalimu.juma@gmail.com',
                       ),
                     ),
@@ -186,14 +190,14 @@ class _CampusScreenState extends State<CampusScreen> {
                         Expanded(
                           child: TextField(
                             controller: deptCtrl,
-                            decoration: const InputDecoration(labelText: 'Department'),
+                            decoration: InputDecoration(labelText: sw ? 'Idara' : 'Department'),
                           ),
                         ),
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: TextField(
                             controller: titleCtrl,
-                            decoration: const InputDecoration(labelText: 'Job title'),
+                            decoration: InputDecoration(labelText: sw ? 'Cheo' : 'Job title'),
                           ),
                         ),
                       ],
@@ -202,11 +206,11 @@ class _CampusScreenState extends State<CampusScreen> {
                     TextField(
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Phone number'),
+                      decoration: InputDecoration(labelText: sw ? 'Namba ya simu' : 'Phone number'),
                     ),
                     const SizedBox(height: Space.lg),
                     GradientButton(
-                      label: 'Authorize Staff & Invite',
+                      label: sw ? 'Idhinisha Mwalimu & Mwalike' : 'Authorize Staff & Invite',
                       icon: Icons.person_add_alt_1_rounded,
                       onPressed: () {
                         if (nameCtrl.text.trim().isEmpty) return;
@@ -215,7 +219,7 @@ class _CampusScreenState extends State<CampusScreen> {
                         w.addStaffMember(
                           fullName: nameCtrl.text,
                           role: role,
-                          department: deptCtrl.text.trim().isEmpty ? 'General' : deptCtrl.text,
+                          department: deptCtrl.text.trim().isEmpty ? (sw ? 'Jumla' : 'General') : deptCtrl.text,
                           title: titleCtrl.text.trim().isEmpty ? role : titleCtrl.text,
                           email: emailCtrl.text.trim().isEmpty ? fallbackEmail : emailCtrl.text,
                           phone: phoneCtrl.text,
@@ -235,9 +239,11 @@ class _CampusScreenState extends State<CampusScreen> {
 
     if (created == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Staff email authorized! They can now sign in with Google or set a password under this role.',
+            sw
+                ? 'Barua pepe ya mwalimu imeidhinishwa! Sasa anaweza kuingia kwa Google au kuweka nenosiri chini ya wadhifa huu.'
+                : 'Staff email authorized! They can now sign in with Google or set a password under this role.',
           ),
         ),
       );
@@ -245,6 +251,7 @@ class _CampusScreenState extends State<CampusScreen> {
   }
 
   Future<void> _openManageStaffSheet(SchoolWorkspace w, StaffMember member) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var role = _assignableRoles.contains(member.role) ? member.role : 'TEACHER';
     final deptCtrl = TextEditingController(text: member.department);
     final titleCtrl = TextEditingController(text: member.title);
@@ -306,22 +313,22 @@ class _CampusScreenState extends State<CampusScreen> {
                     const SizedBox(height: Space.xs),
                     Notice(
                       tone: NoticeTone.info,
-                      title: 'Permissions for $role',
+                      title: sw ? 'Ruhusa za $role' : 'Permissions for $role',
                       body: preview.summary,
                     ),
                     const SizedBox(height: Space.sm),
                     TextField(
                       controller: deptCtrl,
-                      decoration: const InputDecoration(labelText: 'Department'),
+                      decoration: InputDecoration(labelText: sw ? 'Idara' : 'Department'),
                     ),
                     const SizedBox(height: Space.sm),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(labelText: 'Job title'),
+                      decoration: InputDecoration(labelText: sw ? 'Cheo' : 'Job title'),
                     ),
                     const SizedBox(height: Space.lg),
                     GradientButton(
-                      label: 'Save role & department',
+                      label: sw ? 'Hifadhi wadhifa na idara' : 'Save role & department',
                       icon: Icons.verified_user_rounded,
                       onPressed: () {
                         w.updateStaffRole(
@@ -332,7 +339,7 @@ class _CampusScreenState extends State<CampusScreen> {
                         );
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Updated ${member.fullName} to $role.')),
+                          SnackBar(content: Text(sw ? 'Imesasishwa: ${member.fullName} sasa ni $role.' : 'Updated ${member.fullName} to $role.')),
                         );
                       },
                     ),
@@ -346,7 +353,7 @@ class _CampusScreenState extends State<CampusScreen> {
                         member.active ? Icons.block_rounded : Icons.check_circle_outline_rounded,
                         size: 18,
                       ),
-                      label: Text(member.active ? 'Suspend staff account' : 'Reactivate staff account'),
+                      label: Text(member.active ? (sw ? 'Simamisha akaunti ya mwalimu' : 'Suspend staff account') : (sw ? 'Washa upya akaunti ya mwalimu' : 'Reactivate staff account')),
                     ),
                   ],
                 ),
@@ -361,6 +368,7 @@ class _CampusScreenState extends State<CampusScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final w = widget.workspace;
     final access = w?.access ?? RoleAccess.forRole('ADMIN');
 
@@ -387,12 +395,14 @@ class _CampusScreenState extends State<CampusScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'People & Role Governance',
+                              sw ? 'Watu na Usimamizi wa Majukumu' : 'People & Role Governance',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Control who sees academic results, fee ledgers, hostels, or bus manifests.',
+                              sw
+                                  ? 'Dhibiti nani anaona matokeo, daftari za ada, bweni, au orodha za basi.'
+                                  : 'Control who sees academic results, fee ledgers, hostels, or bus manifests.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -406,22 +416,22 @@ class _CampusScreenState extends State<CampusScreen> {
                       Expanded(
                         child: MetricBlock(
                           value: '$activeCount',
-                          label: 'Active staff',
-                          caption: '${staff.length - activeCount} suspended',
+                          label: sw ? 'Walimu hai' : 'Active staff',
+                          caption: sw ? '${staff.length - activeCount} zimesimamishwa' : '${staff.length - activeCount} suspended',
                         ),
                       ),
                       Expanded(
                         child: MetricBlock(
                           value: '${staff.length}',
-                          label: 'Total accounts',
-                          caption: '6 RBAC roles',
+                          label: sw ? 'Akaunti zote' : 'Total accounts',
+                          caption: sw ? 'Majukumu 6 ya RBAC' : '6 RBAC roles',
                         ),
                       ),
                       if (w != null)
                         FilledButton.icon(
                           onPressed: () => _openAddStaffSheet(w),
                           icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                          label: const Text('Add staff'),
+                          label: Text(sw ? 'Ongeza mwalimu' : 'Add staff'),
                         ),
                     ],
                   ),
@@ -447,8 +457,8 @@ class _CampusScreenState extends State<CampusScreen> {
             ),
             const SizedBox(height: Space.md),
             SectionHead(
-              title: 'Staff directory',
-              trailing: '${filteredStaff.length} people',
+              title: sw ? 'Orodha ya walimu' : 'Staff directory',
+              trailing: sw ? '${filteredStaff.length} watu' : '${filteredStaff.length} people',
             ),
             const SizedBox(height: Space.sm),
             for (var i = 0; i < filteredStaff.length; i++) ...[
@@ -500,7 +510,7 @@ class _CampusScreenState extends State<CampusScreen> {
                               ),
                               const SizedBox(height: 4),
                               StatusPill(
-                                label: member.active ? 'Active' : 'Suspended',
+                                label: member.active ? (sw ? 'Hai' : 'Active') : (sw ? 'Imesimamishwa' : 'Suspended'),
                                 background: member.active
                                     ? tokens.success.withValues(alpha: 0.14)
                                     : tokens.danger.withValues(alpha: 0.14),
@@ -526,7 +536,7 @@ class _CampusScreenState extends State<CampusScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionHead(
-                      title: 'Boarding hostels',
+                      title: sw ? 'Bweni' : 'Boarding hostels',
                       trailing: '${hostelList.length} wings',
                     ),
                     const SizedBox(height: Space.sm),
@@ -557,14 +567,14 @@ class _CampusScreenState extends State<CampusScreen> {
                                         style: Theme.of(context).textTheme.bodySmall,
                                       ),
                                       Text(
-                                        'Warden: ${hostel.warden}',
+                                        sw ? 'Msimamizi: ${hostel.warden}' : 'Warden: ${hostel.warden}',
                                         style: Theme.of(context).textTheme.labelSmall,
                                       ),
                                     ],
                                   ),
                                 ),
                                 StatusPill(
-                                  label: w != null ? '$occupied/${hostel.capacity}' : '${hostel.capacity} beds',
+                                  label: w != null ? '$occupied/${hostel.capacity}' : (sw ? '${hostel.capacity} vitanda' : '${hostel.capacity} beds'),
                                   background: tokens.blueWash,
                                   foreground: tokens.blueInk,
                                 ),
@@ -589,7 +599,7 @@ class _CampusScreenState extends State<CampusScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionHead(
-                      title: 'Transport routes',
+                      title: sw ? 'Njia za usafiri' : 'Transport routes',
                       trailing: '${routeList.length} buses',
                     ),
                     const SizedBox(height: Space.sm),
@@ -613,14 +623,14 @@ class _CampusScreenState extends State<CampusScreen> {
                                         style: Theme.of(context).textTheme.bodySmall,
                                       ),
                                       Text(
-                                        'Driver: ${route.driver} (${route.phone})',
+                                        sw ? 'Dereva: ${route.driver} (${route.phone})' : 'Driver: ${route.driver} (${route.phone})',
                                         style: Theme.of(context).textTheme.labelSmall,
                                       ),
                                     ],
                                   ),
                                 ),
                                 StatusPill(
-                                  label: w != null ? '$riders riders' : route.status,
+                                  label: w != null ? (sw ? '$riders abiria' : '$riders riders') : route.status,
                                   background: tokens.blueWash,
                                   foreground: tokens.blueInk,
                                 ),
@@ -643,7 +653,7 @@ class _CampusScreenState extends State<CampusScreen> {
     return Scaffold(
       backgroundColor: tokens.canvas,
       appBar: AppBar(
-        title: Text(access.canManageStaff ? 'Staff & Campus Desk' : 'Campus Operations'),
+        title: Text(access.canManageStaff ? (sw ? 'Walimu na Meza ya Shule' : 'Staff & Campus Desk') : (sw ? 'Operesheni za Shule' : 'Campus Operations')),
       ),
       body: ShuleBackdrop(
         child: w != null

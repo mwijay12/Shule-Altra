@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../data/saved_timetable.dart';
 import '../data/school_gateway.dart';
@@ -84,8 +85,11 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
       setState(() => _error = error.message);
     } catch (_) {
       if (!mounted || generation != _generation || uid != widget.session.uid) return;
+      final sw = ShuleLocaleScope.isSwahiliOf(context);
       setState(
-        () => _error = 'The timetable could not be read. Check the connection and try again.',
+        () => _error = sw
+            ? 'Imeshindwa kusoma ratiba. Angalia muunganisho na jaribu tena.'
+            : 'The timetable could not be read. Check the connection and try again.',
       );
     } finally {
       if (mounted && generation == _generation && uid == widget.session.uid) {
@@ -97,23 +101,28 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final schedule = _schedule;
     return ShuleBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('School timetable')),
+        appBar: AppBar(title: Text(sw ? 'Ratiba ya shule' : 'School timetable')),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(Space.gutter, Space.sm, Space.gutter, Space.xxl),
           children: [
-            const Notice(
-              title: 'Saved school schedule · read-only',
-              body: 'Online server read. Reload to see newer changes; school permissions apply.',
+            Notice(
+              title: sw ? 'Ratiba iliyohifadhiwa ya shule · kusoma tu' : 'Saved school schedule · read-only',
+              body: sw
+                  ? 'Imesomwa kutoka kwa seva. Pakia upya kuona mabadiliko; ruhusa za shule zinatekelezwa.'
+                  : 'Online server read. Reload to see newer changes; school permissions apply.',
             ),
             const SizedBox(height: Space.lg),
             if (_uid == null)
-              const Notice(
-                title: 'Sign in required',
-                body: 'Return to Learners and sign in to read your school timetable.',
+              Notice(
+                title: sw ? 'Kuingia kunahitajika' : 'Sign in required',
+                body: sw
+                    ? 'Rudi kwenye Wanafunzi na uingie ili kusoma ratiba ya shule.'
+                    : 'Return to Learners and sign in to read your school timetable.',
               )
             else ...[
               ShuleGlassCard(
@@ -124,7 +133,7 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                     DropdownButtonFormField<String>(
                       value: _className,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Class'),
+                      decoration: InputDecoration(labelText: sw ? 'Darasa' : 'Class'),
                       items: timetableClasses
                           .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                           .toList(),
@@ -141,7 +150,7 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                     DropdownButtonFormField<String>(
                       value: _stream,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Stream'),
+                      decoration: InputDecoration(labelText: sw ? 'Mkondo' : 'Stream'),
                       items: timetableStreams
                           .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                           .toList(),
@@ -158,7 +167,7 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                     DropdownButtonFormField<String>(
                       value: _day,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Day'),
+                      decoration: InputDecoration(labelText: sw ? 'Siku' : 'Day'),
                       items: timetableDays
                           .map((value) => DropdownMenuItem(value: value, child: Text(value)))
                           .toList(),
@@ -170,7 +179,7 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                     FilledButton.icon(
                       onPressed: _loading ? null : _load,
                       icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Load timetable'),
+                      label: Text(sw ? 'Pakia ratiba' : 'Load timetable'),
                     ),
                   ],
                 ),
@@ -182,22 +191,25 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (_error != null)
-                Notice(title: 'Could not load timetable', body: _error!, tone: NoticeTone.danger)
+                Notice(title: sw ? 'Imeshindwa kupakia ratiba' : 'Could not load timetable', body: _error!, tone: NoticeTone.danger)
               else if (_loaded && schedule == null)
-                const Notice(
-                  title: 'No saved schedule',
-                  body: 'No schedule was found for this class and stream.',
+                Notice(
+                  title: sw ? 'Hakuna ratiba iliyohifadhiwa' : 'No saved schedule',
+                  body: sw
+                      ? 'Hakuna ratiba iliyopatikana kwa darasa hili na mkondo huu.'
+                      : 'No schedule was found for this class and stream.',
                 )
               else if (schedule == null)
                 ShuleGlassCard(
                   child: Text(
-                    'Choose a class and stream, then load its saved timetable. '
-                    'Changing the day does not require another read.',
+                    sw
+                        ? 'Chagua darasa na mkondo, kisha pakia ratiba yake iliyohifadhiwa. Kubadilisha siku hakihitaji usomaji mwingine.'
+                        : 'Choose a class and stream, then load its saved timetable. Changing the day does not require another read.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
               else ...[
-                SectionHead(title: '$_day · $_className $_stream', trailing: 'Read-only'),
+                SectionHead(title: '$_day · $_className $_stream', trailing: sw ? 'Kusoma tu' : 'Read-only'),
                 const SizedBox(height: Space.md),
                 ShuleGlassCard(
                   glowCorner: true,
@@ -212,7 +224,7 @@ class _SavedTimetableScreenState extends State<SavedTimetableScreen> {
                                 ? period.label
                                 : (slot?.subject.trim().isNotEmpty == true
                                     ? slot!.subject
-                                    : 'Not scheduled');
+                                            : (sw ? 'Haijapangwa' : 'Not scheduled'));
                             final detail = slot == null
                                 ? ''
                                 : [slot.teacher, slot.room]
