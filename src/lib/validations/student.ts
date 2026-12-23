@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { O_LEVEL_CLASSES } from '@/lib/academics/config';
+import { DEFAULT_LEVEL, LEVELS, type SchoolLevel } from '@/lib/academics/level';
 
 export const studentSchema = z.object({
   id: z.string().min(3, 'ID required'),
@@ -20,7 +20,19 @@ export const studentSchema = z.object({
 });
 
 export type StudentFormData = z.infer<typeof studentSchema>;
+
+/**
+ * Admission validation for a school's level: the class must be one of that
+ * level's tiers (Standard 1–7 for primary, Form 1–4 for O-Level, …).
+ */
+export function studentSchemaFor(level: SchoolLevel = DEFAULT_LEVEL) {
+  const tiers = LEVELS[level].tiers;
+  return studentSchema.extend({
+    class: z.enum(tiers as unknown as [string, ...string[]], {
+      errorMap: () => ({ message: `Select one of: ${tiers.join(', ')}` }),
+    }),
+  });
+}
+
 /** Demo admissions are O-level only; live schools keep their configured tiers. */
-export const oLevelStudentSchema = studentSchema.extend({
-  class: z.enum(O_LEVEL_CLASSES, { errorMap: () => ({ message: 'Select Form 1, 2, 3 or 4' }) }),
-});
+export const oLevelStudentSchema = studentSchemaFor('o_level');

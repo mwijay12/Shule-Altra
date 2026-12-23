@@ -59,6 +59,8 @@ jobs:
         run: npm run demo:smoke:integrity
       - name: O-level consistency
         run: npm run demo:smoke:olevel
+      - name: School level adaptation (Chekechea/Primary/O/A)
+        run: npm run demo:smoke:levels
       - name: Frame budget (animation must be visible)
         run: npm run demo:smoke:perf
       - name: Motion spec (tokens, GPU-only, chart choreography)

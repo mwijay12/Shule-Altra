@@ -95,6 +95,33 @@ export function classifyCseeDivision(subjects: SubjectGrade[]): DivisionResult {
 // Alias for consistency
 export const calculateCSEEDivision = classifyCseeDivision;
 
+// ── ACSEE (Form VI) division classification ──
+// The division comes from the three combination (principal) subjects only:
+// A=1 … F=7, fewer points is better. General Studies is graded but never
+// counts towards the division (NECTA examination guide).
+// I: 3–9, II: 10–12, III: 13–17, IV: 18–19, 0: 20–21.
+const ACSEE_NON_PRINCIPAL = ['General Studies', 'Basic Applied Mathematics'];
+
+export function classifyAcseeDivision(subjects: SubjectGrade[]): DivisionResult {
+  const principals = subjects.filter(s => !ACSEE_NON_PRINCIPAL.includes(s.subject));
+  const counted = principals.length >= 3 ? principals : subjects;
+  if (counted.length < 3) {
+    return { division: '0', totalPoints: 0, bestSubjects: [], classification: 'Incomplete' };
+  }
+
+  const totalPoints = counted.reduce((s, c) => s + c.points, 0);
+  let div = '0';
+  if (totalPoints >= 3 && totalPoints <= 9) div = 'I';
+  else if (totalPoints <= 12) div = 'II';
+  else if (totalPoints <= 17) div = 'III';
+  else if (totalPoints <= 19) div = 'IV';
+
+  return { division: div, totalPoints, bestSubjects: counted, classification: `Division ${div}` };
+}
+
+// Alias for consistency with other parts of the app
+export const calculateACSEEDivision = classifyAcseeDivision;
+
 /**
  * Calculates rankings for a list of students based on their grades.
  */

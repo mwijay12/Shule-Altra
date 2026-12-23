@@ -17,10 +17,13 @@ import {
   SUBJECTS_SECONDARY,
 } from '@/data/fixtures/tanzanian-names';
 import { DemoTimestamp } from './timestamp';
-import { ACADEMIC_LEVEL, DEFAULT_SCHOOL_TYPE, O_LEVEL_CLASSES } from '@/lib/academics/config';
+import { O_LEVEL_CLASSES } from '@/lib/academics/config';
+import { DEFAULT_LEVEL, LEVELS } from '@/lib/academics/level';
 
-// v7 aligns the demo identity with the Shule Altra product brand. Old caches are reseeded automatically.
-export const DEMO_SCHEMA_VERSION = 7;
+// v8 records the school level on the identity and school documents so the
+// demo can prove level adaptation (Chekechea/Primary/O-Level/A-Level).
+// Old caches are reseeded automatically.
+export const DEMO_SCHEMA_VERSION = 8;
 export const DEMO_SCHOOL_ID = 'school-001';
 
 export interface DemoDataset {
@@ -211,6 +214,7 @@ export function demoIdentity(): Record<string, any> {
 }
 
 function buildIdentity(): Record<string, any> {
+  const profile = LEVELS[DEFAULT_LEVEL];
   return {
     name: 'SHULE ALTRA SECONDARY SCHOOL',
     shortName: 'Shule Altra',
@@ -221,9 +225,10 @@ function buildIdentity(): Record<string, any> {
     address: 'Plot 45, Ali Hassan Mwinyi Road, Kinondoni',
     contactPhone: '+255 754 123 456',
     contactEmail: 'info@shulealtra.sc.tz',
-    tiers: [...O_LEVEL_CLASSES],
-    academicLevel: ACADEMIC_LEVEL,
-    type: DEFAULT_SCHOOL_TYPE,
+    level: profile.id,
+    tiers: [...profile.tiers],
+    academicLevel: profile.label,
+    type: profile.type,
     logo: '',
     demoMode: true,
     updatedAt: daysAgo(3),
@@ -307,12 +312,9 @@ function buildGrades(
   const records: Array<{ path: string; data: Record<string, any> }> = [];
   let counter = 0;
 
-  const subjectSets: Record<string, string[]> = {
-    'Form 1': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography'],
-    'Form 2': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography'],
-    'Form 3': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'History'],
-    'Form 4': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography', 'History', 'Commerce'],
-  };
+  // Form I–IV subject groupings live with the O-Level profile so admissions,
+  // registers and grades always agree on what each form sits.
+  const subjectSets: Readonly<Record<string, readonly string[]>> = LEVELS.o_level.subjectGroups;
 
   const exams: Array<{ term: string; examType: string }> = [
     { term: 'Term 1', examType: 'Mid-Term' },
@@ -631,8 +633,9 @@ export function buildDemoDataset(): DemoDataset {
     id: DEMO_SCHOOL_ID,
     name: 'SHULE ALTRA SECONDARY SCHOOL',
     academicYear: '2026',
-    type: DEFAULT_SCHOOL_TYPE,
-    academicLevel: ACADEMIC_LEVEL,
+    level: DEFAULT_LEVEL,
+    type: LEVELS[DEFAULT_LEVEL].type,
+    academicLevel: LEVELS[DEFAULT_LEVEL].label,
     region: 'Dar es Salaam',
     district: 'Kinondoni',
     motto: 'Elimu ni Ufunguo wa Maisha',

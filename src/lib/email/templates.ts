@@ -12,6 +12,7 @@
  */
 
 import type { EmailTemplateId, RenderedEmail, Recipient } from './types'
+import { gradingLabelFor, resolveLevel } from '@/lib/academics/level'
 
 const BRAND = {
   navy: '#0e1130',
@@ -187,11 +188,14 @@ export function renderEmail(
     period?: string
     message?: string
     when?: string
+    /** School level driving captions such as the grading row (defaults to O-Level). */
+    level?: string
   } = {}
 ): RenderedEmail {
   const name = ctx.recipient.name.split(' ')[0] ?? 'Parent'
   const learner = ctx.recipient.learner ?? 'your child'
   const today = data.date ?? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const grading = gradingLabelFor(resolveLevel(data.level).id)
 
   const base = {
     'fee-reminder': () => {
@@ -219,7 +223,7 @@ export function renderEmail(
       const blocks: Block[] = [
         { kind: 'lede', text: `Dear ${name}, Term 2 results for ${learner} are published on the NECTA matrix and the report card is ready.` },
         { kind: 'callout', label: 'Division', value: data.division ?? 'I', note: `Average ${data.average?.toFixed(1) ?? '—'}% · Term 2 2026` },
-        { kind: 'facts', rows: [['Learner', learner], ['Class', ctx.recipient.className ?? '—'], ['Grading', 'NECTA CSEE'], ['Published', today]] },
+        { kind: 'facts', rows: [['Learner', learner], ['Class', ctx.recipient.className ?? '—'], ['Grading', grading], ['Published', today]] },
         { kind: 'paragraph', text: 'The report card carries grade points per subject, class position, conduct and the head master’s remarks. It is a vector PDF — it prints cleanly and the marks are selectable text.' },
         { kind: 'button', label: 'Open the report card', href: `${ctx.linkBase}/login?demo=1` },
         { kind: 'signature', name: 'Dr. Josephat Mwakalinga', role: 'Head Master · Shule Altra Secondary School' },

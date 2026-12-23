@@ -16,12 +16,12 @@ import {
   Firestore
 } from 'firebase/firestore';
 import { 
-  getCSEEGrade, 
-  getPSLEGrade, 
   calculateCSEEDivision, 
+  classifyAcseeDivision,
   calculateClassRankings,
   type SubjectGrade 
 } from '@/lib/necta-logic';
+import { combineAssessment, nectaGradeFor, resolveLevel, type LevelProfile } from '@/lib/academics/level';
 import type { ReportCardData, SubjectResult } from '@/types/report';
 
 /**
@@ -45,7 +45,10 @@ export async function buildReportCardData(
 
     const schoolData = schoolSnap.data();
     const studentData = studentSnap.data();
-    const schoolType = (schoolData.type || 'secondary') as 'primary' | 'secondary';
+    // The recorded level wins over the coarse type: identity/school docs carry
+    // `academicLevel` (or `level`), falling back to `type` and finally O-Level.
+    const profile: LevelProfile = resolveLevel(schoolData);
+    const schoolType = profile.type;
 
     // 2. Fetch grades
     const gradesQuery = query(
@@ -59,13 +62,20 @@ export async function buildReportCardData(
     // 3. Map Subject Results
     const subjectResults: SubjectResult[] = gradesSnap.docs.map(d => {
       const g = d.data();
-      const necta = schoolType === 'secondary' 
-        ? getCSEEGrade(g.score) 
-        : getPSLEGrade(g.score);
-      
+      // NECTA CSEE/ACSEE tally continuous assessment at 30% with the final
+      // exam at 70%; a plain `score` (legacy rows) stands as the final mark.
+      const score = g.caScore != null && g.examScore != null
+        ? combineAssessment(Number(g.caScore), Number(g.examScore), profile.assessment)
+        : Number(g.score);
+      const necta = nectaGradeFor(profile, score) ?? {
+        grade: '—',
+        points: 0,
+        remark: 'School based',
+      };
+
       return {
         subject: g.subject,
-        score: g.score,
+        score,
         grade: necta.grade,
         points: necta.points,
         remark: necta.remark
@@ -78,7 +88,7 @@ export async function buildReportCardData(
     let totalPoints = 0;
     
     if (subjectResults.length > 0) {
-      if (schoolType === 'secondary') {
+      if (profile.exam === 'CSEE' || profile.exam === 'ACSEE') {
         const nectaSubjects: SubjectGrade[] = subjectResults.map(r => ({
           subject: r.subject,
           score: r.score,
@@ -87,7 +97,9 @@ export async function buildReportCardData(
         }));
         
         try {
-          const divResult = calculateCSEEDivision(nectaSubjects);
+          const divResult = profile.exam === 'CSEE'
+            ? calculateCSEEDivision(nectaSubjects)
+            : classifyAcseeDivision(nectaSubjects);
           division = divResult.division;
           totalPoints = divResult.totalPoints;
           classification = divResult.classification;
@@ -95,9 +107,13 @@ export async function buildReportCardData(
           division = '0';
           classification = 'Incomplete Assessment';
         }
-      } else {
+      } else if (profile.exam === 'PSLE') {
         totalPoints = subjectResults.reduce((sum, r) => sum + r.points, 0);
         classification = 'Primary Level Grade';
+      } else {
+        // Chekechea: no NECTA exam, no points — recorded scores stand as-is.
+        totalPoints = 0;
+        classification = 'Pre-Primary · school based';
       }
     }
 
@@ -126,8 +142,11 @@ export async function buildReportCardData(
       
       const pSubjects: SubjectGrade[] = pGradesSnap.docs.map(gd => {
         const g = gd.data();
-        const n = schoolType === 'secondary' ? getCSEEGrade(g.score) : getPSLEGrade(g.score);
-        return { subject: g.subject, score: g.score, grade: n.grade, points: n.points };
+        const score = g.caScore != null && g.examScore != null
+          ? combineAssessment(Number(g.caScore), Number(g.examScore), profile.assessment)
+          : Number(g.score);
+        const n = nectaGradeFor(profile, score) ?? { grade: '—', points: 0, remark: 'School based' };
+        return { subject: g.subject, score, grade: n.grade, points: n.points };
       });
 
       return {

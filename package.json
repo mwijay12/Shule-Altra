@@ -28,6 +28,7 @@
     "demo:marks": "tsx --tsconfig tsconfig.json scripts/demo-smoke/marks.ts",
     "demo:photos": "tsx --tsconfig tsconfig.json scripts/demo-smoke/photos.ts",
     "demo:smoke:olevel": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/o-level.tsx",
+    "demo:smoke:levels": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/school-levels.ts",
     "demo:smoke:motion": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/motion.tsx",
     "demo:smoke:landing": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/landing.tsx",
     "demo:smoke:copy": "tsx --tsconfig tsconfig.smoke.json scripts/demo-smoke/copy.ts",

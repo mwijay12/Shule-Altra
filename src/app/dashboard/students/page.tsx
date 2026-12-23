@@ -70,7 +70,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import type { Student } from "@/types/student"
 import { DEMO_MODE } from "@/lib/demo/config"
-import { ACADEMIC_LEVEL_LABEL, DEFAULT_CLASS, classOptions } from "@/lib/academics/config"
+import { ACADEMIC_LEVEL_LABEL, DEFAULT_CLASS, classOptions, resolveLevel } from "@/lib/academics/config"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { RegisterSplit, FeesByClass, ChartPanel } from "@/components/admin/module-charts"
 import { StatusManagement } from "@/components/students/status-management"
@@ -281,6 +281,7 @@ export default function StudentsPage() {
         return
       }
       const { downloadReportCard } = await import("@/lib/pdf/report-card")
+      const identitySnap = await getDoc(doc(db, "schools", "school-001", "config", "identity"))
       await downloadReportCard({
         student: {
           id: selectedStudent.id,
@@ -289,6 +290,7 @@ export default function StudentsPage() {
           admissionNumber: (selectedStudent as any).admissionNumber ?? selectedStudent.id,
           gender: selectedStudent.gender,
         },
+        level: resolveLevel(identitySnap.exists() ? identitySnap.data() : undefined).id,
         grades,
         term: "Term 2",
         academicYear: "2026",

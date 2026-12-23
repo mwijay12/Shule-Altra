@@ -37,7 +37,7 @@ import { seedDemoData } from "@/lib/seed/write-demo-data"
 import { clearDemoData } from "@/lib/seed/clear-demo-data"
 import { Progress } from "@/components/ui/progress"
 import { AnimatedNumber } from "@/components/ui/animated-number"
-import { ACADEMIC_LEVEL, ACADEMIC_LEVEL_LABEL, O_LEVEL_CLASSES, classOptions } from "@/lib/academics/config"
+import { O_LEVEL_CLASSES, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
 import { DEMO_MODE } from "@/lib/demo/config"
 import { SidebarPreferencesEditor } from "@/components/admin/sidebar-preferences"
 import { LandingEditor } from "@/components/admin/landing-editor"
@@ -69,6 +69,10 @@ export default function SettingsPage() {
 
   const identityRef = useMemoFirebase(() => doc(db, "schools", schoolId || "school-001", "config", "identity"), [db, schoolId])
   const { data: identity, isLoading } = useDoc(identityRef)
+  // The school's own level drives the labels; an unread identity falls back
+  // to the demo's O-Level default, so first paint matches the seeded school.
+  const schoolLevel = resolveLevel(identity)
+  const levelLabel = academicLevelLabel(schoolLevel.id)
   const [booted, setBooted] = useState(false)
   const [savingIdentity, setSavingIdentity] = useState(false)
   useEffect(() => setBooted(true), [])
@@ -202,7 +206,7 @@ export default function SettingsPage() {
           </Badge>
           <h1 className="text-xl sm:text-2xl font-semibold text-primary tracking-tight">{t("Mipangilio", "Settings")}</h1>
           <p className="text-muted-foreground font-semibold text-[12px]">{t("Utambulisho wa shule, viwango vya taaluma, otomatiki na ukurasa wa umma.", "School identity, academic tiers, automation and the public landing page.")}</p>
-          <Badge variant="secondary" className="rounded-full px-3 py-1 text-[12px] font-semibold">{DEMO_MODE ? t(`${ACADEMIC_LEVEL_LABEL} shule ya sekondari`, `${ACADEMIC_LEVEL_LABEL} secondary school`) : t("Viwango vya taaluma vilivyopangwa", "Configured academic tiers")}</Badge>
+          <Badge variant="secondary" className="rounded-full px-3 py-1 text-[12px] font-semibold">{DEMO_MODE ? t(`${levelLabel} shule ya sekondari`, `${levelLabel} secondary school`) : t("Viwango vya taaluma vilivyopangwa", "Configured academic tiers")}</Badge>
         </div>
       </div>
 
@@ -259,7 +263,7 @@ export default function SettingsPage() {
         <TabsContent value="academic" className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
           <Card className="border-none shadow-xl rounded-[2.5rem] bg-card/60">
             <CardHeader className="bg-primary/5 border-b p-8">
-              <CardTitle className="text-base font-semibold">{DEMO_MODE ? t(`Viwango vya taaluma vya ${ACADEMIC_LEVEL}`, `${ACADEMIC_LEVEL} academic tiers`) : t("Viwango vya taaluma", "Academic tiers")}</CardTitle>
+              <CardTitle className="text-base font-semibold">{DEMO_MODE ? t(`Viwango vya taaluma vya ${schoolLevel.label}`, `${schoolLevel.label} academic tiers`) : t("Viwango vya taaluma", "Academic tiers")}</CardTitle>
               <CardDescription className="text-[13px] font-bold leading-relaxed">
                 {DEMO_MODE ? t("Shule hii ya majaribio inatumia Kidato 1–4 pekee. Usajili, wasifu wa wanafunzi, tathmini na ratiba vinatumia madarasa haya ya O-level.", "This demo school uses Form 1–4 only. Enrollment, student profiles, assessments and the timetable share these O-level classes.") : t("Chagua viwango vinavyotolewa na shule hii. Weka angalau kimoja kimewashwa.", "Choose the tiers offered by this school. Keep at least one enabled.")}
               </CardDescription>

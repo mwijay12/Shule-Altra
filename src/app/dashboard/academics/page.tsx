@@ -44,13 +44,13 @@ import {
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from "@/firebase"
-import { collection, query, orderBy, doc, where, addDoc, serverTimestamp, getDocs } from "firebase/firestore"
+import { collection, query, orderBy, doc, where, addDoc, serverTimestamp, getDocs, getDoc } from "firebase/firestore"
 import { getCSEEGrade, calculateCSEEDivision, calculateClassRankings, analyzeSubjectPerformance, type SubjectGrade } from "@/lib/necta-logic"
 import { cn } from "@/lib/utils"
 import type { Student } from "@/types/student"
 import type { GradeRecord } from "@/types/grade"
 import { SUBJECTS_SECONDARY } from "@/data/fixtures/tanzanian-names"
-import { O_LEVEL_CLASSES } from "@/lib/academics/config"
+import { O_LEVEL_CLASSES, resolveLevel } from "@/lib/academics/config"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { StatCard } from "@/components/admin/stat-card"
 import { ChartPanel, SubjectAverages, DivisionSpread } from "@/components/admin/module-charts"
@@ -189,7 +189,8 @@ export default function AcademicsPage() {
       if (!user || (!isAdmin && (!isTeacher || assignmentsLoading || assignmentsError || !canTeach(assignments ?? [], gradingStudent.class, subject)))) throw new Error(t('Hujapangwa kwenye darasa na somo hili.', 'You are not assigned to this class and subject.'))
       if (gradesLoading || gradesError || !grades) throw new Error(t('Alama za sasa hazikupakikwa. Jaribu tena kabla ya kurekodi alama.', 'The current marks could not be loaded. Try again before recording a mark.'))
       if (grades.some(g => g.studentId === gradingStudent.id && g.subject === subject && (!g.academicYear || g.academicYear === activeYear))) throw new Error(t('Alama ya somo na mtihani huu tayari ipo. Omba msimamizi aikague.', 'A mark for this subject and exam already exists. Ask an administrator to review it.'))
-      await saveAssessment(db, { studentId: gradingStudent.id, className: gradingStudent.class, subject, score, term: activeTerm, examType: activeExam, year: activeYear, actorUid: user.uid })
+      const identitySnap = await getDoc(doc(db, "schools", "school-001", "config", "identity"))
+      await saveAssessment(db, { studentId: gradingStudent.id, className: gradingStudent.class, subject, score, term: activeTerm, examType: activeExam, year: activeYear, actorUid: user.uid, level: resolveLevel(identitySnap.exists() ? identitySnap.data() : undefined).id })
       toast({ title: t("Tathmini imerekodiwa", "Assessment recorded"), description: t(`Alama imeongezwa kwa ${gradingStudent.name}.`, `Mark added for ${gradingStudent.name}.`) })
       setGradingStudent(null)
     } catch (err) {
@@ -221,6 +222,7 @@ export default function AcademicsPage() {
       }
 
       const { downloadReportCard } = await import("@/lib/pdf/report-card")
+      const identitySnap = await getDoc(doc(db, "schools", "school-001", "config", "identity"))
       await downloadReportCard({
         student: {
           id: student.id,
@@ -229,6 +231,7 @@ export default function AcademicsPage() {
           admissionNumber: (student as any).admissionNumber ?? student.id,
           gender: student.gender,
         },
+        level: resolveLevel(identitySnap.exists() ? identitySnap.data() : undefined).id,
         grades: Array.from(bySubject.entries()).map(([subject, score]) => ({ subject, score })),
         term: `${activeTerm} · ${activeExam}`,
         academicYear: activeYear,
