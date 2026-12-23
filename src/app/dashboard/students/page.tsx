@@ -72,6 +72,7 @@ import type { Student } from "@/types/student"
 import { DEMO_MODE } from "@/lib/demo/config"
 import { DEFAULT_CLASS, LEVELS, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
 import { A_LEVEL_COMBINATIONS } from "@/lib/academics/level"
+import { classFee } from "@/lib/demo/seed-data"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { RegisterSplit, FeesByClass, ChartPanel } from "@/components/admin/module-charts"
 import { StatusManagement } from "@/components/students/status-management"
@@ -206,6 +207,9 @@ export default function StudentsPage() {
         status: "Active",
         conductPoints: 100,
         balance: 0,
+        // Multi-tier fees: a new learner owes their class's annual fee, not
+        // a flat school-wide rate.
+        totalFeesExpected: classFee(resolveLevel(identity).id, data.class),
         photoUrl,
         enrollmentDate: data.enrollmentDate || new Date().toISOString().split('T')[0],
         createdAt: serverTimestamp()

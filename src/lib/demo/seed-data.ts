@@ -309,7 +309,7 @@ function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
       const hostel = boarder ? pick(HOSTELS).name : undefined;
       const route = boarder ? undefined : pick(ROUTES).name;
 
-      const expected = demo.fees[className] || demo.defaultFee;
+      const expected = classFee(level, className);
       const arrears = chance(0.22) ? between(5, 15) * 10_000 : 0;
       const paidRatio = chance(0.42) ? 1 : 0.25 + rand() * 0.7;
       const totalPaid = Math.min(expected + arrears, Math.round((expected * paidRatio) / 1000) * 1000);
@@ -357,6 +357,12 @@ function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
   });
 
   return { records, summary };
+}
+
+/** Annual fee a class pays at a level (falls back to the level default). */
+export function classFee(level: SchoolLevel, className: string): number {
+  const demo = LEVEL_DEMO[level];
+  return demo.fees[className] ?? demo.defaultFee;
 }
 
 /**

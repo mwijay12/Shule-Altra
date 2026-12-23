@@ -55,6 +55,8 @@ import { StatCard } from "@/components/admin/stat-card"
 import { FeesByClass, RegisterSplit, ChartPanel } from "@/components/admin/module-charts"
 import type { Transaction } from "@/types/finance"
 import type { Student } from "@/types/student"
+import { useSchoolLevel } from "@/lib/academics/use-school-level"
+import { classFee } from "@/lib/demo/seed-data"
 import { WaveSection } from '@/components/motion/wave-section';
 
 const BUDGETS = {
@@ -229,6 +231,7 @@ export default function FinancePage() {
           <TabsTrigger value="suppliers" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Wasambazaji", "Suppliers")}</TabsTrigger>
           <TabsTrigger value="expenses" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Matumizi", "Expenses")}</TabsTrigger>
           <TabsTrigger value="record-payment" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Rekodi Malipo", "Record Payment")}</TabsTrigger>
+          <TabsTrigger value="fee-structure" className="min-h-9 rounded-lg px-3.5 text-xs font-medium">{t("Mwundo wa Ada", "Fee structure")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="suppliers"><SupplierRegister /></TabsContent>
@@ -283,6 +286,10 @@ export default function FinancePage() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="fee-structure" className="space-y-4">
+          <FeeStructurePanel students={students ?? []} />
         </TabsContent>
 
         <TabsContent value="control-number">
@@ -506,5 +513,50 @@ export default function FinancePage() {
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+/** Per-class annual fees for the active school level — the multi-tier fee structure. */
+function FeeStructurePanel({ students }: { students: Student[] }) {
+  const t = useT()
+  const level = useSchoolLevel()
+  const rows = level.tiers.map((cls) => {
+    const inClass = students.filter((s) => s.class === cls)
+    return {
+      cls,
+      learners: inClass.length,
+      fee: classFee(level.id, cls),
+      outstanding: inClass.reduce((sum, s) => sum + (Number(s.balance) || 0), 0),
+    }
+  })
+  return (
+    <Card className="overflow-hidden rounded-xl border border-border bg-card">
+      <CardHeader className="border-b border-border bg-muted/20 p-4 sm:p-5">
+        <CardTitle className="text-base font-semibold text-foreground">{t("Mwundo wa ada kwa darasa", "Fee structure by class")}</CardTitle>
+        <CardDescription className="text-xs text-muted-foreground">
+          {`${level.label} · ${level.sublabel}`} — {t("ada ya kila darasa kwa mwaka", "annual fee per class")}
+        </CardDescription>
+      </CardHeader>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="pl-5 text-xs font-semibold">{t("Darasa", "Class")}</TableHead>
+            <TableHead className="text-xs font-semibold">{t("Wanafunzi", "Learners")}</TableHead>
+            <TableHead className="text-right text-xs font-semibold">{t("Ada kwa mwaka", "Annual fee")}</TableHead>
+            <TableHead className="pr-5 text-right text-xs font-semibold">{t("Inayodaiwa", "Outstanding")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.cls}>
+              <TableCell className="pl-5 text-sm font-medium">{row.cls}</TableCell>
+              <TableCell className="text-sm tabular-nums">{row.learners}</TableCell>
+              <TableCell className="text-right text-sm tabular-nums">{formatTZS(row.fee)}</TableCell>
+              <TableCell className="pr-5 text-right text-sm tabular-nums">{formatTZS(row.outstanding)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
   )
 }
