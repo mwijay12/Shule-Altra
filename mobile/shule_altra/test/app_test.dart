@@ -118,7 +118,7 @@ void main() {
     expect(find.descendant(of: dock, matching: find.text('AI')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('Roll Call')), findsOneWidget);
     expect(find.descendant(of: dock, matching: find.text('More')), findsOneWidget);
-    expect(find.text('Boarding Wings & Occupancy'), findsOneWidget);
+    expect(find.text('Mabweni na Ujazo'), findsOneWidget);
 
     // Tap center AI tab directly from bottom dock
     await tester.tap(find.descendant(of: dock, matching: find.text('AI')));
@@ -142,9 +142,9 @@ void main() {
 
     await tester.tap(find.descendant(of: dock, matching: find.text('Analytics')));
     await tester.pumpAndSettle();
-    expect(find.text('Fee Collection'), findsOneWidget);
+    expect(find.text('Ukusanyaji Ada'), findsOneWidget);
     await tapText(tester, '90D');
-    expect(find.textContaining('90D window'), findsOneWidget);
+    expect(find.textContaining('90D dirisha'), findsOneWidget);
     await gateway.dispose();
   });
 

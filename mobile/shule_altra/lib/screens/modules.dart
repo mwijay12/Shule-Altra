@@ -22,6 +22,7 @@ import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
+import '../app/locale_controller.dart';
 import 'campus_care.dart';
 
 String formatCompactTzs(double amount) {
@@ -33,6 +34,10 @@ String formatCompactTzs(double amount) {
   }
   return formatTzs(amount);
 }
+
+/// English/Kiswahili display switch — stored values stay English.
+String _sd(BuildContext context, String en, String sw) =>
+    ShuleLocaleScope.isSwahiliOf(context) ? sw : en;
 
 /* -------------------------------------------------------------------------- */
 /*  Reusable Animated Analytics Primitives                                    */
@@ -276,9 +281,9 @@ class _AnimatedFeeTrendCardState extends State<AnimatedFeeTrendCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Fee collections trend', style: Theme.of(context).textTheme.titleMedium),
+                    Text(_sd(context, 'Fee collections trend', 'Mwenendo wa ukusanyaji ada'), style: Theme.of(context).textTheme.titleMedium),
                     Text(
-                      'TZS ${totalPeriod.toStringAsFixed(1)}M in $_range window',
+                      _sd(context, 'TZS ${totalPeriod.toStringAsFixed(1)}M in $_range window', 'TZS ${totalPeriod.toStringAsFixed(1)}M katika dirisha la $_range'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -401,7 +406,7 @@ class AnalyticsScreen extends StatelessWidget {
           children: [
             if (embedded) ...[
               BrandBar(
-                subtitle: '${workspace.identity.name.toUpperCase()} · ANALYTICS',
+                subtitle: _sd(context, '${workspace.identity.name.toUpperCase()} · ANALYTICS', '${workspace.identity.name.toUpperCase()} · UCHAMBUZI'),
                 trailing: StatusPill(
                   label: workspace.activeStaff.label,
                   background: tokens.blueWash,
@@ -423,7 +428,7 @@ class AnalyticsScreen extends StatelessWidget {
     if (embedded) return body;
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: Text('${workspace.activeStaff.label} Analytics')),
+      appBar: AppBar(title: Text(_sd(context, '${workspace.activeStaff.label} Analytics', '${workspace.activeStaff.label} Uchambuzi'))),
       body: ShuleBackdrop(child: body),
     );
   }
@@ -449,14 +454,14 @@ class AnalyticsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(label: 'ACADEMIC ANALYTICS · TEACHER SCOPE', uppercase: true),
+              StatusPill(label: _sd(context, 'ACADEMIC ANALYTICS · TEACHER SCOPE', 'UCHAMBUZI WA KIELIMU · MWFALIMI'), uppercase: true),
               const SizedBox(height: Space.md),
               Row(
                 children: [
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: f4Pass,
-                      label: 'Form 4 Pass',
+                      label: _sd(context, 'Form 4 Pass', 'Kupita Kidato 4'),
                       caption: 'GPA ${workspace.classGpaFor('Form 4').toStringAsFixed(2)}',
                       color: tokens.primary,
                     ),
@@ -465,8 +470,8 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: workspace.attendanceRate / 100.0,
-                      label: 'Presence',
-                      caption: '${workspace.absentCount} absent today',
+                      label: _sd(context, 'Presence', 'Upo'),
+                      caption: _sd(context, '${workspace.absentCount} absent today', '${workspace.absentCount} hayupo leo'),
                       color: tokens.success,
                     ),
                   ),
@@ -477,7 +482,7 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.lg),
-      const SectionHead(title: 'Class NECTA GPA (Form 1–4)', trailing: 'Lower is stronger'),
+      SectionHead(title: _sd(context, 'Class NECTA GPA (Form 1–4)', 'GPA ya NECTA ya Darasa (Kidato 1–4)'), trailing: _sd(context, 'Lower is stronger', 'Chini ni bora zaidi')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
@@ -515,7 +520,7 @@ class AnalyticsScreen extends StatelessWidget {
       ),
       if (subjects.isNotEmpty) ...[
         const SizedBox(height: Space.lg),
-        SectionHead(title: 'Form 4 Subject Means', trailing: '${subjects.length} subjects'),
+        SectionHead(title: _sd(context, 'Form 4 Subject Means', 'Wastani wa Masomo ya Kidato 4'), trailing: _sd(context, '${subjects.length} subjects', '${subjects.length} masomo')),
         const SizedBox(height: Space.sm),
         ShuleGlassCard(
           child: Column(
@@ -549,7 +554,7 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ],
       const SizedBox(height: Space.lg),
-      SectionHead(title: 'School NECTA Divisions', trailing: '$total learners'),
+      SectionHead(title: _sd(context, 'School NECTA Divisions', 'Madara ya NECTA ya Shule'), trailing: _sd(context, '$total learners', '$total wanafunzi')),
       const SizedBox(height: Space.sm),
       _buildNectaDivisionsCard(context, tokens),
     ];
@@ -570,15 +575,15 @@ class AnalyticsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(label: 'BOARDING ANALYTICS · HOSTEL SCOPE', uppercase: true),
+              StatusPill(label: _sd(context, 'BOARDING ANALYTICS · HOSTEL SCOPE', 'UCHAMBUZI WA BWENI · MONGOJA'), uppercase: true),
               const SizedBox(height: Space.md),
               Row(
                 children: [
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: occ,
-                      label: 'Bed Occupancy',
-                      caption: '${boarders.length}/$totalBeds beds',
+                      label: _sd(context, 'Bed Occupancy', 'Ujazo wa Vitanda'),
+                      caption: _sd(context, '${boarders.length}/$totalBeds beds', '${boarders.length}/$totalBeds vitanda'),
                       color: tokens.primary,
                     ),
                   ),
@@ -586,8 +591,8 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: pres,
-                      label: 'Boarder Roll Call',
-                      caption: '${boarders.length - present} absent',
+                      label: _sd(context, 'Boarder Roll Call', 'Hudhuria ya Wabweni'),
+                      caption: _sd(context, '${boarders.length - present} absent', '${boarders.length - present} hayupo'),
                       color: tokens.success,
                     ),
                   ),
@@ -598,7 +603,7 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.lg),
-      SectionHead(title: 'Wing Utilization', trailing: '${workspace.hostels.length} wings'),
+      SectionHead(title: _sd(context, 'Wing Utilization', 'Matumizi ya Mabweni'), trailing: _sd(context, '${workspace.hostels.length} wings', '${workspace.hostels.length} mabweni')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
@@ -651,15 +656,15 @@ class AnalyticsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(label: 'FLEET ANALYTICS · TRANSPORT SCOPE', uppercase: true),
+              StatusPill(label: _sd(context, 'FLEET ANALYTICS · TRANSPORT SCOPE', 'UCHAMBUZI WA USAFIRISHAJI · MENDA'), uppercase: true),
               const SizedBox(height: Space.md),
               Row(
                 children: [
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: boardedFrac,
-                      label: 'Riders Boarded',
-                      caption: '$boarded of ${riders.length}',
+                      label: _sd(context, 'Riders Boarded', 'Wabebwa Waliopanda'),
+                      caption: _sd(context, '$boarded of ${riders.length}', '$boarded kati ya ${riders.length}'),
                       color: tokens.primary,
                     ),
                   ),
@@ -667,8 +672,8 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: routeFrac,
-                      label: 'Active Corridors',
-                      caption: '$activeRoutes of ${workspace.routes.length}',
+                      label: _sd(context, 'Active Corridors', 'Njia Zinazotumika'),
+                      caption: _sd(context, '$activeRoutes of ${workspace.routes.length}', '$activeRoutes kati ya ${workspace.routes.length}'),
                       color: tokens.success,
                     ),
                   ),
@@ -679,7 +684,7 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.lg),
-      SectionHead(title: 'Corridor Load', trailing: '${workspace.routes.length} buses'),
+      SectionHead(title: _sd(context, 'Corridor Load', 'Mzigo wa Njia'), trailing: _sd(context, '${workspace.routes.length} buses', '${workspace.routes.length} mabasi')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
@@ -694,7 +699,7 @@ class AnalyticsScreen extends StatelessWidget {
                       children: [
                         Expanded(child: Text(r.name, style: Theme.of(context).textTheme.titleSmall)),
                         Text(
-                          '${workspace.routeRiders(r.name)} riders · ${workspace.routeTripStatusFor(r.name)}',
+                          _sd(context, '${workspace.routeRiders(r.name)} riders · ${workspace.routeTripStatusFor(r.name)}', '${workspace.routeRiders(r.name)} wabebwa · ${workspace.routeTripStatusFor(r.name)}'),
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: tokens.blueInk,
                                 fontWeight: FontWeight.w700,
@@ -735,15 +740,15 @@ class AnalyticsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(label: 'FOOD & KITCHEN ANALYTICS', uppercase: true),
+              StatusPill(label: _sd(context, 'FOOD & KITCHEN ANALYTICS', 'UCHAMBUZI WA CHAKULA JIKONI'), uppercase: true),
               const SizedBox(height: Space.md),
               Row(
                 children: [
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: healthFrac,
-                      label: 'Store Health',
-                      caption: '${workspace.lowFoodStockCount} low stock',
+                      label: _sd(context, 'Store Health', 'Hali ya Hifadhi'),
+                      caption: _sd(context, '${workspace.lowFoodStockCount} low stock', '${workspace.lowFoodStockCount} chini ya kiwango'),
                       color: workspace.lowFoodStockCount > 0 ? tokens.warning : tokens.success,
                     ),
                   ),
@@ -751,8 +756,8 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: mealCoverage,
-                      label: 'Meal Coverage',
-                      caption: '${workspace.mealLogs.length} meals logged',
+                      label: _sd(context, 'Meal Coverage', 'Ufikikaji wa Milio'),
+                      caption: _sd(context, '${workspace.mealLogs.length} meals logged', '${workspace.mealLogs.length} milio imeandikwa'),
                       color: tokens.primary,
                     ),
                   ),
@@ -760,11 +765,11 @@ class AnalyticsScreen extends StatelessWidget {
               ),
               const SizedBox(height: Space.md),
               FactRow(
-                label: 'Supplier deliveries total',
+                label: _sd(context, 'Supplier deliveries total', 'Jumla ya mizigo ya wasambazaji'),
                 value: formatTzs(workspace.totalFoodSpendTzs),
               ),
               FactRow(
-                label: 'Pending supplier invoices',
+                label: _sd(context, 'Pending supplier invoices', 'Ankara za wasambazaji zinazosubiri'),
                 value: formatTzs(workspace.pendingFoodInvoicesTzs),
               ),
             ],
@@ -772,7 +777,7 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.lg),
-      SectionHead(title: 'Dry Store & Fuel Levels', trailing: '${stock.length} staples'),
+      SectionHead(title: _sd(context, 'Dry Store & Fuel Levels', 'Hifadhi Kavu na Viwango vya Mafuta'), trailing: _sd(context, '${stock.length} staples', '${stock.length} mahitaji')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
@@ -835,8 +840,8 @@ class AnalyticsScreen extends StatelessWidget {
             children: [
               StatusPill(
                 label: workspace.activeStaff.role == 'BURSAR'
-                    ? 'FINANCE PULSE · BURSAR SCOPE'
-                    : 'LIVE EXECUTIVE PULSE · ${workspace.identity.shortName.toUpperCase()}',
+                    ? _sd(context, 'FINANCE PULSE · BURSAR SCOPE', 'PULSI YA FEDHA · MHASIBU')
+                    : _sd(context, 'LIVE EXECUTIVE PULSE · ${workspace.identity.shortName.toUpperCase()}', 'PULSI YA UTENDAJI · ${workspace.identity.shortName.toUpperCase()}'),
                 uppercase: true,
               ),
               const SizedBox(height: Space.md),
@@ -845,7 +850,7 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: workspace.feeCollectionRate / 100.0,
-                      label: 'Fee Collection',
+                      label: _sd(context, 'Fee Collection', 'Ukusanyaji Ada'),
                       caption: formatCompactTzs(workspace.totalCollectedFees),
                       color: tokens.primary,
                     ),
@@ -854,8 +859,8 @@ class AnalyticsScreen extends StatelessWidget {
                   Expanded(
                     child: AnimatedRingMeter(
                       fraction: workspace.attendanceRate / 100.0,
-                      label: 'Presence',
-                      caption: '${workspace.absentCount} absent today',
+                      label: _sd(context, 'Presence', 'Upo'),
+                      caption: _sd(context, '${workspace.absentCount} absent today', '${workspace.absentCount} hayupo leo'),
                       color: tokens.success,
                     ),
                   ),
@@ -868,7 +873,7 @@ class AnalyticsScreen extends StatelessWidget {
       const SizedBox(height: Space.lg),
       AnimatedFeeTrendCard(workspace: workspace),
       const SizedBox(height: Space.lg),
-      const SectionHead(title: 'Outstanding by class', trailing: 'Animated'),
+      SectionHead(title: _sd(context, 'Outstanding by class', 'Deni kwa darasa'), trailing: _sd(context, 'Animated', 'Inahamishika')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
@@ -918,29 +923,29 @@ class AnalyticsScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: Space.lg),
-      const SectionHead(title: 'Food & Supplier Spend', trailing: 'Kitchen ledger'),
+      SectionHead(title: _sd(context, 'Food & Supplier Spend', 'Matumizi ya Chakula na Wasambazaji'), trailing: _sd(context, 'Kitchen ledger', 'Daftari la Jiko')),
       const SizedBox(height: Space.sm),
       ShuleGlassCard(
         child: Column(
           children: [
             FactRow(
-              label: 'Food & fuel deliveries',
+              label: _sd(context, 'Food & fuel deliveries', 'Mizigo ya chakula na mafuta'),
               value: formatTzs(workspace.totalFoodSpendTzs),
             ),
             FactRow(
-              label: 'Pending supplier invoices',
+              label: _sd(context, 'Pending supplier invoices', 'Ankara za wasambazaji zinazosubiri'),
               value: formatTzs(workspace.pendingFoodInvoicesTzs),
             ),
             FactRow(
-              label: 'Low kitchen stock alerts',
-              value: '${workspace.lowFoodStockCount} items',
+              label: _sd(context, 'Low kitchen stock alerts', 'Tahadhari za hifadhi ndogo jikoni'),
+              value: _sd(context, '${workspace.lowFoodStockCount} items', '${workspace.lowFoodStockCount} bidhaa'),
             ),
           ],
         ),
       ),
       if (workspace.access.canViewAcademics) ...[
         const SizedBox(height: Space.lg),
-        SectionHead(title: 'NECTA CSEE divisions', trailing: '$total learners'),
+        SectionHead(title: _sd(context, 'NECTA CSEE divisions', 'Madara ya NECTA CSEE'), trailing: _sd(context, '$total learners', '$total wanafunzi')),
         const SizedBox(height: Space.sm),
         _buildNectaDivisionsCard(context, tokens),
       ],
@@ -979,7 +984,7 @@ class AnalyticsScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              entry.key,
+                              _sd(context, entry.key, {'Division I': 'Daraja I', 'Division II': 'Daraja II', 'Division III': 'Daraja III', 'Division IV': 'Daraja IV', 'Division 0': 'Daraja 0'}[entry.key] ?? entry.key),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodyMedium,
@@ -987,7 +992,7 @@ class AnalyticsScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: Space.sm),
                           Text(
-                            '${entry.value} students',
+                            '${entry.value} wanafunzi',
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   color: tokens.blueInk,
                                   fontWeight: FontWeight.w700,
@@ -1085,7 +1090,7 @@ void showHostelWingSheet({
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Close',
+                        tooltip: _sd(ctx, 'Close', 'Funga'),
                         onPressed: () => Navigator.pop(ctx),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -1095,7 +1100,7 @@ void showHostelWingSheet({
                   TextField(
                     onChanged: (v) => setSheetState(() => query = v.trim()),
                     decoration: const InputDecoration(
-                      hintText: 'Search boarder in this wing…',
+                      hintText: _sd(ctx, 'Search boarder in this wing…', 'Tafuta mwenyeji katika bweni hili…'),
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
                   ),
@@ -1104,7 +1109,7 @@ void showHostelWingSheet({
                     child: boarders.isEmpty
                         ? Center(
                             child: Text(
-                              'No boarders currently assigned to ${wing.name}.',
+                              _sd(ctx, 'No boarders currently assigned to ${wing.name}.', 'Hakuna wabweni waliopewa ${wing.name} sasa.'),
                               style: Theme.of(ctx).textTheme.bodyMedium,
                             ),
                           )
@@ -1130,7 +1135,7 @@ void showHostelWingSheet({
                                             style: Theme.of(ctx).textTheme.titleSmall,
                                           ),
                                           Text(
-                                            '${b.className} ${b.stream} · $room · Prep: $eve',
+                                            _sd(ctx, '${b.className} ${b.stream} · $room · Prep: $eve', '${b.className} ${b.stream} · $room · Matayarisho: $eve'),
                                             style: Theme.of(ctx).textTheme.bodySmall,
                                           ),
                                         ],
@@ -1144,7 +1149,7 @@ void showHostelWingSheet({
                                         learner: b,
                                         currentWing: wing.name,
                                       ),
-                                      child: const Text('Transfer'),
+                                      child: Text(_sd(ctx, 'Transfer', 'Hamisha')),
                                     ),
                                   ],
                                 ),
@@ -1207,13 +1212,13 @@ void _openTransferBoarderSheet({
                 ),
               ),
               const SizedBox(height: Space.md),
-              Text('Transfer Boarder / Room', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(_sd(ctx, 'Transfer Boarder / Room', 'Hamisha Mwenyeji / Chumba'), style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
-                '${learner.name} (${learner.className} ${learner.stream}) · Currently in $currentWing',
+                _sd(ctx, '${learner.name} (${learner.className} ${learner.stream}) · Currently in $currentWing', '${learner.name} (${learner.className} ${learner.stream}) · Sasa yuko $currentWing'),
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.md),
-              Text('Target Hostel Wing', style: Theme.of(ctx).textTheme.labelMedium),
+              Text(_sd(ctx, 'Target Hostel Wing', 'Bweni Lengwa'), style: Theme.of(ctx).textTheme.labelMedium),
               const SizedBox(height: Space.xs),
               Wrap(
                 spacing: Space.xs,
@@ -1232,13 +1237,13 @@ void _openTransferBoarderSheet({
               TextField(
                 controller: roomCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Room & Bed Number',
-                  hintText: 'e.g. Room 08 · Bed 2',
+                  labelText: _sd(ctx, 'Room & Bed Number', 'Chumba na Namba ya Kitanda'),
+                  hintText: _sd(ctx, 'e.g. Room 08 · Bed 2', 'k.m. Chumba 08 · Kitanda 2'),
                 ),
               ),
               const SizedBox(height: Space.md),
               GradientButton(
-                label: 'Confirm Hostel Transfer',
+                label: _sd(ctx, 'Confirm Hostel Transfer', 'Thibitisha Uhamishaji wa Bweni'),
                 icon: Icons.swap_horiz_rounded,
                 onPressed: () {
                   workspace.transferBoarderHostel(
@@ -1250,7 +1255,7 @@ void _openTransferBoarderSheet({
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'Transferred ${learner.name} to $targetWing (${roomCtrl.text.trim()}).',
+                        _sd(ctx, 'Transferred ${learner.name} to $targetWing (${roomCtrl.text.trim()}).', 'Amehamishwa ${learner.name} kwenda $targetWing (${roomCtrl.text.trim()}).'),
                       ),
                     ),
                   );
@@ -1306,7 +1311,7 @@ class HostelHubView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Log Dormitory Inspection', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(_sd(ctx, 'Log Dormitory Inspection', 'Rekodi Ukaguzi wa Chumba'), style: Theme.of(ctx).textTheme.headlineSmall),
                 const SizedBox(height: Space.sm),
                 Wrap(
                   spacing: Space.xs,
@@ -1327,7 +1332,7 @@ class HostelHubView extends StatelessWidget {
                   children: [
                     for (final score in const ['Excellent', 'Satisfactory', 'Needs Attention'])
                       ChoicePill(
-                        label: score,
+                        label: _sd(ctx, score, {'Excellent': 'Vizuri sana', 'Satisfactory': 'Vizuri', 'Needs Attention': 'Inahitaji Kuzingatia'}[score] ?? score),
                         compact: true,
                         selected: cleanliness == score,
                         onSelected: () => setModalState(() => cleanliness = score),
@@ -1339,7 +1344,7 @@ class HostelHubView extends StatelessWidget {
                   controller: noteCtrl,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Inspection notes (beds, hygiene, lights-out)',
+                    labelText: _sd(ctx, 'Inspection notes (beds, hygiene, lights-out)', 'Maelezo ya ukaguzi (vitanda, usafi, kuzima taa)'),
                   ),
                 ),
                 const SizedBox(height: Space.md),
@@ -1354,7 +1359,7 @@ class HostelHubView extends StatelessWidget {
                     Navigator.pop(ctx);
                   },
                   icon: const Icon(Icons.fact_check_rounded, size: 18),
-                  label: const Text('Save Dorm Inspection'),
+                  label: Text(_sd(ctx, 'Save Dorm Inspection', 'Hifadhi Ukaguzi wa Chumba')),
                 ),
               ],
             ),
@@ -1385,7 +1390,7 @@ class HostelHubView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             BrandBar(
-              subtitle: '${workspace.identity.name.toUpperCase()} · BOARDING',
+              subtitle: _sd(context, '${workspace.identity.name.toUpperCase()} · BOARDING', '${workspace.identity.name.toUpperCase()} · BWENI'),
               trailing: StatusPill(
                 label: staff.label,
                 background: tokens.blueWash,
@@ -1394,11 +1399,11 @@ class HostelHubView extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             BrandPanel(
-              eyebrow: 'HOSTEL COMMAND · ${SchoolProfile.termLabel.toUpperCase()}',
-              title: 'Boarding Wings & Occupancy',
+              eyebrow: _sd(context, 'HOSTEL COMMAND · ${SchoolProfile.termLabel.toUpperCase()}', 'AMRI YA BWENI · ${SchoolProfile.termLabel.toUpperCase()}'),
+              title: _sd(context, 'Boarding Wings & Occupancy', 'Mabweni na Ujazo'),
               body:
-                  '${boarders.length} boarders across ${hostelList.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). Tap any wing below to manage rooms & transfer boarders.',
-              actionLabel: 'View ${boarders.length} Boarders',
+                  _sd(context, '${boarders.length} boarders across ${hostelList.length} wings (${occupancyPct.toStringAsFixed(0)}% capacity). Tap any wing below to manage rooms & transfer boarders.', '${boarders.length} wabweni katika mabweni ${hostelList.length} (${occupancyPct.toStringAsFixed(0)}% ujazo). Gusa bweni lolote hapa chini kusimamia vyumba na kuhamisha wabweni.'),
+              actionLabel: _sd(context, 'View ${boarders.length} Boarders', 'Ona wabweni ${boarders.length}'),
               onAction: onOpenBoarders,
             ),
             const SizedBox(height: Space.md),
@@ -1414,13 +1419,13 @@ class HostelHubView extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.local_hospital_outlined, size: 18),
                   label: Text(
-                    'Sick Bay (${workspace.activeSickBayCount}) & Gate (${workspace.activeGateOutCount})',
+                    _sd(context, 'Sick Bay (${workspace.activeSickBayCount}) & Gate (${workspace.activeGateOutCount})', 'Chumba cha Wagonjwa (${workspace.activeSickBayCount}) & Lango (${workspace.activeGateOutCount})'),
                   ),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _openDormInspectionSheet(context),
                   icon: const Icon(Icons.checklist_rounded, size: 18),
-                  label: const Text('Log Dorm Inspection'),
+                  label: Text(_sd(context, 'Log Dorm Inspection', 'Rekodi Ukaguzi wa Chumba')),
                 ),
               ],
             ),
@@ -1433,8 +1438,8 @@ class HostelHubView extends StatelessWidget {
                     onTap: onOpenBoarders,
                     child: MetricBlock(
                       value: '${boarders.length}',
-                      label: 'Boarders',
-                      caption: '$totalCapacity beds',
+                      label: _sd(context, 'Boarders', 'Wabweni'),
+                      caption: _sd(context, '$totalCapacity beds', '$totalCapacity vitanda'),
                     ),
                   ),
                 ),
@@ -1445,8 +1450,8 @@ class HostelHubView extends StatelessWidget {
                     onTap: onOpenRollCall,
                     child: MetricBlock(
                       value: '$presentBoarders',
-                      label: 'Evening Prep',
-                      caption: '${boarders.length - presentBoarders} absent',
+                      label: _sd(context, 'Evening Prep', 'Matayarisho ya Jioni'),
+                      caption: _sd(context, '${boarders.length - presentBoarders} absent', '${boarders.length - presentBoarders} hayupo'),
                     ),
                   ),
                 ),
@@ -1457,15 +1462,15 @@ class HostelHubView extends StatelessWidget {
               children: [
                 Expanded(
                   child: SectionHead(
-                    title: '${hostelList.length} Hostel wings',
-                    trailing: 'Tap to manage & transfer',
+                    title: _sd(context, '${hostelList.length} Hostel wings', '${hostelList.length} mabweni'),
+                    trailing: _sd(context, 'Tap to manage & transfer', 'Gusa kusimamia na kuhamisha'),
                   ),
                 ),
                 TextButton.icon(
                   onPressed: () => showShulePdfActionSheet(
                     context: context,
-                    title: 'Boarding Hostels Register',
-                    subtitle: '${boarders.length} boarders across ${hostelList.length} wings',
+                    title: _sd(context, 'Boarding Hostels Register', 'Sajili ya Mabweni'),
+                    subtitle: _sd(context, '${boarders.length} boarders across ${hostelList.length} wings', '${boarders.length} wabweni katika mabweni ${hostelList.length}'),
                     onShare: () => ShulePdfService.shareDocument(
                       name: 'ShuleAltra_Boarding_Register.pdf',
                       build: () => ShulePdfService.buildClassRegisterPdf(
@@ -1486,7 +1491,7 @@ class HostelHubView extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.share_rounded, size: 18),
-                  label: const Text('Share / Print'),
+                  label: Text(_sd(context, 'Share / Print', 'Shiriki / Chapisha')),
                 ),
               ],
             ),
@@ -1517,7 +1522,7 @@ class HostelHubView extends StatelessWidget {
                                 children: [
                                   Text(wing.name, style: Theme.of(context).textTheme.titleSmall),
                                   Text(
-                                    '${wing.type} · ${wing.block} · ${wing.rooms} rooms · ${wing.warden}',
+                                    _sd(context, '${wing.type} · ${wing.block} · ${wing.rooms} rooms · ${wing.warden}', '${wing.type} · ${wing.block} · ${wing.rooms} vyumba · ${wing.warden}'),
                                     style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
@@ -1547,8 +1552,8 @@ class HostelHubView extends StatelessWidget {
             if (workspace.dormInspections.isNotEmpty) ...[
               const SizedBox(height: Space.md),
               SectionHead(
-                title: 'Recent Dorm Inspections',
-                trailing: '${workspace.dormInspections.length} logs',
+                title: _sd(context, 'Recent Dorm Inspections', 'Ukaguzi wa Hivi Karibuni wa Vyumba'),
+                trailing: _sd(context, '${workspace.dormInspections.length} logs', '${workspace.dormInspections.length} kumbukumbu'),
               ),
               const SizedBox(height: Space.sm),
               for (final insp in workspace.dormInspections.take(4)) ...[
@@ -1563,7 +1568,7 @@ class HostelHubView extends StatelessWidget {
                             child: Text(insp.wingName, style: Theme.of(context).textTheme.titleSmall),
                           ),
                           StatusPill(
-                            label: insp.cleanliness,
+                            label: _sd(context, insp.cleanliness, {'Excellent': 'Vizuri sana', 'Satisfactory': 'Vizuri', 'Needs Attention': 'Inahitaji Kuzingatia'}[insp.cleanliness] ?? insp.cleanliness),
                             background: (insp.cleanliness == 'Needs Attention'
                                     ? tokens.warning
                                     : tokens.success)
@@ -1645,7 +1650,7 @@ class TransportHubView extends StatelessWidget {
               const SizedBox(height: Space.md),
               Text(route.name, style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
-                '${route.vehicle} · Driver: ${route.driver} (${route.phone}) · Departs ${route.departureTime}',
+                _sd(ctx, '${route.vehicle} · Driver: ${route.driver} (${route.phone}) · Departs ${route.departureTime}', '${route.vehicle} · Dereva: ${route.driver} (${route.phone}) · Inaondoka ${route.departureTime}'),
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.sm),
@@ -1660,7 +1665,7 @@ class TransportHubView extends StatelessWidget {
                       'Delayed',
                     ]) ...[
                       ChoicePill(
-                        label: st,
+                        label: _sd(ctx, st, {'At School': 'Shuleni', 'Morning Pickup': 'Kuchukua Asubuhi', 'Evening Drop-off': 'Kuachisha Jioni', 'Delayed': 'Kuchelewa'}[st] ?? st),
                         compact: true,
                         selected: workspace.routeTripStatusFor(route.name) == st,
                         onSelected: () => workspace.setRouteTripStatus(route.name, st),
@@ -1672,8 +1677,8 @@ class TransportHubView extends StatelessWidget {
               ),
               const SizedBox(height: Space.md),
               SectionHead(
-                title: 'Simple Boarding Checklist',
-                trailing: '${routeRiders.length} riders',
+                title: _sd(ctx, 'Simple Boarding Checklist', 'Orodha Rahisi ya Kubeba'),
+                trailing: _sd(ctx, '${routeRiders.length} riders', '${routeRiders.length} wabebwa'),
               ),
               const SizedBox(height: Space.xs),
               Expanded(
@@ -1701,7 +1706,7 @@ class TransportHubView extends StatelessWidget {
                                   style: Theme.of(ctx).textTheme.titleSmall,
                                 ),
                                 Text(
-                                  '${r.className} · Guardian: ${r.guardianPhone}',
+                                  _sd(ctx, '${r.className} · Guardian: ${r.guardianPhone}', '${r.className} · Mlezi: ${r.guardianPhone}'),
                                   style: Theme.of(ctx).textTheme.labelSmall,
                                 ),
                               ],
@@ -1746,7 +1751,7 @@ class TransportHubView extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             BrandBar(
-              subtitle: '${workspace.identity.name.toUpperCase()} · TRANSPORT',
+              subtitle: _sd(context, '${workspace.identity.name.toUpperCase()} · TRANSPORT', '${workspace.identity.name.toUpperCase()} · USAFIRISHAJI'),
               trailing: StatusPill(
                 label: workspace.activeStaff.label,
                 background: tokens.blueWash,
@@ -1755,11 +1760,11 @@ class TransportHubView extends StatelessWidget {
             ),
             const SizedBox(height: Space.lg),
             BrandPanel(
-              eyebrow: 'CAMPUS FLEET · SIMPLE & PRACTICAL',
-              title: 'Bus Corridors & Boarding Lists',
+              eyebrow: _sd(context, 'CAMPUS FLEET · SIMPLE & PRACTICAL', 'MAGARI YA SHULE · RAHISI NA VYA KWELI'),
+              title: _sd(context, 'Bus Corridors & Boarding Lists', 'Njia za Mabasi na Orodha za Wabebwa'),
               body:
-                  '${riders.length} day riders across ${routeList.length} corridors. Tap any route for morning pickup / evening drop-off checklist and guardian phone contacts.',
-              actionLabel: 'View ${riders.length} Riders',
+                  _sd(context, '${riders.length} day riders across ${routeList.length} corridors. Tap any route for morning pickup / evening drop-off checklist and guardian phone contacts.', '${riders.length} wabebwa wa mchana katika njia ${routeList.length}. Gusa njia yoyote kwa orodha ya kuchukua asubuhi / kuachisha jioni na simu za walezi.'),
+              actionLabel: _sd(context, 'View ${riders.length} Riders', 'Ona wabebwa ${riders.length}'),
               onAction: onOpenRiders,
             ),
             const SizedBox(height: Space.lg),
@@ -1767,8 +1772,8 @@ class TransportHubView extends StatelessWidget {
               children: [
                 Expanded(
                   child: SectionHead(
-                    title: '${routeList.length} Bus corridors',
-                    trailing: 'Tap for checklist',
+                    title: _sd(context, '${routeList.length} Bus corridors', '${routeList.length} njia za mabasi'),
+                    trailing: _sd(context, 'Tap for checklist', 'Gusa kwa orodha'),
                   ),
                 ),
                 TextButton.icon(
@@ -1782,7 +1787,7 @@ class TransportHubView extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.print_rounded, size: 18),
-                  label: const Text('Print PDF'),
+                  label: Text(_sd(context, 'Print PDF', 'Chapisha PDF')),
                 ),
               ],
             ),
@@ -1816,7 +1821,7 @@ class TransportHubView extends StatelessWidget {
                               ),
                             ),
                             StatusPill(
-                              label: '$count riders',
+                              label: _sd(context, '$count riders', '$count wabebwa'),
                               background: tokens.blueWash,
                               foreground: tokens.blueInk,
                             ),
@@ -1826,7 +1831,7 @@ class TransportHubView extends StatelessWidget {
                         Row(
                           children: [
                             StatusPill(
-                              label: trip,
+                              label: _sd(context, trip, {'At School': 'Shuleni', 'Morning Pickup': 'Kuchukua Asubuhi', 'Evening Drop-off': 'Kuachisha Jioni', 'Delayed': 'Kuchelewa'}[trip] ?? trip),
                               background: trip == 'Delayed'
                                   ? tokens.warning.withValues(alpha: 0.16)
                                   : tokens.success.withValues(alpha: 0.14),
@@ -1840,7 +1845,7 @@ class TransportHubView extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'Checklist →',
+                              _sd(context, 'Checklist →', 'Orodha →'),
                               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                     color: tokens.blueInk,
                                     fontWeight: FontWeight.w700,
@@ -1905,7 +1910,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
     _body.clear();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Broadcast dispatched to $_audience.')),
+      SnackBar(content: Text(_sd(context, 'Broadcast dispatched to $_audience.', 'Tangazo limetumwa kwa $_audience.'))),
     );
   }
 
@@ -1914,7 +1919,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
     final tokens = ShuleTokens.of(context);
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Communications')),
+      appBar: AppBar(title: Text(_sd(context, 'Communications', 'Mawasiliano'))),
       body: ShuleBackdrop(
         child: ListenableBuilder(
           listenable: widget.workspace,
@@ -1938,10 +1943,10 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text('Compose notice', style: Theme.of(context).textTheme.titleMedium),
+                            child: Text(_sd(context, 'Compose notice', 'Tangaza'), style: Theme.of(context).textTheme.titleMedium),
                           ),
                           StatusPill(
-                            label: '$recipients recipients',
+                            label: _sd(context, '$recipients recipients', '$recipients wapokeaji'),
                             background: tokens.blueWash,
                             foreground: tokens.blueInk,
                           ),
@@ -1950,7 +1955,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                       const SizedBox(height: Space.md),
                       DropdownButtonFormField<String>(
                         value: _audience,
-                        decoration: const InputDecoration(labelText: 'Audience'),
+                        decoration: InputDecoration(labelText: _sd(context, 'Audience', 'Wapokeaji')),
                         items: const [
                           'All Guardians',
                           'Fee Balance Follow-up',
@@ -1965,8 +1970,8 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                       TextField(
                         controller: _title,
                         decoration: const InputDecoration(
-                          labelText: 'Subject',
-                          hintText: 'e.g. Term 2 Fee Balance Reminder',
+                          labelText: _sd(context, 'Subject', 'Kichwa'),
+                          hintText: _sd(context, 'e.g. Term 2 Fee Balance Reminder', 'k.m. Kikumbusho cha Ada Muhula 2'),
                         ),
                       ),
                       const SizedBox(height: Space.sm),
@@ -1974,13 +1979,13 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                         controller: _body,
                         maxLines: 3,
                         decoration: const InputDecoration(
-                          labelText: 'Message',
-                          hintText: 'Write your guardian or staff announcement…',
+                          labelText: _sd(context, 'Message', 'Ujumbe'),
+                          hintText: _sd(context, 'Write your guardian or staff announcement…', 'Andika tangazo lako kwa wazazi au wafanyakazi…'),
                         ),
                       ),
                       const SizedBox(height: Space.md),
                       GradientButton(
-                        label: 'Send broadcast & notification',
+                        label: _sd(context, 'Send broadcast & notification', 'Tuma tangazo na arifa'),
                         icon: Icons.send_rounded,
                         onPressed: _sendBroadcast,
                       ),
@@ -1989,8 +1994,8 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                 ),
                 const SizedBox(height: Space.lg),
                 SectionHead(
-                  title: 'Recent broadcasts',
-                  trailing: '${widget.workspace.announcements.length} messages',
+                  title: _sd(context, 'Recent broadcasts', 'Tangazo za Hivi Karibuni'),
+                  trailing: _sd(context, '${widget.workspace.announcements.length} messages', '${widget.workspace.announcements.length} ujumbe'),
                 ),
                 const SizedBox(height: Space.sm),
                 for (final item in widget.workspace.announcements) ...[
@@ -2068,13 +2073,13 @@ class _CanteenScreenState extends State<CanteenScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit ${menuDay.day} Menu', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(_sd(ctx, 'Edit ${menuDay.day} Menu', 'Hariri Menyu ya ${menuDay.day}'), style: Theme.of(ctx).textTheme.headlineSmall),
               const SizedBox(height: Space.md),
-              TextField(controller: bCtrl, decoration: const InputDecoration(labelText: 'Breakfast')),
+              TextField(controller: bCtrl, decoration: InputDecoration(labelText: _sd(ctx, 'Breakfast', 'Kifungua kinywa'))),
               const SizedBox(height: Space.sm),
-              TextField(controller: lCtrl, decoration: const InputDecoration(labelText: 'Lunch')),
+              TextField(controller: lCtrl, decoration: InputDecoration(labelText: _sd(ctx, 'Lunch', 'Chakula cha mchana'))),
               const SizedBox(height: Space.sm),
-              TextField(controller: dCtrl, decoration: const InputDecoration(labelText: 'Dinner')),
+              TextField(controller: dCtrl, decoration: InputDecoration(labelText: _sd(ctx, 'Dinner', 'Chakula cha jioni'))),
               const SizedBox(height: Space.md),
               FilledButton.icon(
                 onPressed: () {
@@ -2087,7 +2092,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                   Navigator.pop(ctx);
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
-                label: const Text('Save Day Menu'),
+                label: Text(_sd(ctx, 'Save Day Menu', 'Hifadhi Menyu ya Siku')),
               ),
             ],
           ),
@@ -2123,9 +2128,9 @@ class _CanteenScreenState extends State<CanteenScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Issue ${item.name}', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(_sd(ctx, 'Issue ${item.name}', 'Toa ${item.name}'), style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
-                'Available in store: ${item.quantity.toStringAsFixed(1)} ${item.unit}',
+                _sd(ctx, 'Available in store: ${item.quantity.toStringAsFixed(1)} ${item.unit}', 'Zinazopatikana hifadhini: ${item.quantity.toStringAsFixed(1)} ${item.unit}'),
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.md),
@@ -2134,7 +2139,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 children: [
                   for (final m in const ['Breakfast', 'Lunch', 'Dinner', 'General'])
                     ChoicePill(
-                      label: m,
+                      label: _sd(ctx, m, {'Breakfast': 'Kifungua kinywa', 'Lunch': 'Chakula cha mchana', 'Dinner': 'Chakula cha jioni', 'General': 'Jumla'}[m] ?? m),
                       compact: true,
                       selected: mealLabel == m,
                       onSelected: () => setModalState(() => mealLabel = m),
@@ -2145,7 +2150,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
               TextField(
                 controller: qtyCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Quantity issued (${item.unit})'),
+                decoration: InputDecoration(labelText: _sd(ctx, 'Quantity issued (${item.unit})', 'Kiasi kilichotolewa (${item.unit})')),
               ),
               const SizedBox(height: Space.md),
               FilledButton.icon(
@@ -2159,11 +2164,11 @@ class _CanteenScreenState extends State<CanteenScreen> {
                   );
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Issued $amt ${item.unit} of ${item.name} ($mealLabel).')),
+                    SnackBar(content: Text(_sd(ctx, 'Issued $amt ${item.unit} of ${item.name} ($mealLabel).', 'Imetolewa $amt ${item.unit} ya ${item.name} ($mealLabel).'))),
                   );
                 },
                 icon: const Icon(Icons.outbox_rounded, size: 18),
-                label: const Text('Issue to Kitchen'),
+                label: Text(_sd(ctx, 'Issue to Kitchen', 'Toa Kwa Jiko')),
               ),
             ],
           ),
@@ -2205,16 +2210,16 @@ class _CanteenScreenState extends State<CanteenScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Record Supplier Delivery', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(_sd(ctx, 'Record Supplier Delivery', 'Rekodi Mizigo ya Wasambazaji'), style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Automatically adds received quantity into School Kitchen Store.',
+                  _sd(ctx, 'Automatically adds received quantity into School Kitchen Store.', 'Huongeza kiotomatiki kiasi kilichopokelewa kwenye Hifadhi ya Jiko la Shule.'),
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
                 TextField(
                   controller: supplierCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Supplier Name',
+                    labelText: _sd(ctx, 'Supplier Name', 'Jina la Msambazaji'),
                     hintText: 'e.g. Kariakoo Grain Traders / Taifa Gas',
                   ),
                 ),
@@ -2222,13 +2227,13 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Supplier Phone'),
+                  decoration: InputDecoration(labelText: _sd(ctx, 'Supplier Phone', 'Simu ya Msambazaji')),
                 ),
                 const SizedBox(height: Space.sm),
                 TextField(
                   controller: itemCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Food / Fuel Item',
+                    labelText: _sd(ctx, 'Food / Fuel Item', 'Bidhaa ya Chakula / Mafuta'),
                     hintText: 'Mchele, Maharage, Gesi (LPG), Mkaa, Mafuta…',
                   ),
                 ),
@@ -2238,7 +2243,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                   children: [
                     for (final u in const ['kg', 'Litres', 'Cylinders', 'Bags'])
                       ChoicePill(
-                        label: u,
+                        label: _sd(ctx, u, {'kg': 'kg', 'Litres': 'Lita', 'Cylinders': 'Silinda', 'Bags': 'Mifuko'}[u] ?? u),
                         compact: true,
                         selected: unit == u,
                         onSelected: () => setModalState(() => unit = u),
@@ -2252,7 +2257,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                       child: TextField(
                         controller: qtyCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: 'Qty ($unit)'),
+                        decoration: InputDecoration(labelText: _sd(ctx, 'Qty ($unit)', 'Kiasi ($unit)')),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
@@ -2260,7 +2265,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Total Cost (TZS)'),
+                        decoration: InputDecoration(labelText: _sd(ctx, 'Total Cost (TZS)', 'Jumla ya Gharama (TZS)')),
                       ),
                     ),
                   ],
@@ -2271,7 +2276,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                   children: [
                     for (final st in const ['Paid', 'Pending Invoice'])
                       ChoicePill(
-                        label: st,
+                        label: _sd(ctx, st, {'Paid': 'Imelipwa', 'Pending Invoice': 'Ankara Inasubiri'}[st] ?? st),
                         compact: true,
                         selected: status == st,
                         onSelected: () => setModalState(() => status = st),
@@ -2298,13 +2303,13 @@ class _CanteenScreenState extends State<CanteenScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          'Received $qty $unit ${itemCtrl.text.trim()} from ${supplierCtrl.text.trim()}.',
+                          _sd(ctx, 'Received $qty $unit ${itemCtrl.text.trim()} from ${supplierCtrl.text.trim()}.', 'Imepokelewa $qty $unit ${itemCtrl.text.trim()} kutoka ${supplierCtrl.text.trim()}.'),
                         ),
                       ),
                     );
                   },
                   icon: const Icon(Icons.local_shipping_rounded, size: 18),
-                  label: const Text('Receive Into Store'),
+                  label: Text(_sd(ctx, 'Receive Into Store', 'Pokea Kwenye Hifadhi')),
                 ),
               ],
             ),
@@ -2342,14 +2347,14 @@ class _CanteenScreenState extends State<CanteenScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Log School Meal Service', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(_sd(ctx, 'Log School Meal Service', 'Rekodi Huduma ya Milio ya Shule'), style: Theme.of(ctx).textTheme.headlineSmall),
               const SizedBox(height: Space.sm),
               Wrap(
                 spacing: Space.xs,
                 children: [
                   for (final m in const ['Breakfast', 'Lunch', 'Dinner'])
                     ChoicePill(
-                      label: m,
+                      label: _sd(ctx, m, {'Breakfast': 'Kifungua kinywa', 'Lunch': 'Chakula cha mchana', 'Dinner': 'Chakula cha jioni'}[m] ?? m),
                       compact: true,
                       selected: meal == m,
                       onSelected: () => setModalState(() => meal = m),
@@ -2359,13 +2364,13 @@ class _CanteenScreenState extends State<CanteenScreen> {
               const SizedBox(height: Space.sm),
               TextField(
                 controller: menuCtrl,
-                decoration: const InputDecoration(labelText: 'Menu served'),
+                decoration: InputDecoration(labelText: _sd(ctx, 'Menu served', 'Menyu iliyotolewa')),
               ),
               const SizedBox(height: Space.sm),
               TextField(
                 controller: countCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Plates served'),
+                decoration: InputDecoration(labelText: _sd(ctx, 'Plates served', 'Sahani zilizotolewa')),
               ),
               const SizedBox(height: Space.md),
               FilledButton.icon(
@@ -2379,7 +2384,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                   Navigator.pop(ctx);
                 },
                 icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-                label: const Text('Save Meal Log'),
+                label: Text(_sd(ctx, 'Save Meal Log', 'Hifadhi Kumbukumbu ya Milio')),
               ),
             ],
           ),
@@ -2416,7 +2421,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
           children: [
             if (widget.embedded) ...[
               BrandBar(
-                subtitle: '${widget.workspace.identity.name.toUpperCase()} · FOOD & KITCHEN',
+                subtitle: _sd(context, '${widget.workspace.identity.name.toUpperCase()} · FOOD & KITCHEN', '${widget.workspace.identity.name.toUpperCase()} · CHAKULA JIKONI'),
                 trailing: StatusPill(
                   label: widget.workspace.activeStaff.label,
                   background: tokens.blueWash,
@@ -2437,22 +2442,22 @@ class _CanteenScreenState extends State<CanteenScreen> {
                         Expanded(
                           child: MetricBlock(
                             value: '${widget.workspace.foodStock.length}',
-                            label: 'Store staples',
-                            caption: '${widget.workspace.lowFoodStockCount} low stock',
+                            label: _sd(context, 'Store staples', 'Mahitaji Hifadhini'),
+                            caption: _sd(context, '${widget.workspace.lowFoodStockCount} low stock', '${widget.workspace.lowFoodStockCount} chini ya kiwango'),
                           ),
                         ),
                         Expanded(
                           child: MetricBlock(
                             value: formatCompactTzs(widget.workspace.totalFoodSpendTzs),
-                            label: 'Supplier spend',
-                            caption: '${widget.workspace.foodDeliveries.length} deliveries',
+                            label: _sd(context, 'Supplier spend', 'Matumizi ya Wasambazaji'),
+                            caption: _sd(context, '${widget.workspace.foodDeliveries.length} deliveries', '${widget.workspace.foodDeliveries.length} mizigo'),
                           ),
                         ),
                         Expanded(
                           child: MetricBlock(
                             value: '${widget.workspace.learners.length}',
-                            label: 'Daily diners',
-                            caption: '${widget.workspace.boarderCount} boarders',
+                            label: _sd(context, 'Daily diners', 'Waliokula Kila Siku'),
+                            caption: _sd(context, '${widget.workspace.boarderCount} boarders', '${widget.workspace.boarderCount} wabweni'),
                           ),
                         ),
                       ],
@@ -2465,18 +2470,18 @@ class _CanteenScreenState extends State<CanteenScreen> {
                         FilledButton.icon(
                           onPressed: () => _openRecordDeliverySheet(context),
                           icon: const Icon(Icons.local_shipping_rounded, size: 18),
-                          label: const Text('Record Delivery'),
+                          label: Text(_sd(context, 'Record Delivery', 'Rekodi Mzigo')),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _openMealLogSheet(context),
                           icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-                          label: const Text('Log Meal'),
+                          label: Text(_sd(context, 'Log Meal', 'Rekodi Mlo')),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => showShulePdfActionSheet(
                             context: context,
-                            title: 'Food & Kitchen Audit Report',
-                            subtitle: 'Dry store rations, fuel (Gas/Mkaa) & supplier invoices',
+                            title: _sd(context, 'Food & Kitchen Audit Report', 'Ripoti ya Ukaguzi wa Chakula na Jiko'),
+                            subtitle: _sd(context, 'Dry store rations, fuel (Gas/Mkaa) & supplier invoices', 'Ration za hifadhi kavu, mafuta (Gesi/Mkaa) na Ankara za wasambazaji'),
                             onShare: () => ShulePdfService.shareDocument(
                               name: 'Food_Kitchen_Audit.pdf',
                               build: () => ShulePdfService.buildFoodKitchenReportPdf(
@@ -2491,7 +2496,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                             ),
                           ),
                           icon: const Icon(Icons.share_rounded, size: 18),
-                          label: const Text('Share / Print PDF'),
+                          label: Text(_sd(context, 'Share / Print PDF', 'Shiriki / Chapisha PDF')),
                         ),
                       ],
                     ),
@@ -2511,7 +2516,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                     ('meals', 'Meals & Tuckshop'),
                   ]) ...[
                     ChoicePill(
-                      label: entry.$2,
+                      label: _sd(context, entry.$2, {'Store & Fuel': 'Hifadhi na Mafuta', 'Weekly Menu': 'Menyu ya Wiki', 'Suppliers': 'Wasambazaji', 'Meals & Tuckshop': 'Milio na Duka la Shule'}[entry.$2] ?? entry.$2),
                       selected: _tab == entry.$1,
                       onSelected: () => setState(() => _tab = entry.$1),
                     ),
@@ -2523,8 +2528,8 @@ class _CanteenScreenState extends State<CanteenScreen> {
             const SizedBox(height: Space.md),
             if (_tab == 'store') ...[
               SectionHead(
-                title: 'Dry Store, Gas & Mkaa (Ration Forecast)',
-                trailing: '${widget.workspace.lowFoodStockCount} low stock',
+                title: _sd(context, 'Dry Store, Gas & Mkaa (Ration Forecast)', 'Hifadhi Kavu, Gesi na Mkaa (Makadirio ya Ration)'),
+                trailing: _sd(context, '${widget.workspace.lowFoodStockCount} low stock', '${widget.workspace.lowFoodStockCount} chini ya kiwango'),
               ),
               const SizedBox(height: Space.sm),
               for (final item in widget.workspace.foodStock) ...[
@@ -2553,7 +2558,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                                   children: [
                                     Text(item.name, style: Theme.of(context).textTheme.titleSmall),
                                     Text(
-                                      '~${dailyRate.toStringAsFixed(1)} ${item.unit}/day · Est. ~$daysLeft days left',
+                                      _sd(context, '~${dailyRate.toStringAsFixed(1)} ${item.unit}/day · Est. ~$daysLeft days left', '~${dailyRate.toStringAsFixed(1)} ${item.unit} kwa siku · Makadirio ~$daysLeft siku zimebaki'),
                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             color: urgent ? tokens.danger : tokens.inkMuted,
                                             fontWeight: urgent ? FontWeight.w700 : FontWeight.w400,
@@ -2574,7 +2579,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                                   ),
                                   if (urgent)
                                     Text(
-                                      'REORDER',
+                                      _sd(context, 'REORDER', 'AGIZA TENA'),
                                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                             color: tokens.danger,
                                             fontWeight: FontWeight.w800,
@@ -2597,7 +2602,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                               const SizedBox(width: Space.sm),
                               TextButton(
                                 onPressed: () => _openIssueStockSheet(context, item),
-                                child: const Text('Issue (-)'),
+                                child: Text(_sd(context, 'Issue (-)', 'Toa (-)')),
                               ),
                             ],
                           ),
@@ -2611,8 +2616,8 @@ class _CanteenScreenState extends State<CanteenScreen> {
               if (widget.workspace.foodIssues.isNotEmpty) ...[
                 const SizedBox(height: Space.md),
                 SectionHead(
-                  title: 'Kitchen Issue Audit Ledger',
-                  trailing: '${widget.workspace.foodIssues.length} issues',
+                  title: _sd(context, 'Kitchen Issue Audit Ledger', 'Daftari la Ukaguzi wa Kutoa Jikoni'),
+                  trailing: _sd(context, '${widget.workspace.foodIssues.length} issues', '${widget.workspace.foodIssues.length} kumbukumbu za kutoa'),
                 ),
                 const SizedBox(height: Space.sm),
                 for (final iss in widget.workspace.foodIssues.take(6)) ...[
@@ -2646,8 +2651,8 @@ class _CanteenScreenState extends State<CanteenScreen> {
               ],
             ] else if (_tab == 'menu') ...[
               const SectionHead(
-                title: 'Weekly School Meal Menu',
-                trailing: 'Tap day to edit',
+                title: _sd(context, 'Weekly School Meal Menu', 'Menyu ya Wiki ya Milio ya Shule'),
+                trailing: _sd(context, 'Tap day to edit', 'Gusa siku ili kuhariri'),
               ),
               const SizedBox(height: Space.sm),
               for (final m in widget.workspace.weeklyMenu) ...[
@@ -2665,9 +2670,9 @@ class _CanteenScreenState extends State<CanteenScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      FactRow(label: 'Breakfast', value: m.breakfast),
-                      FactRow(label: 'Lunch', value: m.lunch),
-                      FactRow(label: 'Dinner', value: m.dinner),
+                      FactRow(label: _sd(context, 'Breakfast', 'Kifungua kinywa'), value: m.breakfast),
+                      FactRow(label: _sd(context, 'Lunch', 'Chakula cha mchana'), value: m.lunch),
+                      FactRow(label: _sd(context, 'Dinner', 'Chakula cha jioni'), value: m.dinner),
                     ],
                   ),
                 ),
@@ -2675,8 +2680,8 @@ class _CanteenScreenState extends State<CanteenScreen> {
               ],
             ] else if (_tab == 'suppliers') ...[
               SectionHead(
-                title: 'Food & Fuel Suppliers',
-                trailing: '${widget.workspace.foodDeliveries.length} deliveries',
+                title: _sd(context, 'Food & Fuel Suppliers', 'Wasambazaji wa Chakula na Mafuta'),
+                trailing: _sd(context, '${widget.workspace.foodDeliveries.length} deliveries', '${widget.workspace.foodDeliveries.length} mizigo'),
               ),
               const SizedBox(height: Space.sm),
               for (final del in widget.workspace.foodDeliveries) ...[
@@ -2718,7 +2723,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                       Row(
                         children: [
                           StatusPill(
-                            label: del.status,
+                            label: _sd(context, del.status, {'Paid': 'Imelipwa', 'Pending': 'Inasubiri'}[del.status] ?? del.status),
                             background: del.status == 'Paid'
                                 ? tokens.success.withValues(alpha: 0.14)
                                 : tokens.warning.withValues(alpha: 0.16),
@@ -2728,7 +2733,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                           if (del.status != 'Paid')
                             TextButton(
                               onPressed: () => widget.workspace.markDeliveryPaid(del.id),
-                              child: const Text('Mark Paid'),
+                              child: Text(_sd(context, 'Mark Paid', 'Weka Imelipwa')),
                             ),
                         ],
                       ),
@@ -2739,8 +2744,8 @@ class _CanteenScreenState extends State<CanteenScreen> {
               ],
             ] else ...[
               SectionHead(
-                title: 'Daily School Meals Served',
-                trailing: '${widget.workspace.mealLogs.length} today',
+                title: _sd(context, 'Daily School Meals Served', 'Milio ya Shule Yanayotolewa Kila Siku'),
+                trailing: _sd(context, '${widget.workspace.mealLogs.length} today', '${widget.workspace.mealLogs.length} leo'),
               ),
               const SizedBox(height: Space.sm),
               for (final meal in widget.workspace.mealLogs) ...[
@@ -2772,7 +2777,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
               if (activeLearner != null) ...[
                 const SizedBox(height: Space.md),
                 SectionHead(
-                  title: 'Optional Student Tuckshop POS',
+                  title: _sd(context, 'Optional Student Tuckshop POS', 'Duka la Wanafunzi (POS) — Hiari'),
                   trailing: formatTzs(totalSales),
                 ),
                 const SizedBox(height: Space.sm),
@@ -2796,7 +2801,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                           );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Charged ${item.item} to ${activeLearner.name}.'),
+                              content: Text(_sd(context, 'Charged ${item.item} to ${activeLearner.name}.', 'Imechajiwa ${item.item} kwa ${activeLearner.name}.')),
                             ),
                           );
                         },
@@ -2813,7 +2818,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
     if (widget.embedded) return body;
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Food, Kitchen & Suppliers')),
+      appBar: AppBar(title: Text(_sd(context, 'Food, Kitchen & Suppliers', 'Chakula, Jiko na Wasambazaji'))),
       body: ShuleBackdrop(child: body),
     );
   }
@@ -2870,9 +2875,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Report Facility Fault / Repair', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(_sd(ctx, 'Report Facility Fault / Repair', 'Ripoti Hitilafu / Matengenezo ya Vifaa'), style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Track broken desks, plumbing, LUKU/solar, or lab apparatus repairs.',
+                  _sd(ctx, 'Track broken desks, plumbing, LUKU/solar, or lab apparatus repairs.', 'Fuatilia matengenezo ya viti vilivyovunjika, mabomba, LUKU/jua, na vifaa vya maabula.'),
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -2895,7 +2900,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   children: [
                     for (final p in const ['Urgent', 'Normal'])
                       ChoicePill(
-                        label: p,
+                        label: _sd(ctx, p, {'Urgent': 'Haraka', 'Normal': 'Kawaida'}[p] ?? p),
                         compact: true,
                         selected: priority == p,
                         onSelected: () => setModalState(() => priority = p),
@@ -2907,8 +2912,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   controller: issueCtrl,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Describe fault / repair needed',
-                    hintText: 'e.g. 8 broken student desks / Leaking dorm pipe…',
+                    labelText: _sd(ctx, 'Describe fault / repair needed', 'Eleza hitilafu / matengenezo yanayohitajika'),
+                    hintText: _sd(ctx, 'e.g. 8 broken student desks / Leaking dorm pipe…', 'k.m. viti 8 vya wanafunzi vilivyovunjika / mabomba ya bweni yanayotiririka…'),
                   ),
                 ),
                 const SizedBox(height: Space.sm),
@@ -2918,7 +2923,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       flex: 2,
                       child: TextField(
                         controller: fundiCtrl,
-                        decoration: const InputDecoration(labelText: 'Assigned Fundi / Tech'),
+                        decoration: InputDecoration(labelText: _sd(ctx, 'Assigned Fundi / Tech', 'Fundi / Teknolojia Aliyepewa')),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
@@ -2926,7 +2931,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Est. TZS'),
+                        decoration: InputDecoration(labelText: _sd(ctx, 'Est. TZS', 'Makadirio TZS')),
                       ),
                     ),
                   ],
@@ -2944,11 +2949,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Logged $priority maintenance ticket for $facility.')),
+                      SnackBar(content: Text(_sd(ctx, 'Logged $priority maintenance ticket for $facility.', 'Imerekodiwa tiketi ya matengenezo ya ${const {'Urgent': 'haraka', 'Normal': 'kawaida'}[$priority] ?? $priority} kwa $facility.'))),
                     );
                   },
                   icon: const Icon(Icons.build_rounded, size: 18),
-                  label: const Text('Create Maintenance Ticket'),
+                  label: Text(_sd(ctx, 'Create Maintenance Ticket', 'Tengeneza Tiketi ya Matengenezo')),
                 ),
               ],
             ),
@@ -2986,14 +2991,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(f.name, style: Theme.of(ctx).textTheme.headlineSmall),
-              Text('${f.type} · Capacity ${f.capacity}', style: Theme.of(ctx).textTheme.bodySmall),
+              Text(_sd(ctx, '${f.type} · Capacity ${f.capacity}', '${f.type} · Uwezo ${f.capacity}'), style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: Space.md),
               Wrap(
                 spacing: Space.xs,
                 children: [
                   for (final st in const ['Ready', 'Needs Repair', 'Under Maintenance'])
                     ChoicePill(
-                      label: st,
+                      label: _sd(ctx, st, {'Ready': 'Tayari', 'Needs Repair': 'Inahitaji Kurekebisha', 'Under Maintenance': 'Matengenezo'}[st] ?? st),
                       compact: true,
                       selected: status == st,
                       onSelected: () => setModalState(() => status = st),
@@ -3004,8 +3009,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
               TextField(
                 controller: bookingCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Next Practical / Session Booking',
-                  hintText: 'e.g. Form 4A Physics Practical · Fri 10:20',
+                  labelText: _sd(ctx, 'Next Practical / Session Booking', 'Uwekaji Nafasi Uliyofuata'),
+                  hintText: _sd(ctx, 'e.g. Form 4A Physics Practical · Fri 10:20', 'k.m. Kidato 4A Vitendo vya Fizikia · Iju 10:20'),
                 ),
               ),
               const SizedBox(height: Space.md),
@@ -3019,7 +3024,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   Navigator.pop(ctx);
                 },
                 icon: const Icon(Icons.save_rounded, size: 18),
-                label: const Text('Update Room / Lab'),
+                label: Text(_sd(ctx, 'Update Room / Lab', 'Sasisha Chumba / Maabula')),
               ),
             ],
           ),
@@ -3033,7 +3038,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final tokens = ShuleTokens.of(context);
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Facilities & Maintenance')),
+      appBar: AppBar(title: Text(_sd(context, 'Facilities & Maintenance', 'Vifaa na Matengenezo'))),
       body: ShuleBackdrop(
         child: ListenableBuilder(
           listenable: widget.workspace,
@@ -3059,22 +3064,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             Expanded(
                               child: MetricBlock(
                                 value: '${widget.workspace.facilities.length}',
-                                label: 'Rooms & Labs',
-                                caption: 'Campus spaces',
+                                label: _sd(context, 'Rooms & Labs', 'Vyumba na Maabula'),
+                                caption: _sd(context, 'Campus spaces', 'Nafasi za kampasi'),
                               ),
                             ),
                             Expanded(
                               child: MetricBlock(
                                 value: '${widget.workspace.openMaintenanceCount}',
-                                label: 'Open Faults',
-                                caption: 'Maintenance queue',
+                                label: _sd(context, 'Open Faults', 'Hitilafu Zilizo wazi'),
+                                caption: _sd(context, 'Maintenance queue', 'Foleni ya Matengenezo'),
                               ),
                             ),
                             Expanded(
                               child: MetricBlock(
                                 value: formatCompactTzs(totalValue),
-                                label: 'Assets value',
-                                caption: '${widget.workspace.assets.length} items',
+                                label: _sd(context, 'Assets value', 'Thamani ya Rasilimali'),
+                                caption: _sd(context, '${widget.workspace.assets.length} items', '${widget.workspace.assets.length} bidhaa'),
                               ),
                             ),
                           ],
@@ -3083,7 +3088,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         FilledButton.icon(
                           onPressed: () => _openReportFaultSheet(context),
                           icon: const Icon(Icons.build_circle_outlined, size: 18),
-                          label: const Text('Report Fault / Repair'),
+                          label: Text(_sd(context, 'Report Fault / Repair', 'Ripoti Hitilafu / Matengenezo')),
                         ),
                       ],
                     ),
@@ -3112,8 +3117,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 const SizedBox(height: Space.md),
                 if (_tab == 'facilities') ...[
                   SectionHead(
-                    title: 'Campus Rooms, Labs & Utilities',
-                    trailing: 'Tap to book / update',
+                    title: _sd(context, 'Campus Rooms, Labs & Utilities', 'Vyumba, Maabula na Huduma za Kampasi'),
+                    trailing: _sd(context, 'Tap to book / update', 'Gusa kubadilisha/sasisha'),
                   ),
                   const SizedBox(height: Space.sm),
                   for (final f in widget.workspace.facilities) ...[
@@ -3141,13 +3146,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(f.name, style: Theme.of(context).textTheme.titleSmall),
-                                    Text('${f.type} · Capacity ${f.capacity}',
+                                    Text(_sd(context, '${f.type} · Capacity ${f.capacity}', '${f.type} · Uwezo ${f.capacity}'),
                                         style: Theme.of(context).textTheme.bodySmall),
                                   ],
                                 ),
                               ),
                               StatusPill(
-                                label: f.status,
+                                label: _sd(context, f.status, {'Ready': 'Tayari', 'Needs Repair': 'Inahitaji Kurekebisha', 'Under Maintenance': 'Matengenezo'}[f.status] ?? f.status),
                                 background: f.status == 'Ready'
                                     ? tokens.success.withValues(alpha: 0.14)
                                     : tokens.warning.withValues(alpha: 0.16),
@@ -3157,7 +3162,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           ),
                           if (f.nextBooking.isNotEmpty) ...[
                             const SizedBox(height: Space.xs),
-                            Text('Schedule: ${f.nextBooking}',
+                            Text(_sd(context, 'Schedule: ${f.nextBooking}', 'Ratiba: ${f.nextBooking}'),
                                 style: Theme.of(context).textTheme.labelSmall),
                           ],
                         ],
@@ -3167,8 +3172,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   ],
                 ] else if (_tab == 'maintenance') ...[
                   SectionHead(
-                    title: 'Maintenance & Repair Tickets',
-                    trailing: '${widget.workspace.openMaintenanceCount} open',
+                    title: _sd(context, 'Maintenance & Repair Tickets', 'Tiketi za Matengenezo na Kurekebisha'),
+                    trailing: _sd(context, '${widget.workspace.openMaintenanceCount} open', '${widget.workspace.openMaintenanceCount} wazi'),
                   ),
                   const SizedBox(height: Space.sm),
                   for (final t in widget.workspace.maintenanceTickets) ...[
@@ -3184,7 +3189,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                     style: Theme.of(context).textTheme.titleSmall),
                               ),
                               StatusPill(
-                                label: t.priority,
+                                label: _sd(context, t.priority, {'Urgent': 'Haraka', 'Normal': 'Kawaida'}[t.priority] ?? t.priority),
                                 background: t.priority == 'Urgent'
                                     ? tokens.danger.withValues(alpha: 0.14)
                                     : tokens.blueWash,
@@ -3196,14 +3201,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           Text(t.issue, style: Theme.of(context).textTheme.bodySmall),
                           const SizedBox(height: 4),
                           Text(
-                            '${t.assignedFundi} · Est. ${formatTzs(t.estimatedCostTzs)} · ${t.timeLabel}',
+                            _sd(context, '${t.assignedFundi} · Est. ${formatTzs(t.estimatedCostTzs)} · ${t.timeLabel}', '${t.assignedFundi} · Makadirio ${formatTzs(t.estimatedCostTzs)} · ${t.timeLabel}'),
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                           const SizedBox(height: Space.xs),
                           Row(
                             children: [
                               StatusPill(
-                                label: t.status,
+                                label: _sd(context, t.status, {'Open': 'Wazi', 'In Progress': 'Inaendelea', 'Fixed': 'Imekamilika'}[t.status] ?? t.status),
                                 background: t.status == 'Fixed'
                                     ? tokens.success.withValues(alpha: 0.14)
                                     : tokens.warning.withValues(alpha: 0.16),
@@ -3214,13 +3219,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                 TextButton(
                                   onPressed: () =>
                                       widget.workspace.updateMaintenanceStatus(t.id, 'In Progress'),
-                                  child: const Text('Start Repair'),
+                                  child: Text(_sd(context, 'Start Repair', 'Anza Kurekebisha')),
                                 ),
                               if (t.status != 'Fixed')
                                 TextButton(
                                   onPressed: () =>
                                       widget.workspace.updateMaintenanceStatus(t.id, 'Fixed'),
-                                  child: const Text('Mark Fixed'),
+                                  child: Text(_sd(context, 'Mark Fixed', 'Weka Imekamilika')),
                                 ),
                             ],
                           ),
@@ -3236,7 +3241,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       children: [
                         for (final cat in categories) ...[
                           ChoicePill(
-                            label: cat,
+                            label: _sd(context, cat, cat == 'All' ? 'Zote' : cat),
                             selected: _category == cat,
                             onSelected: () => setState(() => _category = cat),
                           ),
@@ -3267,7 +3272,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                   spacing: Space.xs,
                                   children: [
                                     StatusPill(
-                                      label: asset.status,
+                                      label: _sd(context, asset.status, {'Operational': 'Inafanya Kazi'}[asset.status] ?? asset.status),
                                       background: asset.status == 'Operational'
                                           ? tokens.success.withValues(alpha: 0.14)
                                           : tokens.warning.withValues(alpha: 0.16),
@@ -3334,19 +3339,19 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
     if (lower.contains('owe') || lower.contains('balance') || lower.contains('follow') || lower.contains('fee')) {
       if (!access.canViewFinance) {
         answer =
-            'Fee balances are restricted to Accounts and Admin roles. Your current role (${w.activeStaff.label}) does not have financial ledger access.';
+            _sd(context, 'Fee balances are restricted to Accounts and Admin roles. Your current role (${w.activeStaff.label}) does not have financial ledger access.', 'Salio la ada limezuiwa kwa Wafukuza Fedha na Watawala. Nafasi yako ya sasa (${w.activeStaff.label}) haina ufikiaji wa daftari la fedha.');
       } else {
         final top = w.topFollowUpQueue.take(3).map((l) => '${l.name} (${formatTzs(l.balance)})').join(', ');
         answer =
-            '${w.learnersWithBalanceCount} learners have an open balance totalling ${formatTzs(w.totalOutstandingFees)} (${w.feeCollectionRate.toStringAsFixed(1)}% collected). Highest balances: $top.';
+            _sd(context, '${w.learnersWithBalanceCount} learners have an open balance totalling ${formatTzs(w.totalOutstandingFees)} (${w.feeCollectionRate.toStringAsFixed(1)}% collected). Highest balances: $top.', '${w.learnersWithBalanceCount} wanafunzi wana deni jumla ya ${formatTzs(w.totalOutstandingFees)} (${w.feeCollectionRate.toStringAsFixed(1)}% imekusanywa). Madeni makubwa zaidi: $top.');
       }
     } else if (lower.contains('grade') || lower.contains('necta') || lower.contains('result') || lower.contains('exam')) {
       if (!access.canViewAcademics) {
         answer =
-            'Academic results and NECTA grades are restricted to Teaching and Admin roles. Your current role (${w.activeStaff.label}) cannot inspect student grades.';
+            _sd(context, 'Academic results and NECTA grades are restricted to Teaching and Admin roles. Your current role (${w.activeStaff.label}) cannot inspect student grades.', 'Matokeo ya masomo na madara ya NECTA yamezuiwa kwa Wafundishaji na Watawala. Nafasi yako ya sasa (${w.activeStaff.label}) haiwezi kukagua madara ya wanafunzi.');
       } else {
         answer =
-            'NECTA CSEE results are tracked across Form 1–4 (${w.learners.length} learners). Open Academics or tap any learner card to inspect subject scores and print Report Cards.';
+            _sd(context, 'NECTA CSEE results are tracked across Form 1–4 (${w.learners.length} learners). Open Academics or tap any learner card to inspect subject scores and print Report Cards.', 'Matokeo ya NECTA CSEE yafuatiliwa katika Kidato 1–4 (${w.learners.length} wanafunzi). Fungua Masomo au gusa kadi yoyote ya mwanafunzi kuona alama za masomo na kuchapisha Ripoti za Madara.');
       }
     } else if (lower.contains('absent') || lower.contains('attend') || lower.contains('present')) {
       final absentNames = w.learners
@@ -3354,22 +3359,22 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
           .map((l) => '${l.name} (${l.className})')
           .join(', ');
       answer =
-          'Register presence is ${w.attendanceRate.toStringAsFixed(1)}%. ${w.presentCount} present, ${w.lateCount} late, and ${w.absentCount} absent today: $absentNames.';
+          _sd(context, 'Register presence is ${w.attendanceRate.toStringAsFixed(1)}%. ${w.presentCount} present, ${w.lateCount} late, and ${w.absentCount} absent today: $absentNames.', 'Upo kwenye rejista ni ${w.attendanceRate.toStringAsFixed(1)}%. ${w.presentCount} wapo, ${w.lateCount} wamechelewa, na ${w.absentCount} hayupo leo: $absentNames.');
     } else if (lower.contains('disput') || lower.contains('pending') || lower.contains('ledger')) {
       if (!access.canViewFinance) {
         answer =
-            'Ledger verification status is restricted to Accounts and Admin roles.';
+            _sd(context, 'Ledger verification status is restricted to Accounts and Admin roles.', 'Hali ya uthibitisho wa daftari imezuiwa kwa Wafukuza Fedha na Watawala.');
       } else {
         answer =
-            'Finance ledger has ${w.transactions.length} entries: ${w.verifiedReceiptCount} Verified, ${w.pendingReceiptCount} Pending (${formatTzs(w.pendingPaymentsAmount)}), and ${w.disputedReceiptCount} Disputed.';
+            _sd(context, 'Finance ledger has ${w.transactions.length} entries: ${w.verifiedReceiptCount} Verified, ${w.pendingReceiptCount} Pending (${formatTzs(w.pendingPaymentsAmount)}), and ${w.disputedReceiptCount} Disputed.', 'Daftari la fedha lina kumbukumbu ${w.transactions.length}: ${w.verifiedReceiptCount} zimethibitishwa, ${w.pendingReceiptCount} zinasubiri (${formatTzs(w.pendingPaymentsAmount)}), na ${w.disputedReceiptCount} zinapingwa.');
       }
     } else if (lower.contains('hostel') || lower.contains('board') || lower.contains('bus') || lower.contains('route')) {
       answer =
-          'There are ${w.boarderCount} boarders across 5 wings (Kilimanjaro, Serengeti, Lake Victoria, Zanzibar, Ruaha) and ${w.dayScholarCount} day scholars across 5 bus routes.';
+          _sd(context, 'There are ${w.boarderCount} boarders across 5 wings (Kilimanjaro, Serengeti, Lake Victoria, Zanzibar, Ruaha) and ${w.dayScholarCount} day scholars across 5 bus routes.', 'Kuna wabweni ${w.boarderCount} katika mabweni 5 (Kilimanjaro, Serengeti, Lake Victoria, Zanzibar, Ruaha) na wanafunzi wa mchana ${w.dayScholarCount} katika njia 5 za mabasi.');
     } else {
       answer = access.canViewFinance
-          ? '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (Form 1–4), ${w.attendanceRate.toStringAsFixed(1)}% present today, with ${formatCompactTzs(w.totalCollectedFees)} collected and ${formatCompactTzs(w.totalOutstandingFees)} outstanding.'
-          : '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (${w.boarderCount} boarders, ${w.dayScholarCount} day), with ${w.attendanceRate.toStringAsFixed(1)}% present today. ${access.summary}';
+          ? _sd(context, '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (Form 1–4), ${w.attendanceRate.toStringAsFixed(1)}% present today, with ${formatCompactTzs(w.totalCollectedFees)} collected and ${formatCompactTzs(w.totalOutstandingFees)} outstanding.', '${SchoolProfile.schoolName} sasa inasimamia wanafunzi ${w.learners.length} wa O-Level (Kidato 1–4), ${w.attendanceRate.toStringAsFixed(1)}% wapo leo, ${formatCompactTzs(w.totalCollectedFees)} imekusanywa na ${formatCompactTzs(w.totalOutstandingFees)} bado inadaiwa.')
+          : _sd(context, '${SchoolProfile.schoolName} currently manages ${w.learners.length} O-Level learners (${w.boarderCount} boarders, ${w.dayScholarCount} day), with ${w.attendanceRate.toStringAsFixed(1)}% present today. ${access.summary}', '${SchoolProfile.schoolName} sasa inasimamia wanafunzi ${w.learners.length} wa O-Level (${w.boarderCount} wabweni, ${w.dayScholarCount} wa mchana), ${w.attendanceRate.toStringAsFixed(1)}% wapo leo. ${access.summary}');
     }
 
     setState(() {
@@ -3383,7 +3388,7 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
     final tokens = ShuleTokens.of(context);
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Shule Guide · Local Help')),
+      appBar: AppBar(title: Text(_sd(context, 'Shule Guide · Local Help', 'Mwongozo Shule · Msaada wa Ndani'))),
       body: ShuleBackdrop(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xl),
@@ -3393,10 +3398,10 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Ask your live school register', style: Theme.of(context).textTheme.titleMedium),
+                  Text(_sd(context, 'Ask your live school register', 'Uliza kuhusu rejista hai ya shule yako'), style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: Space.xs),
                   Text(
-                    'Answers instantly offline from your live 150-learner workspace.',
+                    _sd(context, 'Answers instantly offline from your live 150-learner workspace.', 'Majibu papo hapo bila mtandao kutoka kwenye nafasi yako ya wanafunzi 150 hai.'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.md),
@@ -3405,10 +3410,10 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
                     runSpacing: Space.xs,
                     children: [
                       for (final prompt in const [
-                        'Who owes the highest balances?',
-                        'Who is absent today?',
-                        'How many disputed ledger entries?',
-                        'Boarding and transport summary',
+                        _sd(context, 'Who owes the highest balances?', 'Nani anadaiwa deni kubwa zaidi?'),
+                        _sd(context, 'Who is absent today?', 'Nani hayupo leo?'),
+                        _sd(context, 'How many disputed ledger entries?', 'Kiasi gani cha kumbukumbu zinazopingwa?'),
+                        _sd(context, 'Boarding and transport summary', 'Muhtasari wa bweni na usafiri'),
                       ])
                         ActionChip(
                           backgroundColor: tokens.blueWash,
@@ -3429,7 +3434,7 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
                           controller: _input,
                           onSubmitted: _ask,
                           decoration: const InputDecoration(
-                            hintText: 'Ask about balances, attendance, hostels…',
+                            hintText: _sd(context, 'Ask about balances, attendance, hostels…', 'Uliza kuhusu madeni, mahudhurio, mabweni…'),
                           ),
                         ),
                       ),
@@ -3483,7 +3488,7 @@ class AuditTrailScreen extends StatelessWidget {
     final tokens = ShuleTokens.of(context);
     return Scaffold(
       backgroundColor: tokens.canvas,
-      appBar: AppBar(title: const Text('Audit Trail')),
+      appBar: AppBar(title: Text(_sd(context, 'Audit Trail', 'Kumbukumbu za Ukaguzi'))),
       body: ShuleBackdrop(
         child: ListenableBuilder(
           listenable: workspace,
@@ -3493,9 +3498,9 @@ class AuditTrailScreen extends StatelessWidget {
               children: [
                 Notice(
                   tone: NoticeTone.info,
-                  title: 'Who changed what, and when',
+                  title: _sd(context, 'Who changed what, and when', 'Nani alibadilisha nini, na lini'),
                   body:
-                      'Every payment, verification, enrolment, attendance change and broadcast is recorded here automatically.',
+                      _sd(context, 'Every payment, verification, enrolment, attendance change and broadcast is recorded here automatically.', 'Kila malipo, uthibitisho, usajili, mabadiliko ya mahudhurio na tangazo vinarekodiwa hapa kiotomatiki.'),
                 ),
                 const SizedBox(height: Space.lg),
                 for (final entry in workspace.auditTrail) ...[
