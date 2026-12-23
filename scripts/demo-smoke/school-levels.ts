@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 
 import {
+  A_LEVEL_COMBINATIONS,
   DEFAULT_LEVEL,
   LEVELS,
   LEVEL_OPTIONS,
@@ -290,29 +291,38 @@ check('an A-Level demo rotates combinations and mocks Form 6', () => {
   const dataset = buildDemoDataset('a_level');
   const students = studentsOf(dataset);
   assert.equal(students.length, 150);
+  const codes = Object.keys(A_LEVEL_COMBINATIONS);
   for (const student of students) {
     assert.ok(['Form 5', 'Form 6'].includes(student.class), `${student.class} is an A-Level tier`);
     const born = Number(String(student.dateOfBirth).slice(0, 4));
     assert.ok(born >= 2008 && born <= 2009, `Form 5–6 learners born ${born}`);
     assert.ok(student.totalFeesExpected === 650_000, 'A-Level fee scale');
+    assert.ok(
+      student.combination != null && codes.includes(student.combination),
+      `${student.id} carries combination ${student.combination}`
+    );
   }
   const grades = gradesOf(dataset);
-  const perLearner = new Map<string, string[]>();
+  const midTerm = new Map<string, string[]>();
   for (const row of grades) {
     if (row.examType !== 'Mid-Term') continue;
-    const list = perLearner.get(row.studentId) ?? [];
+    const list = midTerm.get(row.studentId) ?? [];
     list.push(row.subject);
-    perLearner.set(row.studentId, list);
+    midTerm.set(row.studentId, list);
   }
-  assert.ok(perLearner.size > 0, 'A-Level grades seeded');
+  assert.equal(midTerm.size, students.length, 'every learner has Mid-Term rows');
+  // Each learner's grades sit exactly in General Studies + their combination.
+  for (const student of students) {
+    const expected = ['General Studies', ...A_LEVEL_COMBINATIONS[student.combination as string]]
+      .sort()
+      .join('|');
+    const actual = [...(midTerm.get(student.id) ?? [])].sort().join('|');
+    assert.equal(actual, expected, `${student.id} grades sit in combination ${student.combination}`);
+  }
   const distinctCombos = new Set(
-    [...perLearner.values()].map((subjects) => [...subjects].sort().join('|'))
+    [...midTerm.values()].map((subjects) => [...subjects].sort().join('|'))
   );
   assert.ok(distinctCombos.size >= 2, 'the cohort carries more than one combination');
-  for (const subjects of perLearner.values()) {
-    assert.equal(subjects.length, 4, 'General Studies + three principals');
-    assert.ok(subjects.includes('General Studies'), 'GS is compulsory');
-  }
   for (const row of grades) {
     if (row.examType === 'Mock') assert.equal(row.class, 'Form 6', 'only Form 6 sits the mock');
   }

@@ -70,7 +70,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import type { Student } from "@/types/student"
 import { DEMO_MODE } from "@/lib/demo/config"
-import { DEFAULT_CLASS, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
+import { DEFAULT_CLASS, LEVELS, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
+import { A_LEVEL_COMBINATIONS } from "@/lib/academics/level"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { RegisterSplit, FeesByClass, ChartPanel } from "@/components/admin/module-charts"
 import { StatusManagement } from "@/components/students/status-management"
@@ -188,6 +189,9 @@ export default function StudentsPage() {
   const handleManualEnroll = async (data: StudentFormData) => {
     setIsSaving(true)
     try {
+      if (!data.combination && (LEVELS.a_level.tiers as readonly string[]).includes(data.class)) {
+        throw new Error(t("A-Level inahitaji muunganisho (mf. PCM, HGE).", "An A-Level learner needs a combination (e.g. PCM, HGE)."))
+      }
       if ((await getDoc(doc(db, "schools", "school-001", "students", data.id))).exists()) {
         throw new Error("That student ID already exists. Choose a different ID.")
       }
@@ -233,7 +237,7 @@ export default function StudentsPage() {
       try {
         const result = await scanStudentRegistration({ photoDataUri: reader.result })
         reset({ name: result.name, id: result.id, class: availableTiers.includes(result.academicLevel) ? result.academicLevel : DEFAULT_CLASS,
-          type: 'Day', gender: result.gender === 'F' ? 'Female' : 'Male', guardianPhone: result.parentContact || '', dateOfBirth: '', guardianName: '' })
+          type: 'Day', gender: result.gender === 'F' ? 'Female' : 'Male', guardianPhone: result.parentContact || '', dateOfBirth: '', guardianName: '', combination: '' })
         setIsScanOpen(false)
         setIsManualEnrolling(true)
         toast({ title: t("Angalia taarifa zilizotolewa", "Review extracted details"), description: t("Kagua kila sehemu, ikiwemo darasa na jinsia, kabla ya kuhifadhi. Bado hakuna mtu aliyesajiliwa.", "Check every field, including class and gender, before saving. Nothing has been enrolled yet.") })
@@ -754,6 +758,22 @@ export default function StudentsPage() {
                   </div>
                 </div>
 
+                {(LEVELS.a_level.tiers as readonly string[]).includes(watch('class')) && (
+                  <div className="space-y-1">
+                    <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Muunganisho wa Masomo", "Subject Combination")}</Label>
+                    <Select value={watch('combination') ?? ''} onValueChange={(v) => setValue('combination', v, { shouldValidate: true })}>
+                      <SelectTrigger className="h-12 rounded-xl bg-muted/20 border-none font-semibold text-xs px-5 shadow-inner">
+                        <SelectValue placeholder={t("Chagua muunganisho (mf. PCM)", "Pick a combination (e.g. PCM)")} />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl max-h-72 overflow-y-auto">
+                        {LEVELS.a_level.combinations!.map((code) => (
+                          <SelectItem key={code} value={code}>{code} · {A_LEVEL_COMBINATIONS[code].join(', ')}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-4">
                    <div className="space-y-1">
                       <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Jina la Mlezaji", "Guardian Name")}</Label>
@@ -884,7 +904,7 @@ export default function StudentsPage() {
                     </TableCell>
                     <TableCell>
                       <span className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground">
-                        {student.class}
+                        {student.class}{student.combination ? ` · ${student.combination}` : ''}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -1071,7 +1091,7 @@ export default function StudentsPage() {
                                             </div>
                                             <div className="text-right">
                                                <p className="text-[10px] font-semibold text-muted-foreground">{t("Darasa", "Academic Tier")}</p>
-                                               <p className="text-[13px] font-bold text-foreground/80">{selectedStudent?.class}</p>
+                                               <p className="text-[13px] font-bold text-foreground/80">{selectedStudent?.class}{selectedStudent?.combination ? ` · ${selectedStudent.combination}` : ''}</p>
                                             </div>
                                          </div>
                                          <div className="pt-6">

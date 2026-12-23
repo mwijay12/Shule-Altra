@@ -84,6 +84,9 @@ export default function AcademicsPage() {
   useEffect(() => {
     if (!level.tiers.includes(activeClass)) setActiveClass(level.tiers[level.tiers.length - 1])
   }, [level, activeClass])
+  // Grading columns follow the school's level: the demo's ten taught O-Level
+  // subjects stay as-is; Primary grades the PSLE set, A-Level GS + principals.
+  const gradingSubjects: string[] = level.id === 'o_level' ? SUBJECTS_SECONDARY : [...level.subjects]
   const [activeTerm, setActiveTerm] = useState("Term 2")
   const [activeExam, setActiveExam] = useState("Annual")
   // A stable initial value avoids server/client hydration differences; after
@@ -153,7 +156,7 @@ export default function AcademicsPage() {
     const studentsInClassIds = students.filter(s => s.class === activeClass).map(s => s.id)
     const classGrades = scopedGrades.filter(g => studentsInClassIds.includes(g.studentId))
 
-    return SUBJECTS_SECONDARY.map(subject => {
+    return gradingSubjects.map(subject => {
       const subGrades = classGrades.filter(g => g.subject === subject).map(g => {
         const necta = getCSEEGrade(g.score)
         return { subject: g.subject, score: g.score, grade: necta.grade, points: necta.points }
@@ -281,7 +284,7 @@ export default function AcademicsPage() {
     const classStudents = (students ?? [])
       .filter((student) => student.class === activeClass)
       .map((student) => ({ id: student.id, name: student.name, class: student.class }))
-    const rows = marksTemplateRows(classStudents, SUBJECTS_SECONDARY, {
+    const rows = marksTemplateRows(classStudents, gradingSubjects, {
       term: activeTerm,
       examType: activeExam,
     })
@@ -291,7 +294,7 @@ export default function AcademicsPage() {
     XLSX.writeFile(book, `marks-${activeClass.replace(/\s+/g, "-").toLowerCase()}-${activeTerm.replace(/\s+/g, "-").toLowerCase()}.xlsx`)
     toast({
       title: t("Kiolezo tayari", "Template ready"),
-      description: t(`Wanafunzi ${classStudents.length} × masomo ${SUBJECTS_SECONDARY.length} · jaza safu ya Alama kisha upakie tena.`, `${classStudents.length} learners × ${SUBJECTS_SECONDARY.length} subjects · fill the Score column and upload it back.`),
+      description: t(`Wanafunzi ${classStudents.length} × masomo ${gradingSubjects.length} · jaza safu ya Alama kisha upakie tena.`, `${classStudents.length} learners × ${gradingSubjects.length} subjects · fill the Score column and upload it back.`),
     })
   }
 
@@ -308,7 +311,7 @@ export default function AcademicsPage() {
       const result = parseMarks(
         raw,
         (students ?? []).map((student) => ({ id: student.id, name: student.name, class: student.class })),
-        { term: activeTerm, examType: activeExam, subjects: SUBJECTS_SECONDARY }
+        { term: activeTerm, examType: activeExam, subjects: gradingSubjects }
       )
       setImportResult(result)
       toast({
@@ -702,7 +705,7 @@ export default function AcademicsPage() {
                   <SelectValue placeholder={t("Tambua somo...", "Identify subject...")} />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl">
-                  {SUBJECTS_SECONDARY.filter(s => isAdmin || (isTeacher && canTeach(assignments ?? [], gradingStudent?.class ?? '', s))).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  {gradingSubjects.filter(s => isAdmin || (isTeacher && canTeach(assignments ?? [], gradingStudent?.class ?? '', s))).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

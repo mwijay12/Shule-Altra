@@ -17,6 +17,8 @@ export const studentSchema = z.object({
     .regex(/^(\+255|0)\d{9}$/, 'Must be a valid Tanzanian phone number (e.g., 0712345678 or +255712345678)'),
   guardianEmail: z.string().trim().max(254).refine(value => !value || z.string().email().safeParse(value).success, 'Enter a valid email address or leave it blank').optional(),
   enrollmentDate: z.string().optional(),
+  /** A-Level only: principal combination code (PCM, HGE, …) for Form 5–6. */
+  combination: z.string().trim().max(8).optional(),
 });
 
 export type StudentFormData = z.infer<typeof studentSchema>;

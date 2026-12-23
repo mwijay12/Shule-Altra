@@ -305,6 +305,7 @@ function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
       const boarder = chance(0.68);
       const tiers: readonly string[] = profile.tiers;
       const tierIndex = tiers.indexOf(className);
+      const combination = combinationFor(level, id);
       const hostel = boarder ? pick(HOSTELS).name : undefined;
       const route = boarder ? undefined : pick(ROUTES).name;
 
@@ -345,6 +346,7 @@ function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
         hostel: hostel || '',
         route: route || '',
         academicYear: '2026',
+        ...(combination ? { combination } : {}),
         createdAt: daysAgo(between(30, 120)),
         updatedAt: daysAgo(between(0, 20)),
       };
@@ -355,6 +357,18 @@ function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
   });
 
   return { records, summary };
+}
+
+/**
+ * Stable A-Level combination per learner — the register and the grade rows
+ * rotate the same list (PCM, PCB, … HGE) so a student's marks always sit in
+ * the subjects their combination actually sits.
+ */
+function combinationFor(level: SchoolLevel, studentId: string): string | null {
+  if (level !== 'a_level') return null;
+  const codes = Object.keys(A_LEVEL_COMBINATIONS);
+  const seed = Number(studentId.replace(/\D/g, '').slice(-3)) || 0;
+  return codes[seed % codes.length];
 }
 
 function buildGrades(
@@ -379,10 +393,9 @@ function buildGrades(
   students.forEach((student) => {
     // A-Level learners sit their combination + General Studies; everyone else
     // follows their class grouping.
-    const combinationCodes = Object.keys(A_LEVEL_COMBINATIONS);
-    const comboSeed = Number(student.id.replace(/\D/g, '').slice(-3)) || 0;
-    const subjects = level === 'a_level'
-      ? ['General Studies', ...A_LEVEL_COMBINATIONS[combinationCodes[comboSeed % combinationCodes.length]]]
+    const combination = combinationFor(level, student.id);
+    const subjects = combination != null
+      ? ['General Studies', ...A_LEVEL_COMBINATIONS[combination]]
       : subjectSets[student.className] || profile.subjects;
     exams.forEach(({ term, examType }) => {
       subjects.forEach((subject) => {
