@@ -1615,7 +1615,7 @@ abstract final class SchoolProfile {
   static const SchoolLevel level = SchoolLevel.oLevel;
 
   /// Classes the active level enrolls (Form 1–4 for the O-Level demo).
-  static const List<String> classTiers =
+  static final List<String> classTiers =
       kClassTiers[SchoolLevel.oLevel] ?? <String>[];
 
   /// `O-Level` short label for headers and captions.
@@ -1624,7 +1624,7 @@ abstract final class SchoolProfile {
   /// `Form 1–4` class-span caption.
   static String get classSpan => kLevelSublabels[level]!;
 
-  static const Map<String, double> annualFeeByClass =
+  static final Map<String, double> annualFeeByClass =
       kAnnualFeesByLevel[SchoolLevel.oLevel] ?? <String, double>{};
 
   static const List<DemoRoleAccount> demoRoles = <DemoRoleAccount>[
