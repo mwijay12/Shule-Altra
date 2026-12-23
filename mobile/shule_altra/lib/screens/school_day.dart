@@ -1335,10 +1335,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                       ),
                     ),
                     const SizedBox(width: Space.xs),
-                    StatusPill(
-                      label: statusLabel,
-                      background: statusColor.withValues(alpha: 0.14),
-                      foreground: statusColor,
+                    Flexible(
+                      child: StatusPill(
+                        label: statusLabel,
+                        background: statusColor.withValues(alpha: 0.14),
+                        foreground: statusColor,
+                      ),
                     ),
                   ],
                 ),
