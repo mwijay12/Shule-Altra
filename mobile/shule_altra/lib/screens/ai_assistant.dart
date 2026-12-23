@@ -201,7 +201,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ];
     }
     if (lowerSpec.contains('math')) {
-      return const [
+      return [
         _sd(context, 'Create a 40-minute Form 4 lesson plan with worked examples on Quadratic Equations.', 'Tengeneza mpango wa somo la dakika 40 la Darasa 4 lenye mifano ya kufanya kazi na Maswali ya Quadratic.'),
         _sd(context, 'Generate 5 CSEE Basic Mathematics Section B drills with method & accuracy marks.', 'Tengeneza mazoezi 5 ya Sehemu B ya Hisabati CSEE yenye alama za njia na usahihi.'),
         _sd(context, 'Suggest a 2-week remedial plan for students scoring below 45% in Mathematics.', 'Pendekeza mpango wa wiki 2 wa kurekebisha wanafunzi walio chini ya 45% katika Hisabati.'),
@@ -228,27 +228,27 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ];
     }
     return switch (role) {
-      'BURSAR' || 'ACCOUNTANT' => const [
+      'BURSAR' || 'ACCOUNTANT' => [
           _sd(context, 'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.', 'Andika kumbusho cha salio la ada kwa wazazi wa Darasa 4 kwa Kiswahili.'),
           _sd(context, 'Summarize daily mobile money & bank slip reconciliation checklist for bursar.', 'Kwa ufupi orodha ya kila siku ya kulinganisha simu na risiti za benki kwa mhunzi.'),
           _sd(context, 'Suggest a clear installment payment plan structure for partial fee payers.', 'Pendekeza mpango wazi wa kulipa kwa awamu kwa wanaolipa sehemu.'),
         ],
-      'HOSTEL' => const [
+      'HOSTEL' => [
           _sd(context, 'Prepare an evening hostel roll-call, dorm hygiene inspection & lights-out checklist.', 'Andaa orodha ya kupiga ndani jioni, ukaguzi wa usafi wa bweni na kulala.'),
           _sd(context, 'Draft a Kiswahili & English notice for boarders on dorm cleanliness and Gate Pass rules.', 'Andika taarifa ya Kiswahili na Kiingereza kwa wa bweni kuhusu usafi na sheria za Gate Pass.'),
           _sd(context, 'List safe Sick Bay escalation steps for a boarding student with high fever at night.', 'Orodha hatua salama za Zahanati kwa mwanafunzi wa bweni mwenye joto kali usiku.'),
         ],
-      'TRANSPORT' => const [
+      'TRANSPORT' => [
           _sd(context, 'Write a safety briefing for morning school bus drivers in Kiswahili.', 'Andika maelezo ya usalama kwa madereva wa basi la asubuhi kwa Kiswahili.'),
           _sd(context, 'Draft a parent SMS update for a 15-minute bus delay due to Dar es Salaam rain.', 'Andika ujumbe wa SMS kwa wazazi kuhusu ucheleweshaji wa dakika 15 wa basi kwa mvua ya Dar es Salaam.'),
           _sd(context, 'List daily pre-trip vehicle checks before departure.', 'Orodha ya ukaguzi wa kila siku wa gari kabla ya kuondoka.'),
         ],
-      'CANTEEN' => const [
+      'CANTEEN' => [
           _sd(context, 'Calculate weekly Mchele, Maharage, Sembe & Cooking Oil rations for 150 diners.', 'Hesabu rations za wiki za Mchele, Maharage, Sembe na Mafuta kwa walaji 150.'),
           _sd(context, 'Draft a Kiswahili supplier LPO message for Taifa Gas LPG cylinders and rice delivery.', 'Andika ujumbe wa Kiswahili wa LPO kwa msambazaji wa silinga za Taifa Gas na mchele.'),
           _sd(context, 'Suggest a balanced, cost-effective 7-day Tanzanian school dining hall menu.', 'Pendekeza menyu ya siku 7 iliyo sawa na nafuu ya chakula cha shule ya Tanzania.'),
         ],
-      _ => const [
+      _ => [
           _sd(context, 'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.', 'Kwa ufupi njia 3 za kuongeza waliofaulu Daraja I ya NECTA Darasa 4.'),
           _sd(context, 'Draft a concise English & Kiswahili notice for Friday parent meeting.', 'Andika taarifa fupi ya Kiingereza na Kiswahili kwa mkutano wa wazazi wa Ijumaa.'),
           'Give an executive briefing on today\'s attendance, truancy, fees, and kitchen stock.',
