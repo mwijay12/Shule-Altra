@@ -2,12 +2,14 @@
  * @fileOverview Seed a real Firestore project with the demo school.
  *
  *   npm run firebase:seed -- --dry-run
+ *   npm run firebase:seed -- --dry-run --level a_level
  *   GOOGLE_APPLICATION_CREDENTIALS=./service-account.json \
  *     npm run firebase:seed -- --project studio-2181801796-1fa72 --confirm
  *
  * The dataset builder is shared with the offline demo, so what lands in
  * Firestore is exactly what the demo shows — same 150 O-level learners, same
- * grades, same fee ledger. Two things have to be translated on the way out:
+ * grades, same fee ledger (or the chosen --level's tiers, counts and exam).
+ * Two things have to be translated on the way out:
  * the demo's lightweight Timestamp becomes a real Firestore Timestamp, and the
  * demo's sentinel objects become Admin SDK FieldValue sentinels.
  *
@@ -21,7 +23,8 @@ import { Timestamp, FieldValue, Firestore } from '@google-cloud/firestore';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { buildDemoDataset, DEMO_SCHOOL_ID, DEMO_SCHEMA_VERSION } from '@/lib/demo/seed-data';
+import { buildDemoDataset, DEMO_SCHOOL_ID, DEMO_SCHEMA_VERSION, LEVEL_DEMO } from '@/lib/demo/seed-data';
+import { DEFAULT_LEVEL, LEVELS, type SchoolLevel } from '@/lib/academics/level';
 import { DemoTimestamp } from '@/lib/demo/timestamp';
 import { DEFAULT_PALETTE, DEFAULT_APP_FONT } from '@/lib/theme/palettes';
 import { DEFAULT_LANDING_CONTENT } from '@/lib/landing/content';
@@ -29,17 +32,21 @@ import { DEFAULT_LANDING_CONTENT } from '@/lib/landing/content';
 const DEFAULT_PROJECT = 'studio-2181801796-1fa72';
 const CHUNK = 400; // Firestore caps a batch at 500 writes.
 
-type Args = { dryRun: boolean; confirm: boolean; project: string; school: string };
+type Args = { dryRun: boolean; confirm: boolean; project: string; school: string; level: SchoolLevel };
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { dryRun: false, confirm: false, project: DEFAULT_PROJECT, school: DEMO_SCHOOL_ID };
+  const args: Args = { dryRun: false, confirm: false, project: DEFAULT_PROJECT, school: DEMO_SCHOOL_ID, level: DEFAULT_LEVEL };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '--dry-run') args.dryRun = true;
     else if (token === '--confirm') args.confirm = true;
     else if (token === '--project') args.project = argv[++i] ?? args.project;
     else if (token === '--school') args.school = argv[++i] ?? args.school;
+    else if (token === '--level') args.level = argv[++i] as SchoolLevel;
     else throw new Error(`Unknown argument: ${token}`);
+  }
+  if (!LEVEL_DEMO[args.level]) {
+    throw new Error(`Unknown --level: ${args.level}. Expected one of: ${Object.keys(LEVEL_DEMO).join(', ')}`);
   }
   return args;
 }
@@ -105,7 +112,7 @@ function collectionOf(path: string): string {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const dataset = buildDemoDataset() as Record<string, any>;
+  const dataset = buildDemoDataset(args.level) as Record<string, any>;
 
   // Identity and branding are seeded too, so letterheads and the theme are right
   // from the first sign-in rather than falling back to placeholders.
@@ -131,7 +138,8 @@ async function main() {
         contactPhone: '+255 754 123 456',
         centerId: '0412',
         logo: '',
-        tiers: ['Form 1', 'Form 2', 'Form 3', 'Form 4'],
+        level: args.level,
+        tiers: [...LEVELS[args.level].tiers],
       },
     ]);
   }

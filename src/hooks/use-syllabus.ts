@@ -5,6 +5,8 @@ import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import { addDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useSchoolLevel } from '@/lib/academics/use-school-level';
+import type { LevelProfile } from '@/lib/academics/level';
 
 export interface SyllabusTopic {
   name: string;
@@ -25,15 +27,23 @@ export interface SyllabusTracking {
   schoolId: string;
 }
 
-const DEFAULT_SYLLABUS_DATA = [
-  { subject: "Mathematics", level: "Form 2", percentage: 78, topics: [{ name: "Quadratic Equations", nectaCode: "CSEE-MATH-2.1", status: "Completed", hoursTaught: 12 }] },
-  { subject: "Physics", level: "Form 2", percentage: 62, topics: [{ name: "Kinematics", nectaCode: "CSEE-PHYS-2.3", status: "In Progress", hoursTaught: 8 }] },
-  { subject: "Kiswahili", level: "Form 2", percentage: 94, topics: [{ name: "Sarufi", nectaCode: "CSEE-KISW-2.1", status: "Completed", hoursTaught: 15 }] },
-  { subject: "English", level: "Form 2", percentage: 78, topics: [{ name: "Composition", nectaCode: "CSEE-ENGL-2.4", status: "Completed", hoursTaught: 10 }] },
-];
+/** Level-aware seed rows. O-Level keeps the original Form 2 + CSEE codes byte
+ *  for byte; other levels take their own second tier and exam prefix (PSLE,
+ *  ACSEE, or school-based "SCH" codes when the level has no national exam). */
+function defaultSyllabusData(level: LevelProfile) {
+  const classTier = level.tiers[Math.min(1, level.tiers.length - 1)];
+  const codePrefix = level.exam === "NONE" ? "SCH" : level.exam;
+  return [
+    { subject: "Mathematics", level: classTier, percentage: 78, topics: [{ name: "Quadratic Equations", nectaCode: `${codePrefix}-MATH-2.1`, status: "Completed", hoursTaught: 12 }] },
+    { subject: "Physics", level: classTier, percentage: 62, topics: [{ name: "Kinematics", nectaCode: `${codePrefix}-PHYS-2.3`, status: "In Progress", hoursTaught: 8 }] },
+    { subject: "Kiswahili", level: classTier, percentage: 94, topics: [{ name: "Sarufi", nectaCode: `${codePrefix}-KISW-2.1`, status: "Completed", hoursTaught: 15 }] },
+    { subject: "English", level: classTier, percentage: 78, topics: [{ name: "Composition", nectaCode: `${codePrefix}-ENGL-2.4`, status: "Completed", hoursTaught: 10 }] },
+  ];
+}
 
 export function useSyllabusTracking(schoolId: string = 'school-001') {
   const db = useFirestore();
+  const schoolLevel = useSchoolLevel();
 
   const trackingQuery = useMemoFirebase(() => 
     query(
@@ -45,7 +55,7 @@ export function useSyllabusTracking(schoolId: string = 'school-001') {
   const { data: trackerData, isLoading } = useCollection<SyllabusTracking>(trackingQuery);
 
   const initializeDefaultSyllabus = () => {
-    DEFAULT_SYLLABUS_DATA.forEach(item => {
+    defaultSyllabusData(schoolLevel).forEach(item => {
       addDocumentNonBlocking(collection(db, 'schools', schoolId, 'syllabus_tracking'), {
         subject: item.subject,
         class: item.level,

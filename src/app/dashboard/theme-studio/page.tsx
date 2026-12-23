@@ -113,10 +113,21 @@ function PaletteCard({
   );
 }
 
+import { useSchoolLevel } from "@/lib/academics/use-school-level";
+import { LEVEL_DEMO } from "@/lib/demo/seed-data";
+
 export default function ThemeStudioPage() {
   const db = useFirestore();
   const { toast } = useToast();
   const t = useT();
+  // Level-aware preview mock: "Form 3B · 38 learners" is the O-Level default;
+  // Primary renders Standard 3B/22, A-Level Form 6B/75, Pre-Primary keeps its
+  // own tier name (no fake "B" suffix). Hook sits before the authLoading return.
+  const schoolLevel = useSchoolLevel();
+  const previewTierIndex = Math.min(2, schoolLevel.tiers.length - 1);
+  const previewTier = schoolLevel.tiers[previewTierIndex];
+  const previewClass = /^(Form|Standard)/.test(previewTier) ? `${previewTier}B` : previewTier;
+  const previewLearners = LEVEL_DEMO[schoolLevel.id].counts[previewTierIndex] ?? 38;
   const { role, isSuperAdmin, user, loading: authLoading } = useAuth();
   const {
     theme,
@@ -476,7 +487,7 @@ export default function ThemeStudioPage() {
                       {font.description}
                     </span>
                     <span className="mt-2 block text-[14px] text-foreground" style={{ fontFamily: font.body }}>
-                      Form 3B · 38 learners · Term II attendance 90.1%
+                      {previewClass} · {previewLearners} learners · Term II attendance 90.1%
                     </span>
                   </span>
                   {fontId === font.id ? <Check className="h-5 w-5 shrink-0 text-primary" /> : null}
@@ -636,7 +647,7 @@ export default function ThemeStudioPage() {
                 </div>
                 <div className="space-y-2 bg-white p-3">
                   <p className="text-[10px] font-bold tracking-wide text-slate-900">
-                    Term II report · Form 3B
+                    Term II report · {previewClass}
                   </p>
                   <div className="space-y-1">
                     {[88, 72, 80, 54].map((width) => (
