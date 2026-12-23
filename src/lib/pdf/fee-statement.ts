@@ -21,10 +21,21 @@ import { paymentChannelsFromIdentity, describePaymentChannel, type PaymentChanne
 export interface StatementStudent {
   id: string;
   name: string;
+  /**
+   * The register stores the class as `class` and the guardian as
+   * `guardianName`/`guardianPhone` (see src/types/student.ts). The `className`/
+   * `parentName`/`parentPhone` aliases remain accepted because the report
+   * fixtures build their own rows, but every reader below falls back to the
+   * stored keys — a statement that prints "Unassigned" for a learner who has a
+   * class is worse than one that knows both names for the same field.
+   */
   className?: string;
+  class?: string;
   admissionNumber?: string;
   parentName?: string;
+  guardianName?: string;
   parentPhone?: string;
+  guardianPhone?: string;
   totalPaid?: number;
   balance?: number;
   feeStructure?: number;
@@ -91,9 +102,9 @@ export async function buildFeeStatement(
   keyValueGrid(ctx, [
     { label: 'Learner', value: student.name, emphasis: true },
     { label: 'Admission no.', value: student.admissionNumber ?? student.id },
-    { label: 'Class / stream', value: student.className ?? 'Unassigned' },
-    { label: 'Guardian', value: student.parentName ?? 'On file' },
-    { label: 'Guardian contact', value: student.parentPhone ?? 'On file' },
+    { label: 'Class / stream', value: student.className ?? student.class ?? 'Unassigned' },
+    { label: 'Guardian', value: student.parentName ?? student.guardianName ?? 'On file' },
+    { label: 'Guardian contact', value: student.parentPhone ?? student.guardianPhone ?? 'On file' },
     { label: 'Statement ref.', value: reference },
   ]);
 
@@ -188,7 +199,7 @@ export async function buildFeeStatement(
   signatureRow(ctx, [
     { role: 'Bursar', name: 'J. Mwakalinga' },
     { role: 'Head of school', name: 'Dr. A. Mushi' },
-    { role: 'Guardian acknowledgement', name: student.parentName ?? '________________' },
+    { role: 'Guardian acknowledgement', name: student.parentName ?? student.guardianName ?? '________________' },
   ]);
 
   return finalize(ctx, 'Computer-generated fee statement · vector PDF · verify against the institutional ledger');

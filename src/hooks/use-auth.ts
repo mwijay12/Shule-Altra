@@ -295,6 +295,15 @@ function getSnapshot(): AuthState {
   return current;
 }
 
+/**
+ * Route/module grants. Every module a dashboard URL or nav item can name must
+ * appear here — `canAccess` fails closed for anything it does not know, so a
+ * new screen is denied by default instead of inheriting access by omission.
+ * `theme-studio` mirrors `themeStudio`: the route guard passes the URL segment
+ * while the sidebar passes the camelCase key.
+ */
+const ALL_STAFF: UserRole[] = ['ADMIN', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'VIEWER'];
+
 const ACCESS_MATRIX: Record<string, UserRole[]> = {
   dashboard: ['ADMIN', 'TEACHER', 'ACCOUNTANT', 'BURSAR', 'VIEWER'],
   students: ['ADMIN', 'TEACHER'],
@@ -304,6 +313,7 @@ const ACCESS_MATRIX: Record<string, UserRole[]> = {
   staff: ['ADMIN'],
   settings: ['ADMIN'],
   themeStudio: ['ADMIN'],
+  'theme-studio': ['ADMIN'],
   attendance: ['ADMIN', 'TEACHER'],
   assets: ['ADMIN', 'ACCOUNTANT', 'BURSAR'],
   reports: ['ADMIN', 'TEACHER', 'ACCOUNTANT', 'BURSAR'],
@@ -313,6 +323,12 @@ const ACCESS_MATRIX: Record<string, UserRole[]> = {
   hostel: ['ADMIN', 'BURSAR'],
   timetable: ['ADMIN', 'TEACHER'],
   communications: ['ADMIN', 'TEACHER', 'ACCOUNTANT', 'BURSAR'],
+  // The local Shule Guide and the support desk are open to every signed-in
+  // role; the library register is a shared staff read (matching the Firestore
+  // rules for physical books and loans).
+  'ai-tools': ALL_STAFF,
+  help: ALL_STAFF,
+  library: ALL_STAFF,
 };
 
 export function useAuth() {
@@ -331,7 +347,9 @@ export function useAuth() {
       if (!state.role) return false;
       if (state.role === 'SUPER_ADMIN') return true;
       const allowed = ACCESS_MATRIX[module];
-      if (!allowed) return true;
+      // Unknown module: deny. Fail-open here meant any typo or unlisted route
+      // granted every role access, and the sidebar hid it only by accident.
+      if (!allowed) return false;
       return allowed.includes(state.role);
     },
     [state.role]

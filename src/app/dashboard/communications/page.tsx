@@ -31,6 +31,8 @@ import { ChartPanel, DeliveryRuns } from "@/components/admin/module-charts";
 import { useToast } from "@/hooks/use-toast";
 import { GuardianEmail } from "@/components/students/guardian-email";
 import { SchoolAnnouncementsBoard } from "@/components/communications/school-announcements";
+import { SmsRoom } from "@/components/communications/sms-room";
+import { useT } from "@/lib/i18n/locale-context";
 
 type Template = {
   id: string;
@@ -94,8 +96,17 @@ const AUDIENCE_LABEL: Record<string, string> = {
   "all-staff": "Every member of staff",
 };
 
+const AUDIENCE_LABEL_SW: Record<string, string> = {
+  "fee-defaulters": "Walezi wenye salio la kulipwa",
+  "absent-today": "Walezi wa wanafunzi wasiohudhuria leo",
+  "term-results": "Walezi wa wanafunzi wenye matokeo",
+  "all-teachers": "Kila mwalimu kwenye orodha",
+  "all-staff": "Kila mwanachama wa wafanyakazi",
+};
+
 export default function CommunicationsPage() {
   const { toast } = useToast();
+  const t = useT();
   const [caps, setCaps] = React.useState<Capabilities | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -109,7 +120,7 @@ export default function CommunicationsPage() {
       const body = (await response.json()) as Capabilities;
       setCaps(body);
     } catch {
-      toast({ variant: "destructive", title: "Could not read the mail room" });
+      toast({ variant: "destructive", title: t("Haiwezekani kusoma chumba cha barua", "Could not read the mail room") });
     } finally {
       setLoading(false);
     }
@@ -129,11 +140,11 @@ export default function CommunicationsPage() {
       const mailbox = body.mailbox;
       toast({
         variant: mailbox?.ok ? "default" : "destructive",
-        title: mailbox?.ok ? "Mailbox answered" : "Mailbox refused the login",
-        description: mailbox?.message ?? "The provider cannot be probed without SMTP credentials.",
+        title: mailbox?.ok ? t("Sanduku la barua limejibu", "Mailbox answered") : t("Sanduku limekataa kuingia", "Mailbox refused the login"),
+        description: mailbox?.message ?? t("Mtoaji hauwezi kupimwa bila vitambulisho vya SMTP.", "The provider cannot be probed without SMTP credentials."),
       });
     } catch {
-      toast({ variant: "destructive", title: "Could not reach the mail server" });
+      toast({ variant: "destructive", title: "Haiwezekani kufikia seva ya barua" });
     } finally {
       setProbing(false);
     }
@@ -152,8 +163,8 @@ export default function CommunicationsPage() {
       if (!response.ok) {
         toast({
           variant: "destructive",
-          title: "Refused",
-          description: body?.error ?? "The mail room said no.",
+          title: t("Imekataliwa", "Refused"),
+          description: body?.error ?? t("Chumba cha barua kimekataa.", "The mail room said no."),
         });
         return;
       }
@@ -170,20 +181,22 @@ export default function CommunicationsPage() {
         variant: record.failed > 0 || record.error ? "destructive" : "default",
         title:
           record.provider === "dry-run"
-            ? `Rendered ${record.attempted} emails (dry run)`
+            ? t(`Barua ${record.attempted} zimehaririwa (majaribio)`, `Rendered ${record.attempted} emails (dry run)`)
             : record.failed > 0
-              ? `Sent ${record.delivered} of ${record.attempted} · ${record.failed} failed`
-              : `Sent ${record.delivered} of ${record.attempted}`,
+              ? t(`Zilitumwa ${record.delivered} kati ya ${record.attempted} · ${record.failed} zimeshindwa`, `Sent ${record.delivered} of ${record.attempted} · ${record.failed} failed`)
+              : t(`Zilitumwa ${record.delivered} kati ya ${record.attempted}`, `Sent ${record.delivered} of ${record.attempted}`),
         description:
           record.provider === "dry-run"
-            ? "Add SMTP_HOST/SMTP_USER/SMTP_PASS (or RESEND_API_KEY) to deliver them for real."
+            ? t("Ongeza SMTP_HOST/SMTP_USER/SMTP_PASS (au RESEND_API_KEY) ili kuzisambaza halisi.", "Add SMTP_HOST/SMTP_USER/SMTP_PASS (or RESEND_API_KEY) to deliver them for real.")
             : record.error ??
-              `${where}${record.testMode ? " · test inboxes only" : ""} · audit ${record.auditId.slice(0, 8)}${
+              t(`${where}${record.testMode ? " · masanduku ya majaribio tu" : ""} · ukaguzi ${record.auditId.slice(0, 8)}${
+                record.copyTo ? ` · nakala ya ofisini kwa ${record.copyTo}` : ""
+              }`, `${where}${record.testMode ? " · test inboxes only" : ""} · audit ${record.auditId.slice(0, 8)}${
                 record.copyTo ? ` · office copy to ${record.copyTo}` : ""
-              }`,
+              }`),
       });
     } catch {
-      toast({ variant: "destructive", title: "Network error", description: "Nothing was sent." });
+      toast({ variant: "destructive", title: t("Hitilafu ya mtandao", "Network error"), description: t("Hakuna kitu kilichotumwa.", "Nothing was sent.") });
     } finally {
       setBusy(null);
     }
@@ -202,13 +215,13 @@ export default function CommunicationsPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-[12px] font-semibold text-muted-foreground">
             <MailCheck className="h-3.5 w-3.5 text-primary" />
-            Institutional communications · {caps?.school ?? "school register"}
+            {t("Mawasiliano ya taasisi", "Institutional communications")} · {caps?.school ?? t("sajili ya shule", "school register")}
           </div>
           <h1 className="font-headline text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Mail room
+            {t("Chumba cha barua", "Mail room")}
           </h1>
           <p className="max-w-2xl text-[14px] font-medium leading-relaxed text-muted-foreground">
-            Send individual finance messages from recorded learner details. The older bulk templates below are sample previews only and cannot be sent.
+            {t("Tuma ujumbe binafsi wa fedha kutoka maelezo yaliyorekodiwa ya wanafunzi. Violezo vya zamani vilivyo chini ni majaribio tu na haviwezi kutumwa, na chumba cha SMS kiko chini ya ukurasa huu.", "Send individual finance messages from recorded learner details. The older bulk templates below are sample previews only and cannot be sent, and the SMS room sits further down this page.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -218,7 +231,7 @@ export default function CommunicationsPage() {
             className="h-7 rounded-full border-sky-500/30 bg-sky-500/10 px-3 text-[11px] font-semibold text-sky-700"
             title={caps.testMode.recipients.join(", ")}
           >
-            Test mode · {caps.testMode.recipients.length} inbox{caps.testMode.recipients.length === 1 ? "" : "es"}
+            {t("Hali ya majaribio", "Test mode")} · {caps.testMode.recipients.length} {t("sanduku", "inbox")}{caps.testMode.recipients.length === 1 ? "" : ""}
           </Badge>
         ) : null}
         <Badge
@@ -232,24 +245,24 @@ export default function CommunicationsPage() {
           {caps?.provider === "smtp"
             ? `SMTP live${caps.host ? ` · ${caps.host}` : ""}`
             : caps?.provider === "resend"
-              ? "Resend connected"
-              : "Dry run"}
+              ? t("Resend imeunganishwa", "Resend connected")
+              : t("Majaribio", "Dry run")}
         </Badge>
         </div>
       </header>
 
       <SchoolAnnouncementsBoard />
       <GuardianEmail />
-      <p className="text-sm text-muted-foreground">Sample bulk previews below use example data, not the live register. Bulk sending remains disabled.</p>
+      <p className="text-sm text-muted-foreground">{t("Majibu chini hutumia data za mfano, si sajili halisi. Kutuma kwa wingi bado kumezimwa.", "Sample bulk previews below use example data, not the live register. Bulk sending remains disabled.")}</p>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <StatCard index={0} label="Delivered this session" value={totalDelivered} icon={MailCheck} tone="emerald" sub="Sample bulk sends this session" />
-        <StatCard index={1} label="Failed" value={totalFailed} icon={AlertTriangle} tone={totalFailed > 0 ? 'rose' : 'slate'} sub={totalFailed > 0 ? 'Check the addresses on the register' : 'Nothing bounced'} />
-        <StatCard index={2} label="Sample audience" value={reachable} icon={Users} tone="primary" sub={`${permitted.length} of ${caps?.templates?.length ?? 0} templates permitted for your role`} />
-        <StatCard index={3} label="Per click" value={caps?.limits?.maxPerSend ?? 0} icon={Send} tone="accent" sub={caps?.limits?.dailyRemaining !== undefined ? `${caps.limits.dailyRemaining} left today` : 'Provider send limit'} />
+        <StatCard index={0} label={t("Zilizofika katika kipindi hiki", "Delivered this session")} value={totalDelivered} icon={MailCheck} tone="emerald" sub={t("Majaribio ya kutuma katika kipindi hiki", "Sample bulk sends this session")} />
+        <StatCard index={1} label={t("Zimeshindwa", "Failed")} value={totalFailed} icon={AlertTriangle} tone={totalFailed > 0 ? 'rose' : 'slate'} sub={totalFailed > 0 ? t('Angalia anwani kwenye sajili', 'Check the addresses on the register') : t('Hakuna zilizorudishwa', 'Nothing bounced')} />
+        <StatCard index={2} label={t("Hadhi ya mfano", "Sample audience")} value={reachable} icon={Users} tone="primary" sub={t(`${permitted.length} kati ya ${caps?.templates?.length ?? 0} violezo vinatumika kwa wadhifa wako`, `${permitted.length} of ${caps?.templates?.length ?? 0} templates permitted for your role`)} />
+        <StatCard index={3} label={t("Kwa kila bofya", "Per click")} value={caps?.limits?.maxPerSend ?? 0} icon={Send} tone="accent" sub={caps?.limits?.dailyRemaining !== undefined ? t(`${caps.limits.dailyRemaining} zimebaki leo`, `${caps.limits.dailyRemaining} left today`) : t('Kikomo cha kutuma', 'Provider send limit')} />
       </div>
 
       {sent.length > 0 ? (
-        <ChartPanel title="What each send reached" hint="Delivered against attempted, most recent first." data-reveal>
+        <ChartPanel title={t("Kila tume iliwasili wapi", "What each send reached")} hint={t("Zilizofika dhidi ya zilizojaribiwa, mpya kwanza.", "Delivered against attempted, most recent first.")} data-reveal>
           <DeliveryRuns runs={sent} />
         </ChartPanel>
       ) : null}
@@ -266,21 +279,21 @@ export default function CommunicationsPage() {
             </span>
             <div>
               <p className="text-[12px] font-semibold text-foreground">
-                Sending as {caps?.from ?? "—"}
+                {t("Kutuma kama", "Sending as")} {caps?.from ?? "—"}
               </p>
               <p className="mt-1 max-w-xl text-[13px] font-medium leading-relaxed text-muted-foreground">
-                {caps?.note ?? "Checking the provider…"}
+                {caps?.note ?? t("Inakagua mtoaji…", "Checking the provider…")}
               </p>
               {caps ? (
                 <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
-                  <span>Max {caps.limits.maxPerSend} per click</span>
+                  <span>{t("Kikomo", "Max")} {caps.limits.maxPerSend} {t("kwa bofya", "per click")}</span>
                   {caps.limits.dailyRemaining !== undefined ? (
                     <span>
-                      {caps.limits.dailyRemaining} of {caps.limits.dailyLimit} left today
+                      {caps.limits.dailyRemaining} {t("kati ya", "of")} {caps.limits.dailyLimit} {t("zimebaki leo", "left today")}
                     </span>
                   ) : null}
-                  {caps.copyTo ? <span>Office copy · {caps.copyTo}</span> : null}
-                  {caps.replyTo ? <span>Reply-to · {caps.replyTo}</span> : null}
+                  {caps.copyTo ? <span>{t("Nakala ya ofisini", "Office copy")} · {caps.copyTo}</span> : null}
+                  {caps.replyTo ? <span>{t("Jibu kwa", "Reply-to")} · {caps.replyTo}</span> : null}
                 </p>
               ) : null}
             </div>
@@ -295,11 +308,11 @@ export default function CommunicationsPage() {
                 disabled={probing}
               >
                 {probing ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> : <ShieldCheck className="mr-1.5 h-3 w-3" />}
-                Test mailbox
+                {t("Jaribu sanduku", "Test mailbox")}
               </Button>
             ) : null}
             <p className="text-[11px] font-semibold text-muted-foreground">
-              Signed in as {caps?.roleLabel ?? "guest"}
+              {t("Umeingia kama", "Signed in as")} {caps?.roleLabel ?? t("mgeni", "guest")}
             </p>
           </div>
         </CardContent>
@@ -307,7 +320,7 @@ export default function CommunicationsPage() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading the register…
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("Inasoma sajili…", "Reading the register…")}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -323,28 +336,28 @@ export default function CommunicationsPage() {
                       {template.title}
                     </h2>
                     <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted-foreground">
-                      {AUDIENCE_LABEL[template.audience] ?? template.audience} ·{" "}
-                      <AnimatedNumber value={template.audienceSize} className="text-foreground" /> recipients
+                      {t(AUDIENCE_LABEL_SW[template.audience] ?? template.audience, AUDIENCE_LABEL[template.audience] ?? template.audience)} ·{" "}
+                      <AnimatedNumber value={template.audienceSize} className="text-foreground" /> {t("wapokeaji", "recipients")}
                       {template.sendable < template.audienceSize ? (
-                        <span className="text-amber-600"> · <AnimatedNumber value={template.sendable} /> per click</span>
+                        <span className="text-amber-600"> · <AnimatedNumber value={template.sendable} /> {t("kwa bofya", "per click")}</span>
                       ) : null}
                     </p>
                     <p className="mt-1 font-mono text-[12px] text-muted-foreground/80">
-                      {template.sample ?? "no addresses on file"}
+                      {template.sample ?? t("hakuna anwani zilizohifadhiwa", "no addresses on file")}
                     </p>
                   </div>
                   <Badge
                     variant="outline"
                     className="shrink-0 rounded-full border-border/70 text-[10px] font-semibold"
                   >
-                    {template.allowed ? "Permitted" : "Restricted"}
+                    {template.allowed ? t("Ruhusiwa", "Permitted") : t("Imezuiwa", "Restricted")}
                   </Badge>
                 </div>
 
                 {!template.allowed && (
                   <p className="flex items-start gap-2 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-[12px] font-medium leading-relaxed text-muted-foreground">
                     <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
-                    {template.reason} — {template.roles.join(", ")} only.
+                    {template.reason} — {t("", "")}{template.roles.join(", ")}.
                   </p>
                 )}
 
@@ -361,7 +374,7 @@ export default function CommunicationsPage() {
                     ) : (
                       <Eye className="mr-1.5 h-3 w-3" />
                     )}
-                    Preview
+                    {t("Hakiki", "Preview")}
                   </Button>
                   <Button
                     size="sm"
@@ -374,7 +387,7 @@ export default function CommunicationsPage() {
                     ) : (
                       <Send className="mr-1.5 h-3 w-3" />
                     )}
-                    Sending unavailable
+                    {t("Kutuma hakupatikani", "Sending unavailable")}
                   </Button>
                 </div>
               </CardContent>
@@ -386,7 +399,7 @@ export default function CommunicationsPage() {
       {sent.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-[12px] font-semibold text-muted-foreground">
-            This session
+            {t("Kipindi hiki", "This session")}
           </h2>
           <div className="space-y-2">
             {sent.map((record) => (
@@ -399,8 +412,8 @@ export default function CommunicationsPage() {
                     {record.title}
                   </p>
                   <p className="mt-0.5 text-[12px] font-medium text-muted-foreground">
-                    {AUDIENCE_LABEL[record.audience] ?? record.audience} · {record.attempted} recipients
-                    {record.failed > 0 ? ` · ${record.failed} failed` : ""}
+                    {t(AUDIENCE_LABEL_SW[record.audience] ?? record.audience, AUDIENCE_LABEL[record.audience] ?? record.audience)} · {record.attempted} {t("wapokeaji", "recipients")}
+                    {record.failed > 0 ? t(` · ${record.failed} zimeshindwa`, ` · ${record.failed} failed`) : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -415,7 +428,7 @@ export default function CommunicationsPage() {
                         : "rounded-full border-emerald-500/30 bg-emerald-500/10 text-[10px] font-black uppercase tracking-widest text-emerald-600"
                     }
                   >
-                    {record.provider === "dry-run" ? "Rendered" : `${record.delivered} sent`}
+                    {record.provider === "dry-run" ? t("Imehaririwa", "Rendered") : t(`${record.delivered} zimetumwa`, `${record.delivered} sent`)}
                   </Badge>
                 </div>
               </div>
@@ -423,6 +436,8 @@ export default function CommunicationsPage() {
           </div>
         </section>
       )}
+
+      <SmsRoom />
 
       {preview && (
         <div
@@ -438,7 +453,7 @@ export default function CommunicationsPage() {
             <div className="flex items-start justify-between gap-4 border-b border-border/60 px-5 py-4">
               <div>
                 <p className="text-[12px] font-semibold text-muted-foreground">
-                  Preview · {preview.recipients} recipients · to {preview.to}
+                  {t("Hakiki", "Preview")} · {preview.recipients} {t("wapokeaji", "recipients")} · {t("kwa", "to")} {preview.to}
                 </p>
                 <p className="mt-1 text-[14px] font-semibold text-foreground">
                   {preview.subject}
@@ -447,13 +462,13 @@ export default function CommunicationsPage() {
               <button
                 onClick={() => setPreview(null)}
                 className="roundedfull grid h-8 w-8 place-items-center rounded-full border border-border/60 text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="Close preview"
+                aria-label={t("Funga hakiki", "Close preview")}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <iframe
-              title="Email preview"
+              title={t("Hakiki ya barua pepe", "Email preview")}
               srcDoc={preview.html}
               className="h-[60vh] w-full bg-white"
               sandbox=""

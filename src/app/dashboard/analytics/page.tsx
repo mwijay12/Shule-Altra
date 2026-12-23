@@ -31,12 +31,13 @@ import { GlidingTooltip, GrowingBar, useSeriesFocus } from '@/components/motion/
 import { DURATION, SPRING_TACTILE } from '@/lib/motion/tokens';
 import { KpiCard } from '@/components/admin/kpi-card';
 import { RevenueChart, formatCompactTzs } from '@/components/admin/revenue-chart';
-import { RANGE_OPTIONS, useRange, type RangeKey } from '@/components/admin/range-context';
+import { RANGE_OPTIONS, RANGE_LABEL_SW, useRange, type RangeKey } from '@/components/admin/range-context';
 import { downloadClassRanking, downloadAttendanceRegister } from '@/lib/pdf/class-report';
 import { MorphingChart } from '@/components/admin/charts/morphing-chart';
 import { cn } from '@/lib/utils';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { AnimatedNumber } from '@/components/ui/animated-number';
+import { useT } from '@/lib/i18n/locale-context';
 
 const PIE_COLORS = ['hsl(214 85% 58%)', 'hsl(264 82% 66%)', 'hsl(160 74% 44%)', 'hsl(38 90% 55%)', 'hsl(340 75% 60%)', 'hsl(190 80% 45%)'];
 
@@ -50,6 +51,7 @@ function toDate(value: any): Date | null {
 
 export default function AnalyticsPage() {
   const db = useFirestore();
+  const t = useT();
   const reducedMotion = useReducedMotion();
   const paymentFocus = useSeriesFocus();
   const { toast } = useToast();
@@ -101,8 +103,8 @@ export default function AnalyticsPage() {
         const average = stat && stat.count > 0 ? stat.total / stat.count : 0;
         return {
           id: learner.id,
-          name: learner.name ?? 'Unnamed',
-          className: learner.className ?? 'Unassigned',
+          name: learner.name ?? t('Haijajwa', 'Unnamed'),
+          className: learner.className ?? learner.class ?? t('Haijapangwa', 'Unassigned'),
           admissionNumber: learner.admissionNumber ?? learner.id,
           average,
           division:
@@ -135,7 +137,7 @@ export default function AnalyticsPage() {
     ledger
       .filter((row) => row.status !== 'Failed')
       .forEach((row) => {
-        const key = row.paymentMethod ?? 'Control Number';
+        const key = row.paymentMethod ?? t('Namba ya Udhibiti', 'Control Number');
         map.set(key, (map.get(key) ?? 0) + Number(row.amount ?? 0));
       });
     return Array.from(map.entries())
@@ -190,12 +192,12 @@ export default function AnalyticsPage() {
         perLearner.map((row, index) => ({ ...row, rank: index + 1 })),
         { term: 'Term 2', academicYear: '2026', className: 'All streams' }
       );
-      toast({ title: 'Ranking PDF generated', description: `${perLearner.length} learners · vector PDF` });
+      toast({ title: t('PDF ya ushindani imetengenezwa', 'Ranking PDF generated'), description: t(`${perLearner.length} wanafunzi · PDF ya vector`, `${perLearner.length} learners · vector PDF`) });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Ranking export failed',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        title: t('Kuhifadhi ushindani kumeshindwa', 'Ranking export failed'),
+        description: error instanceof Error ? error.message : t('Hitilafu isiyojulikana', 'Unknown error'),
       });
     } finally {
       setExporting(null);
@@ -214,7 +216,7 @@ export default function AnalyticsPage() {
         return {
           admissionNumber: learner.admissionNumber ?? learner.id,
           name: learner.name ?? 'Unnamed',
-          className: learner.className ?? 'Unassigned',
+          className: learner.className ?? learner.class ?? 'Unassigned',
           present,
           late,
           absent,
@@ -226,12 +228,12 @@ export default function AnalyticsPage() {
         from: new Date(Date.now() - days * 86_400_000).toLocaleDateString('en-GB'),
         to: new Date().toLocaleDateString('en-GB'),
       });
-      toast({ title: 'Attendance register generated', description: 'Vector PDF · registry copy' });
+      toast({ title: t('Sajili ya mahudhurio imetengenezwa', 'Attendance register generated'), description: t('PDF ya vector · nakala ya sajili', 'Vector PDF · registry copy') });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Register export failed',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        title: t('Kuhifadhi sajili kumeshindwa', 'Register export failed'),
+        description: error instanceof Error ? error.message : t('Hitilafu isiyojulikana', 'Unknown error'),
       });
     } finally {
       setExporting(null);
@@ -243,10 +245,10 @@ export default function AnalyticsPage() {
       <section data-reveal className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h1 className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Analytics
+            {t('Uchambuzi', 'Analytics')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {label} · <AnimatedNumber value={perLearner.length} /> learners with recorded assessments
+            {t(RANGE_LABEL_SW[label] ?? label, label)} · <AnimatedNumber value={perLearner.length} /> {t('wanafunzi wenye tathmini zilizorekodiwa', 'learners with recorded assessments')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
@@ -277,42 +279,42 @@ export default function AnalyticsPage() {
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard
-          label="Cohort average"
+          label={t("Wastani wa kikundi", "Cohort average")}
           value={summary.average}
           format={(value) => `${value.toFixed(1)}%`}
-          emptyLabel={perLearner.length === 0 ? 'No marks' : undefined}
-          caption={perLearner.length > 0 ? 'Across all subjects' : 'Add marks in Academics'}
+          emptyLabel={perLearner.length === 0 ? t('Hakuna alama', 'No marks') : undefined}
+          caption={perLearner.length > 0 ? t('Katika masomo yote', 'Across all subjects') : t('Ongeza alama kwenye Taaluma', 'Add marks in Academics')}
           icon={GraduationCap}
           tone="primary"
           progress={perLearner.length > 0 ? summary.average : undefined}
-          ratioLabel={perLearner.length > 0 ? 'Mean score' : undefined}
+          ratioLabel={perLearner.length > 0 ? t('Wastani wa alama', 'Mean score') : undefined}
         />
         <KpiCard
-          label="Collection rate"
+          label={t("Kiwango cha kukusanya", "Collection rate")}
           value={summary.rate}
           format={(value) => `${value.toFixed(1)}%`}
-          caption="Of billed fees"
+          caption={t("Ya ada zilizobebwa", "Of billed fees")}
           icon={TrendingUp}
           tone="emerald"
           progress={summary.rate}
-          ratioLabel="Collected"
+          ratioLabel={t("Imekusanywa", "Collected")}
         />
         <KpiCard
-          label="Mean presence"
+          label={t("Wastani wa kuwepo", "Mean presence")}
           value={summary.presenceRate}
           format={(value) => `${value.toFixed(1)}%`}
-          emptyLabel={presenceTrend.length === 0 ? 'No logs' : undefined}
-          caption={presenceTrend.length > 0 ? 'Across logged registers' : 'No daily attendance logs'}
+          emptyLabel={presenceTrend.length === 0 ? t('Hakuna kumbukumbu', 'No logs') : undefined}
+          caption={presenceTrend.length > 0 ? t('Katika sajili zilizorekodiwa', 'Across logged registers') : t('Hakuna kumbukumbu za kila siku za mahudhurio', 'No daily attendance logs')}
           icon={Users}
           tone="accent"
           progress={presenceTrend.length > 0 ? summary.presenceRate : undefined}
-          ratioLabel={presenceTrend.length > 0 ? 'Presence' : undefined}
+          ratioLabel={presenceTrend.length > 0 ? t('Kuwepo', 'Presence') : undefined}
         />
         <KpiCard
-          label="Fee defaulters"
+          label={t("Wadaiwa wa ada", "Fee defaulters")}
           value={summary.defaulters}
           format={(value) => `${Math.round(value).toLocaleString('en-US')}`}
-          caption={`Of ${learners.length} enrolled learners`}
+          caption={t(`Kati ya wanafunzi ${learners.length} waliosajiliwa`, `Of ${learners.length} enrolled learners`)}
           icon={Download}
           tone="amber"
         />
@@ -322,12 +324,12 @@ export default function AnalyticsPage() {
         <RevenueChart transactions={ledger} />
 
         <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
-          <h3 className="text-sm font-semibold text-foreground">Payment mix</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">Gateway share by recorded value</p>
+          <h3 className="text-sm font-semibold text-foreground">{t("Mchanganyiko wa malipo", "Payment mix")}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("Sehemu ya mlango kwa thamani iliyorekodiwa", "Gateway share by recorded value")}</p>
           {paymentMix.length === 0 ? (
             <EmptyState
-              title="No payment transactions yet"
-              description="Record a confirmed payment in Finance to see gateway share."
+              title={t("Hakuna miamala ya malipo bado", "No payment transactions yet")}
+              description={t("Rekodi malipo lililothibitishwa kwenye Fedha kuona sehemu ya mlango.", "Record a confirmed payment in Finance to see gateway share.")}
             />
           ) : (
             <>
@@ -386,8 +388,8 @@ export default function AnalyticsPage() {
         <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Average score by stream</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">Mean examination percentage per class</p>
+              <h3 className="text-sm font-semibold text-foreground">{t("Wastani wa alama kwa mkondo", "Average score by stream")}</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("Asilimia ya wastani ya mtihani kwa kila darasa", "Mean examination percentage per class")}</p>
             </div>
             <button
               type="button"
@@ -396,13 +398,13 @@ export default function AnalyticsPage() {
               className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {exporting === 'ranking' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              Ranking PDF
+              {t('PDF ya Ushindani', 'Ranking PDF')}
             </button>
           </div>
           {classPerformance.length === 0 ? (
             <EmptyState
-              title="No examination marks recorded"
-              description="Enter marks in Academics to see class score comparisons."
+              title={t("Hakuna alama za mtihani zilizorekodiwa", "No examination marks recorded")}
+              description={t("Weka alama kwenye Taaluma kuona ulinganishi wa alama za madarasa.", "Enter marks in Academics to see class score comparisons.")}
             />
           ) : (
             <ChartFrame height={260} className="mt-3 h-[260px] w-full">
@@ -444,8 +446,8 @@ export default function AnalyticsPage() {
         <div data-reveal className="min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">Presence trend</h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">Daily attendance rate across logged dates</p>
+              <h3 className="text-sm font-semibold text-foreground">{t("Mwenendo wa kuwepo", "Presence trend")}</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("Kiwango cha mahudhurio cha kila siku katika tarehe zilizorekodiwa", "Daily attendance rate across logged dates")}</p>
             </div>
             <button
               type="button"
@@ -454,19 +456,19 @@ export default function AnalyticsPage() {
               className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {exporting === 'register' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              Register PDF
+              {t('PDF ya Sajili', 'Register PDF')}
             </button>
           </div>
           {presenceTrend.length === 0 ? (
             <EmptyState
-              title="No daily attendance logs yet"
-              description="Submit daily registers in Attendance to chart presence trends."
+              title={t("Hakuna kumbukumbu za mahudhurio za kila siku bado", "No daily attendance logs yet")}
+              description={t("Wasilisha sajili za kila siku kwenye Mahudhurio kuchora mienendo ya kuwepo.", "Submit daily registers in Attendance to chart presence trends.")}
             />
           ) : (
             <MorphingChart
               className="mt-3"
-              title="Presence trend"
-              caption="Daily attendance rate across logged dates"
+              title={t("Mwenendo wa kuwepo", "Presence trend")}
+              caption={t("Kiwango cha mahudhurio cha kila siku katika tarehe zilizorekodiwa", "Daily attendance rate across logged dates")}
               defaultShape="line"
               height={230}
               labels={presenceTrend.map((row) => row.label)}

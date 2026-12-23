@@ -181,11 +181,11 @@ export default function CommandDeckPage() {
           academicYear: '2026',
           identity,
         });
-        toast({ title: 'Fee statement ready', description: `${item.name} · vector PDF` });
+        toast({ title: locale === 'sw' ? 'Taarifa ya ada tayari' : 'Fee statement ready', description: `${item.name} · vector PDF` });
       } catch (error) {
         toast({
           variant: 'destructive',
-          title: 'Could not build the statement',
+          title: locale === 'sw' ? 'Imeshindikana kutengeneza taarifa' : 'Could not build the statement',
           description: error instanceof Error ? error.message : 'Unknown error',
         });
       }
@@ -198,13 +198,13 @@ export default function CommandDeckPage() {
     try {
       await downloadIdCards(learners.slice(0, 12));
       toast({
-        title: 'ID cards generated',
-        description: 'Up to 12 cards · A4 sheet with crop marks.',
+        title: locale === 'sw' ? 'Vitambulisho vimetengenezwa' : 'ID cards generated',
+        description: locale === 'sw' ? 'Hadi kadi 12 · karatasi A4 yenye alama za kukata.' : 'Up to 12 cards · A4 sheet with crop marks.',
       });
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'ID card export failed',
+        title: locale === 'sw' ? 'Usafirishaji wa kitambulisho umeshindikana' : 'ID card export failed',
         description: error instanceof Error ? error.message : 'Unknown error',
       });
     } finally {

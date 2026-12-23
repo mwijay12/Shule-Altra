@@ -3,6 +3,7 @@
 /** Desktop navigation can shrink to an icon rail; mobile stays a full drawer. */
 
 import * as React from 'react';
+import { useT } from '@/lib/i18n/locale-context';
 import { SchoolLogo } from '@/components/brand/school-logo';
 import { useSchoolBrand } from '@/components/admin/brand-provider';
 import Link from 'next/link';
@@ -63,10 +64,11 @@ function NavList({
   onNavigate?: () => void;
   canAccess: (module: string) => boolean;
 }) {
+  const t = useT();
   const pathname = usePathname();
 
   return (
-    <nav id={id} aria-label="Dashboard navigation" className="flex flex-col gap-5 px-3 pb-4">
+    <nav id={id} aria-label={t("Menyu ya dashibodi", "Dashboard navigation")} className="flex flex-col gap-5 px-3 pb-4">
       {NAV_GROUPS.map((group) => {
         const items = group.items.filter((item) => canAccess(item.module));
         if (items.length === 0) return null;
@@ -135,6 +137,7 @@ function SidebarBody({
   collapsed = false,
   onToggleCollapse,
 }: Omit<AuroraSidebarProps, 'mobileOpen'> & { isMobile: boolean; collapsed?: boolean; onToggleCollapse?: () => void }) {
+  const t = useT();
   const scope = React.useRef<HTMLDivElement | null>(null);
   useQuietEntrance(scope);
   const { brand, ready } = useSchoolBrand();
@@ -160,7 +163,7 @@ function SidebarBody({
           <button
             type="button"
             onClick={onCloseMobile}
-            aria-label="Close navigation"
+            aria-label={t("Funga menyu", "Close navigation")}
             className="grid h-9 w-9 place-items-center rounded-xl bg-muted/60 text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4" />
@@ -225,6 +228,7 @@ function SidebarBody({
 const SIDEBAR_STORAGE_KEY = 'altra.sidebar.collapsed';
 
 export function AuroraSidebar(props: AuroraSidebarProps) {
+  const t = useT();
   const [collapsed, setCollapsed] = React.useState(false);
   React.useEffect(() => {
     try { setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'); } catch { /* storage may be unavailable */ }
@@ -273,11 +277,12 @@ export function AuroraSidebar(props: AuroraSidebarProps) {
 }
 
 export function MobileMenuButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Open navigation"
+      aria-label={t("Fungua menyu", "Open navigation")}
       className="grid h-10 w-10 place-items-center rounded-xl border border-border/60 bg-card/70 text-foreground md:hidden"
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">

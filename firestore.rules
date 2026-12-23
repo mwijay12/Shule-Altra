@@ -287,11 +287,39 @@ service cloud.firestore {
 
       match /students/{studentId} {
         allow read: if inRole(['ADMIN', 'TEACHER', 'BURSAR', 'ACCOUNTANT', 'VIEWER', 'HOSTEL', 'TRANSPORT', 'CANTEEN']);
-        allow create: if learning();
-        // Finance roles may update only the fields changed by a payment entry.
-        // Active hostel wardens may transfer learners between wings/rooms only.
+        // An enrolment must carry the four fields every reader depends on:
+        // without them the register prints "Unassigned" and reports silently
+        // degrade. `id` must agree with the document id so a search by either
+        // finds the same learner.
+        allow create: if learning()
+          && request.resource.data.keys().hasAll(['id', 'name', 'class', 'status'])
+          && request.resource.data.id is string && request.resource.data.id == studentId
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
+          && request.resource.data.class is string && request.resource.data.class.size() >= 1 && request.resource.data.class.size() <= 80
+          && request.resource.data.status in ['Active', 'Suspended', 'Archived'];
+        // Updates are split by who may touch what:
+        //   ADMIN → anything;
+        //   TEACHER → learner & guardian details, attendance status and
+        //     photographs only — never money, never status or class;
+        //   money() → the four payment fields a recorded receipt changes;
+        //   HOSTEL  → an active warden's wing/room transfer.
+        // A teacher who could once rewrite `totalPaid` or `balance` could
+        // settle a fee dispute from a classroom; the whitelist is the fix.
         allow update: if inRole(['ADMIN'])
-          || (learning() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'statusUpdatedAt', 'class']))
+          || (inRole(['TEACHER'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name', 'searchName', 'dateOfBirth', 'gender', 'type',
+              'guardianName', 'guardianPhone', 'guardianEmail', 'updatedAt',
+              'attendanceStatus', 'lastAttendanceUpdate',
+              'photoUrl', 'photoUpdatedAt', 'photoConsent'
+            ])
+            // A teacher who writes `updatedAt` stamps the server clock — the
+            // value may not be backdated. An update that leaves it alone keeps
+            // the stored timestamp (once set, it exists on every later write,
+            // so requiring `== request.time` would refuse every subsequent
+            // attendance mark that does not refresh it).
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+              || request.resource.data.updatedAt == request.time))
           || (money() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPaid', 'balance', 'lastPaymentDate', 'paymentStatus']))
           || (inRole(['HOSTEL']) && exists(staffPath()) && get(staffPath()).data.get('active', true) == true && validHostelTransfer(request.resource.data, resource.data));
         allow delete: if inRole(['ADMIN']);
@@ -565,7 +593,31 @@ service cloud.firestore {
 
       // ── money ────────────────────────────────────────────────────────────
       match /transactions/{transactionId} {
-        allow read, write: if money();
+        allow read: if money();
+        // Append-only ledger. A receipt is written once: amount, references
+        // and history are immutable from a client. The only update a finance
+        // role may make is the review status (mobile's updateTransactionStatus),
+        // and the dispute/reconcile flags must stay consistent with it.
+        // Reconciliation of a provider control number happens on the ClickPesa
+        // server path with a server credential, which rules do not evaluate
+        // (see docs/FIREBASE.md).
+        allow create: if money()
+          && request.resource.data.keys().hasAll(['studentId', 'amount', 'status', 'createdAt'])
+          && request.resource.data.studentId is string
+          && request.resource.data.studentId.size() >= 1 && request.resource.data.studentId.size() <= 128
+          && request.resource.data.amount is number && request.resource.data.amount > 0
+          && request.resource.data.status in ['Pending', 'Verified', 'Disputed', 'Failed']
+          && request.resource.data.createdAt == request.time;
+        allow update: if money()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'disputed', 'reconciled', 'reconciledAt'])
+          && request.resource.data.status in ['Pending', 'Verified', 'Disputed', 'Failed']
+          && 'disputed' in request.resource.data && 'reconciled' in request.resource.data
+          && request.resource.data.disputed == (request.resource.data.status == 'Disputed')
+          && request.resource.data.reconciled == (request.resource.data.status == 'Verified')
+          && (!('reconciledAt' in request.resource.data)
+              || request.resource.data.reconciledAt == null
+              || request.resource.data.reconciledAt == request.time);
+        allow delete: if false;
       }
       // Supplier contacts are restricted to finance staff and administrators.
       function validSupplier(data) {
@@ -618,10 +670,47 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       match /petty_cash/{entryId} {
-        allow read, write: if money();
+        allow read: if money();
+        // One entry, one lifecycle: finance creates it with the exact shape
+        // `usePettyCash.addExpense` posts, then only the decision fields
+        // (status / approvedBy / updatedAt) may move. The amount never changes
+        // and nothing is ever deleted.
+        allow create: if money()
+          && request.resource.data.keys().hasAll(['department', 'category', 'description', 'amount', 'recordedBy', 'status', 'date', 'createdAt', 'schoolId'])
+          && request.resource.data.keys().hasOnly(['department', 'category', 'description', 'amount', 'recordedBy', 'status', 'date', 'createdAt', 'schoolId'])
+          && request.resource.data.department is string && request.resource.data.department.size() >= 1 && request.resource.data.department.size() <= 80
+          && request.resource.data.category is string && request.resource.data.category.size() >= 1 && request.resource.data.category.size() <= 80
+          && request.resource.data.description is string && request.resource.data.description.size() >= 3 && request.resource.data.description.size() <= 300
+          && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000
+          && request.resource.data.recordedBy is string && request.resource.data.recordedBy.size() <= 320
+          && request.resource.data.status in ['Pending', 'Approved', 'Rejected']
+          && request.resource.data.date is string
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.schoolId == schoolId;
+        allow update: if money()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedBy', 'updatedAt'])
+          && request.resource.data.status in ['Pending', 'Approved', 'Rejected']
+          && 'updatedAt' in request.resource.data && request.resource.data.updatedAt == request.time
+          && (!('approvedBy' in request.resource.data)
+              || (request.resource.data.approvedBy is string && request.resource.data.approvedBy.size() <= 320));
+        allow delete: if false;
       }
       match /canteen_sales/{saleId} {
-        allow read, write: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'CANTEEN']);
+        allow read: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'CANTEEN']);
+        // A sale is recorded once — the web desk posts five keys, the mobile
+        // POS adds `recordedBy` — and history is never edited afterwards.
+        allow create: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'CANTEEN'])
+          && request.resource.data.keys().hasAll(['studentId', 'studentName', 'item', 'amount', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'item', 'amount', 'recordedBy', 'createdAt'])
+          && request.resource.data.studentId is string
+          && request.resource.data.studentId.size() >= 1 && request.resource.data.studentId.size() <= 128
+          && request.resource.data.studentName is string && request.resource.data.studentName.size() <= 120
+          && request.resource.data.item is string && request.resource.data.item.size() >= 1 && request.resource.data.item.size() <= 200
+          && request.resource.data.amount is number && request.resource.data.amount > 0
+          && (!('recordedBy' in request.resource.data)
+              || (request.resource.data.recordedBy is string && request.resource.data.recordedBy.size() <= 120))
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
       }
       match /fees/{feeId} {
         allow read: if inRole(['ADMIN', 'BURSAR', 'ACCOUNTANT', 'TEACHER']);
@@ -702,8 +791,13 @@ service cloud.firestore {
       }
 
       // ── anything else in a school is administrator-only ──────────────────
+      // Excluded collections have their own stricter rules, and a specific
+      // rule never overrides this one — the two OR together. Without the
+      // exclusion an administrator could rewrite a payment, move a petty-cash
+      // amount or edit the audit trail straight through here, which is
+      // exactly what the per-collection blocks exist to forbid.
       match /{collection}/{docId} {
-        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && collection != 'physical_books' && collection != 'book_loans' && inRole(['ADMIN']);
+        allow read, write: if collection != 'gradeCorrections' && collection != 'expense_entries' && collection != 'suppliers' && collection != 'staffRoleChanges' && collection != 'expense_voids' && collection != 'exam_sessions' && collection != 'library_items' && collection != 'necta_history' && collection != 'staff_invites' && collection != 'physical_books' && collection != 'book_loans' && collection != 'audit' && collection != 'students' && collection != 'transactions' && collection != 'petty_cash' && collection != 'canteen_sales' && inRole(['ADMIN']);
       }
     }
 

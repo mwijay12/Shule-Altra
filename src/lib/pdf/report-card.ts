@@ -2,7 +2,7 @@
  * @fileOverview Assessment report, using recorded marks without invented attendance or remarks.
  */
 
-import { getCSEEGrade } from '@/lib/necta-logic';
+import { nectaGradeFor, resolveLevel, type SchoolLevel } from '@/lib/academics/level';
 
 import {
   COLORS,
@@ -32,6 +32,8 @@ export interface ReportCardInput {
     admissionNumber?: string;
     gender?: string;
   };
+  /** School level deciding the grade scale (CSEE/ACSEE/PSLE/school-based). */
+  level?: SchoolLevel;
   grades: GradeRow[];
   term?: string;
   academicYear?: string;
@@ -58,6 +60,7 @@ export function prepareReportCard(grades: GradeRow[]) {
 export async function buildReportCard(input: ReportCardInput): Promise<Uint8Array> {
   const term = input.term ?? 'Term 2';
   const year = input.academicYear ?? '2026';
+  const profile = resolveLevel(input.level);
   const grades = prepareReportCard(input.grades);
   const total = grades.reduce((sum, grade) => sum + grade.score, 0);
   const average = grades.length > 0 ? total / grades.length : 0;
@@ -94,7 +97,11 @@ export async function buildReportCard(input: ReportCardInput): Promise<Uint8Arra
       { key: 'remark', header: 'Remark', width: 90 },
     ],
     grades.map((grade) => {
-      const detail = getCSEEGrade(grade.score);
+      const detail = nectaGradeFor(profile, grade.score) ?? {
+        grade: '—',
+        points: 0,
+        remark: 'School based',
+      };
       return {
         subject: grade.subject,
         score: `${grade.score.toFixed(0)}%`,

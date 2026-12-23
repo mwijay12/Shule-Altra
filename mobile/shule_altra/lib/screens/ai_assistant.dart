@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../app/locale_controller.dart';
 
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
@@ -17,6 +18,10 @@ import '../format.dart';
 import '../services/n8n_ai_service.dart';
 import '../services/voice_dictation.dart';
 import 'school_day.dart';
+
+/// English/Swahili display string for the current locale (payloads stay English).
+String _sd(BuildContext context, String en, String sw) =>
+    ShuleLocaleScope.isSwahiliOf(context) ? sw : en;
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({
@@ -139,7 +144,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   String get _voiceHint {
     if (_dictationError.isNotEmpty) return _dictationError;
     if (!_dictation.isSupported) return VoiceDictationUnavailable.notOnThisPlatform.message;
-    return 'Listening — speak, and your words land in the field. Tap the circle to stop.';
+    return _sd(context, 'Listening — speak, and your words land in the field. Tap the circle to stop.', 'Inasikiliza — sema, neno lako litakuwa kwenye sehemu. Gusa duara la kusimamisha.');
   }
 
   static const _studyLevels = <String>['Form 1–4', 'Form 5–6', 'General'];
@@ -157,34 +162,34 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     'Commerce',
   ];
 
-  String _headlineFor(String role, String specialty) {
+  String _headlineFor(BuildContext context, String role, String specialty) {
     final lowerSpec = specialty.toLowerCase();
     if (role == 'TEACHER' || (role == 'ADMIN' && lowerSpec != 'school administration' && lowerSpec != 'administration')) {
       if (lowerSpec.contains('kiswahili')) {
-        return 'Msaidizi wa Mwalimu wa Kiswahili';
+        return _sd(context, 'Msaidizi wa Mwalimu wa Kiswahili', 'Msaidizi wa Mwalimu wa Kiswahili');
       }
       if (lowerSpec.contains('math')) {
-        return 'Mathematics & NECTA Problem Coach';
+        return _sd(context, 'Mathematics & NECTA Problem Coach', 'Mwalimu wa Hisabati na Maswali ya NECTA');
       }
       if (lowerSpec.isNotEmpty) {
-        return '$specialty Teacher Assistant';
+        return _sd(context, '$specialty Teacher Assistant', 'Msaidizi wa Mwalimu wa $specialty');
       }
     }
     return switch (role) {
-      'BURSAR' || 'ACCOUNTANT' => 'Bursar & Tuition Reconciliation AI',
-      'HOSTEL' => 'Hostel Warden & Boarding Care AI',
-      'TRANSPORT' => 'Campus Transport & Safety AI',
-      'CANTEEN' => 'Food, Rations & Kitchen Operations AI',
-      _ => 'Head Master & School Operations AI',
+      'BURSAR' || 'ACCOUNTANT' => _sd(context, 'Bursar & Tuition Reconciliation AI', 'Mhasimu wa Ada na Fedha AI'),
+      'HOSTEL' => _sd(context, 'Hostel Warden & Boarding Care AI', 'Mlezi wa Bweni na Ulezi AI'),
+      'TRANSPORT' => _sd(context, 'Campus Transport & Safety AI', 'Usafiri wa Shule na Usalama AI'),
+      'CANTEEN' => _sd(context, 'Food, Rations & Kitchen Operations AI', 'Chakula, Ration na Jiko AI'),
+      _ => _sd(context, 'Head Master & School Operations AI', 'Mkuu wa Shule na Shughuli AI'),
     };
   }
 
   List<String> _starterPrompts(String role, String specialty, LibraryItem? paper) {
     if (paper != null) {
       return <String>[
-        'Explain the key NECTA concepts tested in ${paper.title} in clear steps.',
-        'Summarize how students can score an A in ${paper.subject} (${paper.examLevel}).',
-        'Create 3 practice questions with solutions based on ${paper.title}.',
+        _sd(context, 'Explain the key NECTA concepts tested in ${paper.title} in clear steps.', 'Eleza dhana muhimu za NECTA zilizojaribiwa katika ${paper.title} kwa hatua rahisi.'),
+        _sd(context, 'Summarize how students can score an A in ${paper.subject} (${paper.examLevel}).', 'Kwa ufupi jinsi mwanafunzi anaweza kupata A katika ${paper.subject} (${paper.examLevel}).'),
+        _sd(context, 'Create 3 practice questions with solutions based on ${paper.title}.', 'Tengeneza maswali 3 ya mazoezi yenye majibu kutoka ${paper.title}.'),
       ];
     }
     final lowerSpec = specialty.toLowerCase();
@@ -196,10 +201,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ];
     }
     if (lowerSpec.contains('math')) {
-      return const [
-        'Create a 40-minute Form 4 lesson plan with worked examples on Quadratic Equations.',
-        'Generate 5 CSEE Basic Mathematics Section B drills with method & accuracy marks.',
-        'Suggest a 2-week remedial plan for students scoring below 45% in Mathematics.',
+      return [
+        _sd(context, 'Create a 40-minute Form 4 lesson plan with worked examples on Quadratic Equations.', 'Tengeneza mpango wa somo la dakika 40 la Darasa 4 lenye mifano ya kufanya kazi na Maswali ya Quadratic.'),
+        _sd(context, 'Generate 5 CSEE Basic Mathematics Section B drills with method & accuracy marks.', 'Tengeneza mazoezi 5 ya Sehemu B ya Hisabati CSEE yenye alama za njia na usahihi.'),
+        _sd(context, 'Suggest a 2-week remedial plan for students scoring below 45% in Mathematics.', 'Pendekeza mpango wa wiki 2 wa kurekebisha wanafunzi walio chini ya 45% katika Hisabati.'),
       ];
     }
     if (lowerSpec.contains('physics') ||
@@ -223,29 +228,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ];
     }
     return switch (role) {
-      'BURSAR' || 'ACCOUNTANT' => const [
-          'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.',
-          'Summarize daily mobile money & bank slip reconciliation checklist for bursar.',
-          'Suggest a clear installment payment plan structure for partial fee payers.',
+      'BURSAR' || 'ACCOUNTANT' => [
+          _sd(context, 'Draft a polite fee balance reminder for Form 4 parents in Kiswahili.', 'Andika kumbusho cha salio la ada kwa wazazi wa Darasa 4 kwa Kiswahili.'),
+          _sd(context, 'Summarize daily mobile money & bank slip reconciliation checklist for bursar.', 'Kwa ufupi orodha ya kila siku ya kulinganisha simu na risiti za benki kwa mhunzi.'),
+          _sd(context, 'Suggest a clear installment payment plan structure for partial fee payers.', 'Pendekeza mpango wazi wa kulipa kwa awamu kwa wanaolipa sehemu.'),
         ],
-      'HOSTEL' => const [
-          'Prepare an evening hostel roll-call, dorm hygiene inspection & lights-out checklist.',
-          'Draft a Kiswahili & English notice for boarders on dorm cleanliness and Gate Pass rules.',
-          'List safe Sick Bay escalation steps for a boarding student with high fever at night.',
+      'HOSTEL' => [
+          _sd(context, 'Prepare an evening hostel roll-call, dorm hygiene inspection & lights-out checklist.', 'Andaa orodha ya kupiga ndani jioni, ukaguzi wa usafi wa bweni na kulala.'),
+          _sd(context, 'Draft a Kiswahili & English notice for boarders on dorm cleanliness and Gate Pass rules.', 'Andika taarifa ya Kiswahili na Kiingereza kwa wa bweni kuhusu usafi na sheria za Gate Pass.'),
+          _sd(context, 'List safe Sick Bay escalation steps for a boarding student with high fever at night.', 'Orodha hatua salama za Zahanati kwa mwanafunzi wa bweni mwenye joto kali usiku.'),
         ],
-      'TRANSPORT' => const [
-          'Write a safety briefing for morning school bus drivers in Kiswahili.',
-          'Draft a parent SMS update for a 15-minute bus delay due to Dar es Salaam rain.',
-          'List daily pre-trip vehicle checks before departure.',
+      'TRANSPORT' => [
+          _sd(context, 'Write a safety briefing for morning school bus drivers in Kiswahili.', 'Andika maelezo ya usalama kwa madereva wa basi la asubuhi kwa Kiswahili.'),
+          _sd(context, 'Draft a parent SMS update for a 15-minute bus delay due to Dar es Salaam rain.', 'Andika ujumbe wa SMS kwa wazazi kuhusu ucheleweshaji wa dakika 15 wa basi kwa mvua ya Dar es Salaam.'),
+          _sd(context, 'List daily pre-trip vehicle checks before departure.', 'Orodha ya ukaguzi wa kila siku wa gari kabla ya kuondoka.'),
         ],
-      'CANTEEN' => const [
-          'Calculate weekly Mchele, Maharage, Sembe & Cooking Oil rations for 150 diners.',
-          'Draft a Kiswahili supplier LPO message for Taifa Gas LPG cylinders and rice delivery.',
-          'Suggest a balanced, cost-effective 7-day Tanzanian school dining hall menu.',
+      'CANTEEN' => [
+          _sd(context, 'Calculate weekly Mchele, Maharage, Sembe & Cooking Oil rations for 150 diners.', 'Hesabu rations za wiki za Mchele, Maharage, Sembe na Mafuta kwa walaji 150.'),
+          _sd(context, 'Draft a Kiswahili supplier LPO message for Taifa Gas LPG cylinders and rice delivery.', 'Andika ujumbe wa Kiswahili wa LPO kwa msambazaji wa silinga za Taifa Gas na mchele.'),
+          _sd(context, 'Suggest a balanced, cost-effective 7-day Tanzanian school dining hall menu.', 'Pendekeza menyu ya siku 7 iliyo sawa na nafuu ya chakula cha shule ya Tanzania.'),
         ],
-      _ => const [
-          'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.',
-          'Draft a concise English & Kiswahili notice for Friday parent meeting.',
+      _ => [
+          _sd(context, 'Summarize 3 practical ways to boost Form 4 NECTA Division I passes.', 'Kwa ufupi njia 3 za kuongeza waliofaulu Daraja I ya NECTA Darasa 4.'),
+          _sd(context, 'Draft a concise English & Kiswahili notice for Friday parent meeting.', 'Andika taarifa fupi ya Kiingereza na Kiswahili kwa mkutano wa wazazi wa Ijumaa.'),
           'Give an executive briefing on today\'s attendance, truancy, fees, and kitchen stock.',
         ],
     };
@@ -301,9 +306,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       final cls = _extractFormClass(lower, fallback: 'All');
       w.markClassPresent(cls);
       return _ChatBubbleItem.assistant(
-        'Done. Marked all $cls learners Present for today. School presence is now ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.absentCount} absent).',
-        meta: 'Live School Command · Executed',
-        actionLabel: 'Open Roll Call',
+        _sd(context, 'Done. Marked all $cls learners Present for today. School presence is now ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.absentCount} absent).', 'Imekamilika. Wanafunzi wote wa $cls wamewekwa Waliopo leo. Uwepo wa sasa ni ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} waliopo, ${w.absentCount} hawapo).'),
+        meta: _sd(context, 'Live School Command · Executed', 'Amri ya Shule · Imetekelezwa'),
+        actionLabel: _sd(context, 'Open Roll Call', 'Fungua Hudhuria'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
       );
     }
@@ -318,9 +323,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ? 'None detected today — all morning attendees stayed through Afternoon & Prep!'
           : truants.take(8).map((l) => '${l.name} (${l.className} ${l.stream})').join(', ');
       return _ChatBubbleItem.assistant(
-        'Smart Truancy Watch (Mkwepa Vipindi · ${truants.length} flagged):\nPresent in Morning 07:30 but Absent in Afternoon/Evening Prep:\n$names',
-        meta: 'Live Multi-Session Attendance',
-        actionLabel: 'Open Roll Call',
+        _sd(context, 'Smart Truancy Watch (Mkwepa Vipindi · ${truants.length} flagged):\nPresent in Morning 07:30 but Absent in Afternoon/Evening Prep:\n$names', 'Ufuatiliaji wa Mkwepa Vipindi (${truants.length} wamewekwa alama):\nWapo Asubuhi 07:30 lakini hawapo Mchana/Jioni:\n$names'),
+        meta: _sd(context, 'Live Multi-Session Attendance', 'Hudhuria Nyingi Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Roll Call', 'Fungua Hudhuria'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
       );
     }
@@ -332,8 +337,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           : absent.take(8).map((l) => '${l.name} (${l.className} ${l.stream})').join(', ');
       return _ChatBubbleItem.assistant(
         'Attendance today at ${w.identity.shortName}: ${w.attendanceRate.toStringAsFixed(1)}% (${w.presentCount} present, ${w.lateCount} late, ${absent.length} absent · ${w.truantCount} afternoon truants).\nAbsent: $names',
-        meta: 'Live Register Snapshot',
-        actionLabel: 'Open Roll Call',
+        meta: _sd(context, 'Live Register Snapshot', 'Picha ya Sajili Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Roll Call', 'Fungua Hudhuria'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.attendance),
       );
     }
@@ -350,8 +355,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             RegExp(r'\b\d{1,2}:\d{2}\b').hasMatch(lower))) {
       if (!access.canViewAcademics) {
         return _ChatBubbleItem.assistant(
-          'Timetable edits are restricted to Academic and Admin staff.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Timetable edits are restricted to Academic and Admin staff.', 'Kuhariri ratiba kunazuiwa kwa wafanyakazi wa Masomo na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final timeMatch = RegExp(r'\b(\d{1,2}:\d{2})\b').firstMatch(raw);
@@ -378,9 +383,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         (time: slotTime, subject: subject, teacher: w.activeStaff.fullName),
       );
       return _ChatBubbleItem.assistant(
-        'Added "$subject" to $requestedDay timetable at $slotTime (${w.activeStaff.fullName}). $requestedDay now has ${w.lessonsForDay(requestedDay).length} periods.',
-        meta: 'Live Timetable Command · Executed',
-        actionLabel: 'Open Timetable',
+        _sd(context, 'Added "$subject" to $requestedDay timetable at $slotTime (${w.activeStaff.fullName}). $requestedDay now has ${w.lessonsForDay(requestedDay).length} periods.', 'Imeongezwa "$subject" kwenye ratiba ya $requestedDay saa $slotTime (${w.activeStaff.fullName}). $requestedDay sasa ina vipindi ${w.lessonsForDay(requestedDay).length}.'),
+        meta: _sd(context, 'Live Timetable Command · Executed', 'Amri ya Ratiba · Imetekelezwa'),
+        actionLabel: _sd(context, 'Open Timetable', 'Fungua Ratiba'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.timetable),
       );
     }
@@ -399,12 +404,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       final day = requestedDay ?? _todaySchoolDay();
       final lessons = w.lessonsForDay(day);
       final lines = lessons.isEmpty
-          ? 'No lessons scheduled yet for $day.'
+          ? _sd(context, 'No lessons scheduled yet for $day.', 'Bado hakuna vipindi vilivyopangwa kwa $day.')
           : lessons.map((l) => '• ${l.time} — ${l.subject} (${l.teacher})').join('\n');
       return _ChatBubbleItem.assistant(
-        '$day Timetable (${lessons.length} periods):\n$lines\nTip: Say "Add Physics on Monday at 15:00" to insert a period.',
-        meta: 'Live Timetable Snapshot',
-        actionLabel: 'Open Timetable',
+        _sd(context, '$day Timetable (${lessons.length} periods):\n$lines\nTip: Say "Add Physics on Monday at 15:00" to insert a period.', 'Ratiba ya $day (vipindi ${lessons.length}):\n$lines\nKidokezo: Sema "Ongeza Physics Jumatatu saa 15:00" kuongeza kipindi.'),
+        meta: _sd(context, 'Live Timetable Snapshot', 'Picha ya Ratiba Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Timetable', 'Fungua Ratiba'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.timetable),
       );
     }
@@ -421,8 +426,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             lower.contains('performer'))) {
       if (!access.canViewAcademics) {
         return _ChatBubbleItem.assistant(
-          'Student academic rankings are restricted to Academic and Admin staff.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Student academic rankings are restricted to Academic and Admin staff.', 'Uorodhaji wa kitaaluma unazuiwa kwa wafanyakazi wa Masomo na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final cls = _extractFormClass(lower);
@@ -443,9 +448,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         );
       }
       return _ChatBubbleItem.assistant(
-        'Top 5 $cls Scholars (${w.activeTerm} ${w.activeExamType}):\n${topLines.join('\n')}',
-        meta: 'Live Matokeo Ranking',
-        actionLabel: 'Open Academics',
+        _sd(context, 'Top 5 $cls Scholars (${w.activeTerm} ${w.activeExamType}):\n${topLines.join('\n')}', 'Wataalamu 5 bora wa $cls (${w.activeTerm} ${w.activeExamType}):\n${topLines.join('\n')}'),
+        meta: _sd(context, 'Live Matokeo Ranking', 'Uorodhaji wa Matokeo Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Academics', 'Fungua Masomo'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
       );
     }
@@ -459,17 +464,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         (lower.contains('subject') || lower.contains('masomo') || lower.contains('form'))) {
       if (!access.canViewAcademics) {
         return _ChatBubbleItem.assistant(
-          'Subject performance breakdowns are restricted to Academic and Admin staff.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Subject performance breakdowns are restricted to Academic and Admin staff.', 'Maelezo ya utendaji wa masomo unazuiwa kwa wafanyakazi wa Masomo na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final cls = _extractFormClass(lower);
       final perf = w.subjectPerformanceFor(cls);
       if (perf.isEmpty) {
         return _ChatBubbleItem.assistant(
-          'No graded subject marks recorded yet for $cls in ${w.activeTerm} ${w.activeExamType}.',
-          meta: 'Live Matokeo Snapshot',
-          actionLabel: 'Open Academics',
+          _sd(context, 'No graded subject marks recorded yet for $cls in ${w.activeTerm} ${w.activeExamType}.', 'Bado hakuna alama za masomo zilizorekodiwa kwa $cls katika ${w.activeTerm} ${w.activeExamType}.'),
+          meta: _sd(context, 'Live Matokeo Snapshot', 'Picha ya Matokeo Moja kwa Moja'),
+          actionLabel: _sd(context, 'Open Academics', 'Fungua Masomo'),
           onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
         );
       }
@@ -480,9 +485,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             (s) => '• ${s.subject}: ${s.average.toStringAsFixed(1)}% (Grade ${s.grade})',
           );
       return _ChatBubbleItem.assistant(
-        '$cls Subject Diagnostics (${w.activeTerm} ${w.activeExamType}):\nNeeds remedial focus:\n${weakest.join('\n')}\nStrongest subjects:\n${strongest.join('\n')}',
-        meta: 'Live Subject Analytics',
-        actionLabel: 'Open Academics',
+        _sd(context, '$cls Subject Diagnostics (${w.activeTerm} ${w.activeExamType}):\nNeeds remedial focus:\n${weakest.join('\n')}\nStrongest subjects:\n${strongest.join('\n')}', 'Uchunguzi wa masomo wa $cls (${w.activeTerm} ${w.activeExamType}):\nVinahitaji kurekebishwa:\n${weakest.join('\n')}\nMasomo imara:\n${strongest.join('\n')}'),
+        meta: _sd(context, 'Live Subject Analytics', 'Uchambuzi wa Masomo Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Academics', 'Fungua Masomo'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
       );
     }
@@ -491,8 +496,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if (lower.contains('clearance') || lower.contains('kibali cha kumaliza')) {
       if (!access.canViewAcademics && !access.canViewFinance) {
         return _ChatBubbleItem.assistant(
-          'Student clearance records are restricted to Academic, Bursar, and Admin desks.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Student clearance records are restricted to Academic, Bursar, and Admin desks.', 'Kumbukumbu za usafi/ua za wanafunzi zinazuiwa kwa Masomo, Fedha na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       Learner? matched;
@@ -546,13 +551,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             : 'Blocked (${c.unreturnedBookCount} unreturned book(s)${c.bookFineTzs > 0 ? ' · Fine ${formatTzs(c.bookFineTzs)}' : ''})';
         return _ChatBubbleItem.assistant(
           '4-Department Clearance · ${matched.name} (${matched.id}, ${matched.className}):\nOverall: ${c.allCleared ? 'CLEARED FOR CERTIFICATE' : 'PENDING (${c.clearedCount}/4 cleared)'}\n• Bursar: $feeLine\n• Library: $libLine\n• Gate Pass: ${c.gateCleared ? 'Cleared' : 'Checked Out'}\n• Conduct: ${c.conductCleared ? 'Good (${c.conductPoints}/100)' : 'Review (${c.conductPoints}/100)'}',
-          meta: 'Live Clearance Engine',
+          meta: _sd(context, 'Live Clearance Engine', 'Injini ya Usafi/UA Moja kwa Moja'),
         );
       }
       final withBooks = w.bookLoans.where((b) => b.status != 'Returned').length;
       return _ChatBubbleItem.assistant(
         'Clearance overview across ${w.learners.length} learners:\n• Unreturned TIE books blocking clearance: $withBooks\n• Learners checked out on Gate Pass: ${w.activeGateOutCount}\nTip: Ask "Check clearance for ALT-2026-001" or a student name for an instant 4-department check.',
-        meta: 'Live Clearance Engine',
+        meta: _sd(context, 'Live Clearance Engine', 'Injini ya Usafi/UA Moja kwa Moja'),
       );
     }
 
@@ -580,8 +585,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             }).join('\n');
       return _ChatBubbleItem.assistant(
         'Physical TIE Library (${w.physicalBooks.length} titles · $availCopies/$totalCopies copies on shelf · ${activeLoans.length} active loans):\n$lines',
-        meta: 'Live Physical Library Register',
-        actionLabel: 'Open Maktaba',
+        meta: _sd(context, 'Live Physical Library Register', 'Sajili ya Maktaba Halisi Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Maktaba', 'Fungua Maktaba'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
       );
     }
@@ -642,8 +647,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       );
       return _ChatBubbleItem.assistant(
         buf.toString(),
-        meta: 'Live Maktaba Search',
-        actionLabel: 'Open Maktaba',
+        meta: _sd(context, 'Live Maktaba Search', 'Utafutaji wa Maktaba Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Maktaba', 'Fungua Maktaba'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
       );
     }
@@ -662,7 +667,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       if (!access.canViewCanteen && !access.canViewFinance) {
         return _ChatBubbleItem.assistant(
           'Food & Kitchen store logs are restricted to Food & Kitchen, Bursar, and Admin desks.',
-          meta: 'RBAC Guard',
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final lowList = w.foodStock
@@ -676,9 +681,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ? ''
           : '\n${todayMenu.day} Menu: Breakfast (${todayMenu.breakfast}) · Lunch (${todayMenu.lunch}) · Dinner (${todayMenu.dinner}).';
       return _ChatBubbleItem.assistant(
-        'Food & Kitchen Store (${w.foodStock.length} staples tracked):\nReorder / low-runway alerts: ${lowList.isEmpty ? 'All staples have >5 days runway' : lowList}.\nSupplier deliveries total: ${formatTzs(w.totalFoodSpendTzs)} (Pending invoices: ${formatTzs(w.pendingFoodInvoicesTzs)}).$menuLine',
-        meta: 'Live Kitchen & Rations Snapshot',
-        actionLabel: 'Open Food & Kitchen',
+                  _sd(context, 'Food & Kitchen Store (${w.foodStock.length} staples tracked):\nReorder / low-runway alerts: ${lowList.isEmpty ? 'All staples have >5 days runway' : lowList}.\nSupplier deliveries total: ${formatTzs(w.totalFoodSpendTzs)} (Pending invoices: ${formatTzs(w.pendingFoodInvoicesTzs)}).$menuLine', 'Duka la Chakula na Jiko (bidhaa ${w.foodStock.length} zinafuatiliwa):\nTahadhari za kuagiza upya: ${lowList.isEmpty ? 'Zote zina zaidi ya siku 5' : lowList}.\nJumla ya mizigo ya wasambazaji: ${formatTzs(w.totalFoodSpendTzs)} (Ankara zinasubiri: ${formatTzs(w.pendingFoodInvoicesTzs)}).$menuLine'),
+        meta: _sd(context, 'Live Kitchen & Rations Snapshot', 'Picha ya Jiko na Rations Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Food & Kitchen', 'Fungua Chakula na Jiko'),
         onAction: widget.onOpenFood,
       );
     }
@@ -696,14 +701,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 lower.contains('booking')))) {
       if (!access.canViewInventory) {
         return _ChatBubbleItem.assistant(
-          'Facilities and maintenance tickets are restricted to Operations and Admin desks.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Facilities and maintenance tickets are restricted to Operations and Admin desks.', 'Tiketi za maboma na matengenezo zinazuiwa kwa Shughuli na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final openTickets = w.maintenanceTickets.where((t) => t.status != 'Fixed').toList();
       final readySpaces = w.facilities.where((f) => f.status == 'Ready').length;
       final ticketLines = openTickets.isEmpty
-          ? 'No open maintenance faults — all rooms & labs are ready!'
+          ? _sd(context, 'No open maintenance faults — all rooms & labs are ready!', 'Hakuna hitilafu zilizo wazi — vyote viko tayari!')
           : openTickets
               .take(5)
               .map((t) =>
@@ -711,8 +716,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               .join('\n');
       return _ChatBubbleItem.assistant(
         'Facilities & Labs ($readySpaces/${w.facilities.length} spaces ready · ${openTickets.length} open faults):\n$ticketLines',
-        meta: 'Live Facilities Snapshot',
-        actionLabel: 'Open Facilities',
+        meta: _sd(context, 'Live Facilities Snapshot', 'Picha ya Maboma Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Facilities', 'Fungua Maboma'),
         onAction: widget.onOpenFacilities,
       );
     }
@@ -726,8 +731,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         lower.contains('clinic')) {
       if (!access.canViewHostels && !access.canViewAcademics) {
         return _ChatBubbleItem.assistant(
-          'Sick Bay and Gate Pass logs are restricted to Warden, Academic, and Admin desks.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Sick Bay and Gate Pass logs are restricted to Warden, Academic, and Admin desks.', 'Kumbukumbu za Zahanati na Gate Pass zinazuiwa kwa Mlezi, Masomo na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final activeSick = w.sickBayVisits
@@ -737,15 +742,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           .where((g) => g.status == 'Checked Out' || g.status == 'Approved')
           .toList();
       final sickText = activeSick.isEmpty
-          ? 'None resting'
+          ? _sd(context, 'None resting', 'Hakuna anayepumzika')
           : activeSick.take(4).map((v) => '${v.learnerName} (${v.symptoms} · ${v.disposition})').join('; ');
       final gateText = activeGate.isEmpty
-          ? 'None active'
+          ? _sd(context, 'None active', 'Hakuna hai')
           : activeGate.take(4).map((g) => '${g.learnerName} (${g.reason} · ${g.status})').join('; ');
       return _ChatBubbleItem.assistant(
-        'Campus Care Live Desk:\n• Sick Bay (${activeSick.length}): $sickText\n• Gate Pass / Exeat (${activeGate.length}): $gateText',
-        meta: 'Live Sick Bay & Gate Snapshot',
-        actionLabel: 'Open Sick Bay & Gate',
+        _sd(context, 'Campus Care Live Desk:\n• Sick Bay (${activeSick.length}): $sickText\n• Gate Pass / Exeat (${activeGate.length}): $gateText', 'Kituo cha Kampasi:\n• Zahanati (${activeSick.length}): $sickText\n• Gate Pass / Exeat (${activeGate.length}): $gateText'),
+        meta: _sd(context, 'Live Sick Bay & Gate Snapshot', 'Picha ya Zahanati na Geti Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Sick Bay & Gate', 'Fungua Zahanati na Geti'),
         onAction: widget.onOpenCampusCare,
       );
     }
@@ -755,17 +760,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         (lower.contains('matokeo') || lower.contains('academic') || lower.contains('gpa') || lower.contains('necta'))) {
       if (!access.canViewAcademics) {
         return _ChatBubbleItem.assistant(
-          'NECTA results are restricted to Academic and Admin staff.',
-          meta: 'RBAC Guard',
+          _sd(context, 'NECTA results are restricted to Academic and Admin staff.', 'Matokeo ya NECTA yanazuiwa kwa wafanyakazi wa Masomo na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final cls = _extractFormClass(lower);
       final gpa = w.classGpaFor(cls);
       final divs = w.divisionCountsFor(cls);
       return _ChatBubbleItem.assistant(
-        '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\n$cls NECTA GPA is ${gpa.toStringAsFixed(4)} — Div I: ${divs['I']}, Div II: ${divs['II']}, Div III: ${divs['III']}, Div IV: ${divs['IV']}, Div 0: ${divs['0']}.',
-        meta: 'Live Matokeo Snapshot',
-        actionLabel: 'Open Academics',
+        _sd(context, '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\n$cls NECTA GPA is ${gpa.toStringAsFixed(4)} — Div I: ${divs['I']}, Div II: ${divs['II']}, Div III: ${divs['III']}, Div IV: ${divs['IV']}, Div 0: ${divs['0']}.', '${w.activeTerm} ${w.activeExamType} (${w.activeExamSession.status}):\nGPA ya NECTA ya $cls ni ${gpa.toStringAsFixed(4)} — Daraja I: ${divs['I']}, II: ${divs['II']}, III: ${divs['III']}, IV: ${divs['IV']}, 0: ${divs['0']}.'),
+        meta: _sd(context, 'Live Matokeo Snapshot', 'Picha ya Matokeo Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Academics', 'Fungua Masomo'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
       );
     }
@@ -774,15 +779,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if (lower.contains('publish') && (lower.contains('exam') || lower.contains('result') || lower.contains('matokeo'))) {
       if (!w.isActualAdmin && !access.canManageStaff) {
         return _ChatBubbleItem.assistant(
-          'Only the School Administrator can publish exam results.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Only the School Administrator can publish exam results.', 'Msimamizi wa Shule pekee anaweza kuchapisha matokeo ya mtihani.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       w.publishActiveExamSession();
       return _ChatBubbleItem.assistant(
-        'Published ${w.activeTerm} ${w.activeExamType} ${w.activeAcademicYear} results across Web & Mobile.',
-        meta: 'Live School Command · Executed',
-        actionLabel: 'View Matokeo',
+        _sd(context, 'Published ${w.activeTerm} ${w.activeExamType} ${w.activeAcademicYear} results across Web & Mobile.', 'Matokeo ya ${w.activeTerm} ${w.activeExamType} ${w.activeAcademicYear} yamechapishwa kwenye Wavuti na Simu.'),
+        meta: _sd(context, 'Live School Command · Executed', 'Amri ya Shule · Imetekelezwa'),
+        actionLabel: _sd(context, 'View Matokeo', 'Ona Matokeo'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.academics),
       );
     }
@@ -791,9 +796,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if ((lower.contains('open') || lower.contains('fungua')) &&
         (lower.contains('maktaba') || lower.contains('paper') || lower.contains('library'))) {
       return _ChatBubbleItem.assistant(
-        'Maktaba ya Shule holds ${w.libraryItems.length} digital files (Cloudinary) and ${w.physicalBooks.length} physical TIE textbook titles (${w.activeBookLoansCount} currently borrowed).',
-        meta: 'Live Maktaba Command',
-        actionLabel: 'Open Maktaba',
+        _sd(context, 'Maktaba ya Shule holds ${w.libraryItems.length} digital files (Cloudinary) and ${w.physicalBooks.length} physical TIE textbook titles (${w.activeBookLoansCount} currently borrowed).', 'Maktaba ya Shule ina faili ${w.libraryItems.length} za kidijitali (Cloudinary) na vitabu ${w.physicalBooks.length} vya TIE (${w.activeBookLoansCount} vimeazimwa sasa).'),
+        meta: _sd(context, 'Live Maktaba Command', 'Amri ya Maktaba Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Maktaba', 'Fungua Maktaba'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.library),
       );
     }
@@ -802,9 +807,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     if ((lower.contains('open') || lower.contains('fungua')) &&
         (lower.contains('dut') || lower.contains('club') || lower.contains('tod'))) {
       return _ChatBubbleItem.assistant(
-        'Teacher Duties desk has ${w.clubs.length} active clubs and ${w.todLogs.length} Teacher on Duty (TOD) log entries.',
-        meta: 'Live School Command',
-        actionLabel: 'Open Duties & Clubs',
+        _sd(context, 'Teacher Duties desk has ${w.clubs.length} active clubs and ${w.todLogs.length} Teacher on Duty (TOD) log entries.', 'Kitengo cha Wajibu wa Walimu kina vilabu ${w.clubs.length} hai na kumbukumbu ${w.todLogs.length} za Mwalimu Kumshughulikia (TOD).'),
+        meta: _sd(context, 'Live School Command', 'Amri ya Shule Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Duties & Clubs', 'Fungua Wajibu na Vilabu'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.duties),
       );
     }
@@ -814,15 +819,15 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         (lower.contains('show') || lower.contains('summary') || lower.contains('owe') || lower.contains('open') || lower.contains('kiasi'))) {
       if (!access.canViewFinance) {
         return _ChatBubbleItem.assistant(
-          'Tuition balances and ClickPesa ledgers are restricted to Bursar and Admin desks.',
-          meta: 'RBAC Guard',
+          _sd(context, 'Tuition balances and ClickPesa ledgers are restricted to Bursar and Admin desks.', 'Salio la ada na daftari la ClickPesa vinazuiwa kwa Mhunzi na Utawala.'),
+          meta: _sd(context, 'RBAC Guard', 'Mlinzi wa Ruhusa'),
         );
       }
       final top = w.topFollowUpQueue.take(3).map((l) => '${l.name} (${formatTzs(l.balance)})').join(', ');
       return _ChatBubbleItem.assistant(
-        'Fee collection stands at ${w.feeCollectionRate.toStringAsFixed(1)}% (${formatTzs(w.totalCollectedFees)} collected, ${formatTzs(w.totalOutstandingFees)} outstanding across ${w.learnersWithBalanceCount} learners).\nTop balances: $top.',
-        meta: 'Live Finance Snapshot',
-        actionLabel: 'Open Finance',
+        _sd(context, 'Fee collection stands at ${w.feeCollectionRate.toStringAsFixed(1)}% (${formatTzs(w.totalCollectedFees)} collected, ${formatTzs(w.totalOutstandingFees)} outstanding across ${w.learnersWithBalanceCount} learners).\nTop balances: $top.', 'Ukusanyaji wa ada umefika ${w.feeCollectionRate.toStringAsFixed(1)}% (${formatTzs(w.totalCollectedFees)} yamekusanywa, ${formatTzs(w.totalOutstandingFees)} inadaiwa kwa wanafunzi ${w.learnersWithBalanceCount}).\nSalio kubwa: $top.'),
+        meta: _sd(context, 'Live Finance Snapshot', 'Picha ya Fedha Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Finance', 'Fungua Fedha'),
         onAction: () => widget.onOpenSchoolDay?.call(SchoolDayTab.finance),
       );
     }
@@ -830,9 +835,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     // 18. Open Role-Scoped Analytics
     if ((lower.contains('open') || lower.contains('fungua')) && lower.contains('analytics')) {
       return _ChatBubbleItem.assistant(
-        'Opening live analytics scoped specifically to ${w.activeStaff.label}.',
-        meta: 'Live School Command',
-        actionLabel: 'Open Analytics',
+        _sd(context, 'Opening live analytics scoped specifically to ${w.activeStaff.label}.', 'Kufungua uchambuzi wa moja kwa moja kwa ${w.activeStaff.label}.'),
+        meta: _sd(context, 'Live School Command', 'Amri ya Shule Moja kwa Moja'),
+        actionLabel: _sd(context, 'Open Analytics', 'Fungua Uchambuzi'),
         onAction: widget.onOpenAnalytics,
       );
     }
@@ -901,7 +906,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           _ChatBubbleItem.blocked(
             reply.error.isNotEmpty
                 ? reply.error
-                : 'Blocked by Shule Altra AI security policy.',
+                : _sd(context, 'Blocked by Shule Altra AI security policy.', 'Imezuiwa na sera ya usalama ya Shule Altra AI.'),
             category: reply.category,
           ),
         );
@@ -942,7 +947,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         final specialty = widget.workspace.activeSubjectSpecialty;
         final activePaper = widget.workspace.aiPaperContext;
         final starters = _starterPrompts(role, specialty, activePaper);
-        final headline = _headlineFor(role, specialty);
+        final headline = _headlineFor(context, role, specialty);
 
         return Scaffold(
           backgroundColor: tokens.canvas,
@@ -962,7 +967,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       children: [
                         if (!widget.embedded)
                           IconButton(
-                            tooltip: 'Back',
+                            tooltip: _sd(context, 'Back', 'Rudi'),
                             onPressed: () => Navigator.of(context).pop(),
                             icon: Icon(Icons.arrow_back_rounded, color: tokens.ink),
                           ),
@@ -971,7 +976,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Shule Altra AI',
+                                _sd(context, 'Shule Altra AI', 'Shule Altra AI'),
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               Text(
@@ -985,7 +990,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         ),
                         if (_items.isNotEmpty)
                           IconButton(
-                            tooltip: 'Clear chat',
+                            tooltip: _sd(context, 'Clear chat', 'Futa mazungumzo'),
                             onPressed: () {
                               ShuleHaptics.selection();
                               setState(() {
@@ -996,8 +1001,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             },
                             icon: Icon(Icons.delete_sweep_outlined, color: tokens.inkMuted),
                           ),
-                        const StatusPill(
-                          label: 'Protected · n8n EC2',
+                        StatusPill(
+                          label: _sd(context, 'Protected · n8n EC2', 'Imelindwa · n8n EC2'),
                           icon: Icons.verified_user_outlined,
                         ),
                       ],
@@ -1022,7 +1027,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             const SizedBox(width: Space.xs),
                             for (final sp in _teacherSpecialties) ...[
                               ChoicePill(
-                                label: sp == 'School Administration' ? 'Admin Desk' : '$sp Teacher',
+                                label: _sd(context, sp == 'School Administration' ? 'Admin Desk' : '$sp Teacher', sp == 'School Administration' ? 'Kitengo cha Utawala' : '$sp Mwalimu'),
                                 compact: true,
                                 selected: specialty == sp,
                                 onSelected: () => widget.workspace.setAiSubjectSpecialty(sp),
@@ -1126,7 +1131,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                       runSpacing: Space.xs,
                                       children: [
                                         ActionChip(
-                                          label: const Text('Absent Today'),
+                                          label: Text(_sd(context, 'Absent Today', 'Waliokuwepo Leo')),  // kept EN payload
                                           onPressed: () => _send('Who is absent today?'),
                                         ),
                                         ActionChip(
@@ -1135,42 +1140,42 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                         ),
                                         if (widget.workspace.access.canViewAcademics) ...[
                                           ActionChip(
-                                            label: const Text('Monday Timetable'),
+                                            label: Text(_sd(context, 'Monday Timetable', 'Ratiba ya Jumatatu')),
                                             onPressed: () => _send('Show Monday timetable'),
                                           ),
                                           ActionChip(
-                                            label: const Text('Top Form 4'),
+                                            label: Text(_sd(context, 'Top Form 4', 'Bora Darasa 4')),
                                             onPressed: () => _send('Top students Form 4'),
                                           ),
                                           ActionChip(
-                                            label: const Text('Borrowed Books'),
+                                            label: Text(_sd(context, 'Borrowed Books', 'Vitabu Vilivyotolewa')),
                                             onPressed: () => _send('Who owes physical books?'),
                                           ),
                                           ActionChip(
-                                            label: const Text('Show Form 4 GPA'),
+                                            label: Text(_sd(context, 'Show Form 4 GPA', 'Ona GPA ya Darasa 4')),
                                             onPressed: () => _send('Show Form 4 NECTA GPA'),
                                           ),
                                         ],
                                         if (widget.workspace.access.canViewCanteen ||
                                             widget.workspace.access.canViewFinance)
                                           ActionChip(
-                                            label: const Text('Kitchen Stock'),
+                                            label: Text(_sd(context, 'Kitchen Stock', 'Hifadhi ya Jiko')),
                                             onPressed: () => _send('Food and kitchen stock status'),
                                           ),
                                         if (widget.workspace.access.canViewInventory)
                                           ActionChip(
-                                            label: const Text('Open Faults'),
+                                            label: Text(_sd(context, 'Open Faults', 'Hitilafu Zilizo Wazi')),
                                             onPressed: () => _send('Open maintenance faults'),
                                           ),
                                         if (widget.workspace.access.canViewHostels ||
                                             widget.workspace.access.canViewAcademics)
                                           ActionChip(
-                                            label: const Text('Sick Bay & Gate'),
+                                            label: Text(_sd(context, 'Sick Bay & Gate', 'Zahanati na Geti')),
                                             onPressed: () => _send('Show sick bay and gate pass'),
                                           ),
                                         if (widget.workspace.access.canViewFinance)
                                           ActionChip(
-                                            label: const Text('Fee Balances'),
+                                            label: Text(_sd(context, 'Fee Balances', 'Salio la Ada')),
                                             onPressed: () => _send('Show fee balances summary'),
                                           ),
                                       ],
@@ -1182,7 +1187,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                           ),
                           const SizedBox(height: Space.lg),
                           Text(
-                            'Suggested for your desk',
+                            _sd(context, 'Suggested for your desk', 'Inapendekezwa kwa kitengo chako'),
                             style: Theme.of(context).textTheme.labelLarge,
                           ),
                           const SizedBox(height: Space.sm),
@@ -1275,7 +1280,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                   const SizedBox(width: Space.sm),
                                   Expanded(
                                     child: Text(
-                                      _lastError ?? 'Request failed.',
+                                      _lastError ?? _sd(context, 'Request failed.', 'Ombi limefungwa.'),
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
@@ -1292,7 +1297,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                         });
                                         _send(prompt);
                                       },
-                                      child: const Text('Retry'),
+                                      child: Text(_sd(context, 'Retry', 'Jaribu tena')),
                                     ),
                                 ],
                               ),
@@ -1413,7 +1418,7 @@ class _ChatBubbleCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Blocked by AI Security Guard',
+                      _sd(context, 'Blocked by AI Security Guard', 'Imezuiwa na Mlinzi wa Usalama wa AI'),
                       style: Theme.of(context)
                           .textTheme
                           .labelLarge

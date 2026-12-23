@@ -76,7 +76,7 @@ class _ShuleAppState extends State<ShuleApp> {
     persist: widget.themeMode == null,
   );
   late final LocaleController _localeController = LocaleController(
-    initial: AppLocale.en,
+    initial: AppLocale.sw,
     persist: widget.themeMode == null,
   );
   late final ThemeData _light = buildTheme(Brightness.light);

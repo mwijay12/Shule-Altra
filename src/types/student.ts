@@ -24,4 +24,6 @@ export interface Student {
   arrears?: number;
   hostel?: string;
   route?: string;
+  /** A-Level principal combination code (PCM, HGE, …) for Form 5–6 learners. */
+  combination?: string;
 }

@@ -266,9 +266,11 @@ async function main() {
     globalThis.fetch = realFetch;
   });
 
-  await check('an UNVERIFIED owner address does not grant admin', async () => {
+  await check('an UNVERIFIED owner address does not grant admin or a session', async () => {
     stubGoogle({ account: { localId: 'x', email: 'davidbyanmwijage@gmail.com', emailVerified: false }, staffStatus: 404 });
-    assert.equal((await resolveServerRole('t')).role, 'VIEWER');
+    // No staff record and not a verified owner: the gate refuses instead of
+    // signing a stranger in as VIEWER.
+    await assert.rejects(() => resolveServerRole('t'), (e: any) => e instanceof SessionVerificationError && e.status === 403);
     globalThis.fetch = realFetch;
   });
 
@@ -278,9 +280,9 @@ async function main() {
     globalThis.fetch = realFetch;
   });
 
-  await check('a missing staff record is VIEWER, never ADMIN', async () => {
+  await check('a missing staff record is refused a session entirely', async () => {
     stubGoogle({ account, staffStatus: 404 });
-    assert.equal((await resolveServerRole('t')).role, 'VIEWER');
+    await assert.rejects(() => resolveServerRole('t'), (e: any) => e instanceof SessionVerificationError && e.status === 403);
     globalThis.fetch = realFetch;
   });
 

@@ -52,9 +52,11 @@ import { useToast } from "@/hooks/use-toast"
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from "@/firebase"
 import { collection, query, doc, serverTimestamp } from "firebase/firestore"
 import { deleteDocumentNonBlocking, addDocumentNonBlocking, setDocumentNonBlocking } from "@/firebase/non-blocking-updates"
+import { useT } from "@/lib/i18n/locale-context"
 
 export default function HostelPage() {
   const { toast } = useToast()
+  const t = useT()
   const db = useFirestore()
   const schoolId = "school-001"
 
@@ -78,9 +80,9 @@ export default function HostelPage() {
   const { data: utilities } = useDoc(utilitiesRef)
 
   const utilityData = {
-    luku: utilities?.luku || "Not recorded",
-    water: utilities?.water || "Not recorded",
-    hygiene: utilities?.hygiene || "Not recorded"
+    luku: utilities?.luku || t("Haijakwepo", "Not recorded"),
+    water: utilities?.water || t("Haijakwepo", "Not recorded"),
+    hygiene: utilities?.hygiene || t("Haijakwepo", "Not recorded")
   }
 
   // Calculate real occupancy nodes
@@ -104,18 +106,18 @@ export default function HostelPage() {
 
     addDocumentNonBlocking(collection(db, "schools", schoolId, "hostels"), newWing)
     setIsAdding(false)
-    toast({ title: "Wing added", description: `${newWing.name} is now on the boarding list.` })
+    toast({ title: t("Bweni limeongezwa", "Wing added"), description: t(`${newWing.name} sasa liko kwenye orodha ya wabweni.`, `${newWing.name} is now on the boarding list.`) })
   }
 
   const handleDeleteWing = (id: string) => {
     deleteDocumentNonBlocking(doc(db, "schools", schoolId, "hostels", id))
-    toast({ variant: "destructive", title: "Wing removed", description: "The hostel wing was deleted." })
+    toast({ variant: "destructive", title: t("Bweni limeondolewa", "Wing removed"), description: t("Bweni la bweni limefutwa.", "The hostel wing was deleted.") })
   }
 
   const handleUpdateUtility = (key: string, value: string) => {
     setDocumentNonBlocking(utilitiesRef, { [key]: value }, { merge: true })
     setIsVerifying(null)
-    toast({ title: "Inspection saved", description: `${key.toUpperCase()} updated.` })
+    toast({ title: t("Ukaguzi umehifadhiwa", "Inspection saved"), description: t(`${key.toUpperCase()} imesasishwa.`, `${key.toUpperCase()} updated.`) })
   }
 
   return (
@@ -123,63 +125,63 @@ export default function HostelPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
         <div className="space-y-1">
           <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            <Home className="h-2.5 w-2.5 mr-1.5" /> Boarding · 2026
+            <Home className="h-2.5 w-2.5 mr-1.5" /> {t("Bweni · 2026", "Boarding · 2026")}
           </Badge>
-          <h1 className="text-xl sm:text-2xl font-semibold text-primary">Boarding</h1>
-          <p className="text-muted-foreground text-[13px] font-bold leading-none">Manage residential wings and bed occupancy.</p>
+          <h1 className="text-xl sm:text-2xl font-semibold text-primary">{t("Bweni", "Boarding")}</h1>
+          <p className="text-muted-foreground text-[13px] font-bold leading-none">{t("Simamia bweni za kuishi na ujazo wa vitanda.", "Manage residential wings and bed occupancy.")}</p>
         </div>
         <Dialog open={isAdding} onOpenChange={setIsAdding}>
           <DialogTrigger asChild>
             <Button className="flex-1 sm:flex-none rounded-full h-11 px-8 colorful-gradient shadow-xl font-semibold text-[13px] group">
-              <Plus className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" /> Register Wing
+              <Plus className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" /> {t("Sajili Bweni", "Register Wing")}
             </Button>
           </DialogTrigger>
           <DialogContent className="rounded-[2.5rem] p-0 overflow-hidden max-w-md border-none shadow-2xl">
             <DialogHeader className="bg-primary/5 p-8 border-b text-center">
-              <DialogTitle className="text-xl font-semibold text-primary">New hostel wing</DialogTitle>
-              <DialogDescription className="text-[13px] font-bold">Register a new residential block.</DialogDescription>
+              <DialogTitle className="text-xl font-semibold text-primary">{t("Bweni jipya", "New hostel wing")}</DialogTitle>
+              <DialogDescription className="text-[13px] font-bold">{t("Sajili jengo jipya la kuishi.", "Register a new residential block.")}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleAddWing} className="p-8 space-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Wing Name</Label>
-                  <Input name="name" placeholder="e.g. Mt. Kilimanjaro" required className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Jina la Bweni", "Wing Name")}</Label>
+                  <Input name="name" placeholder={t("mf. Mlima Kilimanjaro", "e.g. Mt. Kilimanjaro")} required className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Block ID</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Kitambulisho cha Jengo", "Block ID")}</Label>
                   <Input name="block" placeholder="Block A" required className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Wing Type</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Aina ya Bweni", "Wing Type")}</Label>
                   <Select name="type" defaultValue="Mixed">
                     <SelectTrigger className="h-12 rounded-xl bg-muted/20 border-none font-bold">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
-                      <SelectItem value="Boys">Boys Only</SelectItem>
-                      <SelectItem value="Girls">Girls Only</SelectItem>
-                      <SelectItem value="Mixed">Mixed Mode</SelectItem>
+                      <SelectItem value="Boys">{t("Wavulana pekee", "Boys Only")}</SelectItem>
+                      <SelectItem value="Girls">{t("Wasichana pekee", "Girls Only")}</SelectItem>
+                      <SelectItem value="Mixed">{t("Wawote", "Mixed Mode")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Lead Warden</Label>
-                  <Input name="warden" placeholder="Institutional Staff" required className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Msimamizi Mkuu", "Lead Warden")}</Label>
+                  <Input name="warden" placeholder={t("Mfanyakazi wa Taasisi", "Institutional Staff")} required className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Total Capacity</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Uwezo Jumla", "Total Capacity")}</Label>
                   <Input name="capacity" type="number" defaultValue="100" className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Room Count</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Idadi ya Vyumba", "Room Count")}</Label>
                   <Input name="rooms" type="number" defaultValue="25" className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                 </div>
               </div>
-              <Button type="submit" className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-2xl">Save wing</Button>
+              <Button type="submit" className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-2xl">{t("Hifadhi bweni", "Save wing")}</Button>
             </form>
           </DialogContent>
         </Dialog>
@@ -187,9 +189,9 @@ export default function HostelPage() {
 
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 px-1">
         {[
-          { label: "Electricity (LUKU)", value: utilityData.luku, icon: Zap, key: "luku", color: "text-orange-600" },
-          { label: "Water Flow", value: utilityData.water, icon: Droplets, key: "water", color: "text-blue-600" },
-          { label: "Hygiene Status", value: utilityData.hygiene, icon: ShieldCheck, key: "hygiene", color: "text-green-600" },
+          { label: t("Umeme (LUKU)", "Electricity (LUKU)"), value: utilityData.luku, icon: Zap, key: "luku", color: "text-orange-600" },
+          { label: t("Mtiririko wa Maji", "Water Flow"), value: utilityData.water, icon: Droplets, key: "water", color: "text-blue-600" },
+          { label: t("Hali ya Usafi", "Hygiene Status"), value: utilityData.hygiene, icon: ShieldCheck, key: "hygiene", color: "text-green-600" },
         ].map((item) => (
           <Card key={item.key} className="border-none shadow-lg bg-card rounded-[2rem] group hover:shadow-xl transition-shadow">
             <CardContent className="p-6 flex items-center justify-between">
@@ -210,12 +212,12 @@ export default function HostelPage() {
                 </DialogTrigger>
                 <DialogContent className="rounded-[2.5rem] max-w-sm border-none shadow-2xl overflow-hidden p-0">
                   <DialogHeader className="bg-primary/5 p-8 border-b text-center">
-                    <DialogTitle className="font-semibold text-primary">Verify {item.label}</DialogTitle>
+                    <DialogTitle className="font-semibold text-primary">{t("Thibitisha", "Verify")} {item.label}</DialogTitle>
                   </DialogHeader>
                   <div className="p-8 space-y-6">
                     <div className="space-y-2">
-                      <Label className="text-[13px] font-semibold text-muted-foreground ml-1">New status</Label>
-                      <Input id="utility-val" placeholder="e.g. Healthy / Critical / Maintenance" className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
+                      <Label className="text-[13px] font-semibold text-muted-foreground ml-1">{t("Hali mpya", "New status")}</Label>
+                      <Input id="utility-val" placeholder={t("mf. Nzuri / Hatari / Matengenezo", "e.g. Healthy / Critical / Maintenance")} className="h-12 rounded-xl bg-muted/20 border-none font-bold" />
                     </div>
                     <Button
                       className="w-full h-12 rounded-xl colorful-gradient font-semibold text-[13px] shadow-lg"
@@ -224,7 +226,7 @@ export default function HostelPage() {
                         if(val) handleUpdateUtility(item.key, val);
                       }}
                     >
-                      Save reading
+                      {t("Hifadhi usomaji", "Save reading")}
                     </Button>
                   </div>
                 </DialogContent>
@@ -234,7 +236,7 @@ export default function HostelPage() {
         ))}
       </div>
 
-      <ChartPanel title="Occupancy by wing" hint="Beds filled against capacity, from the live roster" className="mx-1" data-reveal>
+      <ChartPanel title={t("Ujazo kwa kila bweni", "Occupancy by wing")} hint={t("Vitanda vilivyojaa dhidi ya uwezo, kutoka orodha halisi", "Beds filled against capacity, from the live roster")} className="mx-1" data-reveal>
         <OccupancyPanel hostels={hostels ?? []} students={students ?? []} />
       </ChartPanel>
 
@@ -242,7 +244,7 @@ export default function HostelPage() {
       {isLoading ? (
         <div className="p-20 flex flex-col items-center justify-center text-muted-foreground">
           <Loader2 className="h-10 w-10 animate-spin mb-4" />
-          <p className="text-[13px] font-semibold">Loading hostel wings…</p>
+          <p className="text-[13px] font-semibold">{t("Inapakia mabweni…", "Loading hostel wings…")}</p>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 px-1">
@@ -261,21 +263,21 @@ export default function HostelPage() {
                     </Button>
                   </div>
                   <CardTitle className="text-xl font-semibold text-primary tracking-tight">{hostel.name}</CardTitle>
-                  <CardDescription className="text-[13px] font-bold text-muted-foreground/60">{hostel.type} wing · Warden: {hostel.warden}</CardDescription>
+                  <CardDescription className="text-[13px] font-bold text-muted-foreground/60">{hostel.type === "Boys" ? t("Wa kiume", "Boys") : hostel.type === "Girls" ? t("Wa kike", "Girls") : t("Wawote", "Mixed")} · {t("Msimamizi", "Warden")}: {hostel.warden}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-8 pt-0 space-y-6">
                   <div className="space-y-3">
                     <div className="flex justify-between items-center text-[13px] font-semibold text-muted-foreground">
-                      <span className="flex items-center gap-2"><Users className="h-3 w-3" /> Real-time Load</span>
-                      <span className={cn("text-xs", occupancyPercentage > 90 ? "text-destructive" : "text-primary")}><AnimatedNumber value={currentOccupancy} /> / <AnimatedNumber value={hostel.capacity} /> Beds</span>
+                      <span className="flex items-center gap-2"><Users className="h-3 w-3" /> {t("Mzigo wa wakati halisi", "Real-time Load")}</span>
+                      <span className={cn("text-xs", occupancyPercentage > 90 ? "text-destructive" : "text-primary")}><AnimatedNumber value={currentOccupancy} /> / <AnimatedNumber value={hostel.capacity} /> {t("Vitanda", "Beds")}</span>
                     </div>
-                    <Progress value={occupancyPercentage} aria-label={`${hostel.name} occupancy`} className="h-2 bg-muted/50 rounded-full" indicatorClassName={occupancyPercentage > 90 ? "bg-destructive" : "bg-primary"} />
+                    <Progress value={occupancyPercentage} aria-label={`${hostel.name} ${t("ujazo", "occupancy")}`} className="h-2 bg-muted/50 rounded-full" indicatorClassName={occupancyPercentage > 90 ? "bg-destructive" : "bg-primary"} />
                   </div>
 
                   <Sheet>
                     <SheetTrigger asChild>
                       <Button variant="outline" className="w-full text-[13px] font-semibold h-12 rounded-full border-primary/10 hover:bg-primary/5 text-primary group shadow-sm" onClick={() => setSelectedWing(hostel)}>
-                        Inspect Occupancy <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                        {t("Kagua Ujazo", "Inspect Occupancy")} <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
                       </Button>
                     </SheetTrigger>
                     <SheetContent className="w-full sm:max-w-2xl overflow-y-auto p-0 font-body border-l-0 shadow-2xl">
@@ -290,7 +292,7 @@ export default function HostelPage() {
                             </div>
                             <div className="space-y-1">
                               <SheetTitle className="text-2xl sm:text-3xl font-semibold text-primary tracking-tighter">{selectedWing?.name}</SheetTitle>
-                              <p className="text-[13px] font-semibold text-muted-foreground">{selectedWing?.block} · Warden: {selectedWing?.warden}</p>
+                              <p className="text-[13px] font-semibold text-muted-foreground">{selectedWing?.block} · {t("Msimamizi", "Warden")}: {selectedWing?.warden}</p>
                             </div>
                           </div>
                         </SheetHeader>
@@ -299,20 +301,20 @@ export default function HostelPage() {
                       <div className="p-10">
                         <Tabs defaultValue="occupants" className="space-y-10">
                           <TabsList className="grid w-full grid-cols-3 bg-muted/40 p-1 rounded-2xl h-14">
-                            <TabsTrigger value="occupants" className="rounded-xl text-[13px] font-semibold">Allocations</TabsTrigger>
-                            <TabsTrigger value="audit" className="rounded-xl text-[13px] font-semibold">Safety Audit</TabsTrigger>
-                            <TabsTrigger value="health" className="rounded-xl text-[13px] font-semibold">Sickbay</TabsTrigger>
+                            <TabsTrigger value="occupants" className="rounded-xl text-[13px] font-semibold">{t("Mgawanyo", "Allocations")}</TabsTrigger>
+                            <TabsTrigger value="audit" className="rounded-xl text-[13px] font-semibold">{t("Ukaguzi wa Usalama", "Safety Audit")}</TabsTrigger>
+                            <TabsTrigger value="health" className="rounded-xl text-[13px] font-semibold">{t("Zahanati", "Sickbay")}</TabsTrigger>
                           </TabsList>
 
                           <TabsContent value="occupants" className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
                             <div className="p-8 rounded-[2rem] bg-white border border-muted shadow-inner">
                               <div className="flex items-center justify-between mb-6">
-                                <h4 className="text-[13px] font-semibold text-primary">Live Roster (<AnimatedNumber value={getOccupancyCount(selectedWing?.name)} /> Students)</h4>
-                                <Button variant="ghost" size="sm" className="h-8 rounded-full text-[12px] font-semibold hover:bg-primary/5">Export Roster</Button>
+                                <h4 className="text-[13px] font-semibold text-primary">{t("Orodha Halisi", "Live Roster")} (<AnimatedNumber value={getOccupancyCount(selectedWing?.name)} /> {t("Wanafunzi", "Students")})</h4>
+                                <Button variant="ghost" size="sm" className="h-8 rounded-full text-[12px] font-semibold hover:bg-primary/5">{t("Safirisha Orodha", "Export Roster")}</Button>
                               </div>
                               <div className="space-y-3">
                                 {students?.filter(s => s.type === "Boarder" && s.hostel === selectedWing?.name).length === 0 ? (
-                                  <p className="text-[13px] text-center text-muted-foreground font-medium py-10">No students allocated to this wing.</p>
+                                  <p className="text-[13px] text-center text-muted-foreground font-medium py-10">{t("Hakuna wanafunzi waliopangwa kwenye bweni hili.", "No students allocated to this wing.")}</p>
                                 ) : (
                                   students?.filter(s => s.type === "Boarder" && s.hostel === selectedWing?.name).map((student) => (
                                     <div key={student.id} className="flex items-center justify-between p-4 bg-muted/20 rounded-xl group hover:bg-muted/40 transition-colors">
@@ -336,9 +338,9 @@ export default function HostelPage() {
                           <TabsContent value="audit" className="space-y-8 animate-in fade-in slide-in-from-bottom-2">
                             <div className="space-y-4">
                               {[
-                                { key: "hygiene", task: "Hygiene", icon: ShieldCheck },
-                                { key: "electrical", task: "Electrical wiring", icon: Lightbulb },
-                                { key: "water", task: "Water supply", icon: Droplets },
+                                { key: "hygiene", task: t("Usafi", "Hygiene"), icon: ShieldCheck },
+                                { key: "electrical", task: t("Nyaya za umeme", "Electrical wiring"), icon: Lightbulb },
+                                { key: "water", task: t("Maji", "Water supply"), icon: Droplets },
                               ].map((item) => (
                                 <button
                                   key={item.key}
@@ -360,15 +362,15 @@ export default function HostelPage() {
                                         : "text-[11px] font-black uppercase rounded-full px-4 h-8 bg-muted text-muted-foreground border-none shadow-sm"
                                     }
                                   >
-                                    {inspection[item.key] ? "Checked" : "Not checked"}
+                                    {inspection[item.key] ? t("Imekaguliwa", "Checked") : t("Haijakaguliwa", "Not checked")}
                                   </Badge>
                                 </button>
                               ))}
                             </div>
                             <p className="text-[13px] text-muted-foreground font-medium text-center">
                               {selectedWing?.lastInspection?.at
-                                ? `Last recorded ${new Date(selectedWing.lastInspection.at).toLocaleString('en-GB')}`
-                                : "No inspection recorded for this wing yet."}
+                                ? t(`Ilirekodiwa mwisho ${new Date(selectedWing.lastInspection.at).toLocaleString('en-GB')}`, `Last recorded ${new Date(selectedWing.lastInspection.at).toLocaleString('en-GB')}`)
+                                : t("Bado hakuna ukaguzi uliorekodiwa kwenye bweni hili.", "No inspection recorded for this wing yet.")}
                             </p>
                             <Button
                               className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-xl"
@@ -381,12 +383,12 @@ export default function HostelPage() {
                                   { merge: true }
                                 )
                                 toast({
-                                  title: "Inspection recorded",
-                                  description: `${checked.length} of 3 checks confirmed for ${selectedWing.name}.`,
+                                  title: t("Ukaguzi umerekodiwa", "Inspection recorded"),
+                                  description: t(`Ukaguzi ${checked.length} kati ya 3 umethibitishwa kwa ${selectedWing.name}.`, `${checked.length} of 3 checks confirmed for ${selectedWing.name}.`),
                                 })
                               }}
                             >
-                              Record inspection
+                              {t("Rekodi ukaguzi", "Record inspection")}
                             </Button>
                           </TabsContent>
 
@@ -396,18 +398,18 @@ export default function HostelPage() {
                                 <HeartPulse className="h-8 w-8" />
                               </div>
                               <div className="space-y-2">
-                                <p className="text-[13px] font-semibold text-destructive">Medical alerts</p>
-                                <p className="text-xs font-medium text-foreground/60 leading-relaxed max-w-[250px] mx-auto tracking-tighter">No medical alerts for boarders in this wing.</p>
+                                <p className="text-[13px] font-semibold text-destructive">{t("Tahadhari za matibabu", "Medical alerts")}</p>
+                                <p className="text-xs font-medium text-foreground/60 leading-relaxed max-w-[250px] mx-auto tracking-tighter">{t("Hakuna tahadhari za matibabu za wabweni kwenye bweni hili.", "No medical alerts for boarders in this wing.")}</p>
                               </div>
                             </div>
                             <p className="text-[13px] text-muted-foreground font-medium text-center">
-                              Record health notes on the learner’s profile under Students.
+                              {t("Rekodi maelezo ya afya kwenye wasifu wa mwanafunzi chini ya Wanafunzi.", "Record health notes on the learner’s profile under Students.")}
                             </p>
                           </TabsContent>
                         </Tabs>
                       </div>
                       <SheetFooter className="p-8 border-t bg-muted/10">
-                        <p className="text-[11px] font-bold text-muted-foreground text-center w-full">Occupancy is counted from the boarder register.</p>
+                        <p className="text-[11px] font-bold text-muted-foreground text-center w-full">{t("Ujazo huhesabika kutoka sajili ya wabweni.", "Occupancy is counted from the boarder register.")}</p>
                       </SheetFooter>
                     </SheetContent>
                   </Sheet>

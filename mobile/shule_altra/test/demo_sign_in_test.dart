@@ -113,16 +113,16 @@ void main() {
       await tester.pumpWidget(ShuleApp.withGateway(gateway: gateway));
       await tester.pumpAndSettle();
 
-      await _tap(tester, 'Skip');
-      expect(find.textContaining('School operations,'), findsOneWidget);
+      await _tap(tester, 'Ruka');
+      expect(find.textContaining('Shughuli za shule,'), findsOneWidget);
       expect(find.text('One-tap demo roles'), findsNothing);
 
       await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
       await tester.enterText(find.byType(TextField).last, DemoCredentials.demoPassword);
       await tester.pumpAndSettle();
-      await _tap(tester, 'Sign in');
+      await _tap(tester, 'Ingia');
 
-      expect(find.textContaining(timeGreetingFor(sw: false)), findsOneWidget);
+      expect(find.textContaining(timeGreetingFor(sw: true)), findsOneWidget);
       await gateway.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -136,14 +136,14 @@ void main() {
       await tester.pumpWidget(ShuleApp.withGateway(gateway: gateway));
       await tester.pumpAndSettle();
 
-      await _tap(tester, 'Skip');
+      await _tap(tester, 'Ruka');
       await tester.enterText(find.byType(TextField).first, DemoCredentials.demoEmail);
       await tester.enterText(find.byType(TextField).last, 'wrong-password');
       await tester.pumpAndSettle();
-      await _tap(tester, 'Sign in');
+      await _tap(tester, 'Ingia');
 
-      expect(find.textContaining('Invalid school email or password'), findsOneWidget);
-      expect(find.textContaining('School operations,'), findsOneWidget);
+      expect(find.textContaining('Barua pepe au nenosiri sahihi'), findsOneWidget);
+      expect(find.textContaining('Shughuli za shule,'), findsOneWidget);
       await gateway.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
     });

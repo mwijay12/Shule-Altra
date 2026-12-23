@@ -220,6 +220,15 @@ export const ROLE_LABEL: Record<DocRole, string> = {
   VIEWER: 'Viewer',
 }
 
+/** Kiswahili display names for the same roles (stored values stay English). */
+export const ROLE_LABEL_SW: Record<DocRole, string> = {
+  ADMIN: 'Msimamizi',
+  TEACHER: 'Mwalimu',
+  ACCOUNTANT: 'Mhasibu',
+  BURSAR: 'Mkusanyaji ada',
+  VIEWER: 'Mtazamaji',
+}
+
 export function isDocRole(value: unknown): value is DocRole {
   return typeof value === 'string' && value in ROLE_LABEL
 }

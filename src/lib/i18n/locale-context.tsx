@@ -19,7 +19,9 @@ const LocaleContext = React.createContext<LocaleContextValue>({
 });
 
 export function DashboardLocaleProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = React.useState<DashboardLocale>('en');
+  // Kiswahili first: this is a Tanzanian school's dashboard. English stays one
+  // click away via the topbar globe, and a saved preference still wins.
+  const [locale, setLocaleState] = React.useState<DashboardLocale>('sw');
 
   React.useEffect(() => {
     try {
@@ -53,4 +55,18 @@ export function DashboardLocaleProvider({ children }: { children: React.ReactNod
 
 export function useDashboardLocale() {
   return React.useContext(LocaleContext);
+}
+
+/**
+ * Co-located translation helper: `const t = useT()` then
+ * `t('Wanafunzi', 'Students')`. Both strings live at the call site so a
+ * missing translation is impossible — the English fallback is right there —
+ * and reviewers see the pair together.
+ */
+export function useT() {
+  const { locale } = useDashboardLocale();
+  return React.useCallback(
+    (sw: string, en: string) => (locale === 'sw' ? sw : en),
+    [locale],
+  );
 }

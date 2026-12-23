@@ -53,6 +53,8 @@ import { DEMO_MODE } from '@/lib/demo/config';
 import { buildExpenseRegisterReport } from '@/lib/finance/expense-report';
 import type { ExpenseRow } from '@/lib/finance/expenses';
 import { WaveSection } from '@/components/motion/wave-section';
+import { useT } from "@/lib/i18n/locale-context";
+import { ROLE_LABEL_SW } from "@/lib/documents/registry";
 
 interface ReportItem {
   id: string;
@@ -61,6 +63,37 @@ interface ReportItem {
   icon: React.ElementType;
   badge?: string;
 }
+
+const REPORT_SW: Record<string, { title: string; description: string }> = {
+  "fee-ledger": { title: "Daftari la Kukusanya Ada", description: "Kila malipo yaliyorekodiwa na kitambulisho cha mlango, njia na hali ya kulinganisha." },
+  "recorded-expenses": { title: "Sajili ya matumizi yaliyorekodiwa", description: "Maingizo mapya ya matumizi yaliyolipwa na kufutwa; hayajumuoshi maombi ya zamani ya fedha ndogo." },
+  "expenditure": { title: "Maombi ya zamani ya fedha ndogo", description: "Maombi ya zamani ya fedha ndogo pekee; hadi rekodi 200, tofauti na sajili mpya." },
+  defaulters: { title: "Sajili ya Wadaiwa wa Ada", description: "Salio la kulipwa kwa mpangilio wa merit, tayari kwa orodha ya mkusanyaji ada." },
+  "class-rank": { title: "Ushindani wa Utendaji wa Darasa", description: "Wastani wa kikundi, darasa na hali ya ada kwa mpangilio wa merit." },
+  "subject-analysis": { title: "Uchambuzi wa somo", description: "Wastani wa alama, kiwango cha kufaulu na mgawanyo wa madarasa kwa kila somo." },
+  "master-sheet": { title: "Karata Kuu ya Madarasa", description: "Matriksi ya mlalo wa kila mwanafunzi dhidi ya kila somo lililotathminiwa." },
+  "canteen-log": { title: "Kumbukumbu ya Matumizi ya Kantini", description: "Mauzo ya pochi bila pesa kwa mwanafunzi, kifaa na thamani." },
+  "asset-register": { title: "Sajili ya Mali", description: "Daftari la ukaguzi lililothibitishwa la mali ya shule, hali na thamani ya kitabu." },
+  "staff-attendance": { title: "Muhtasari wa Wafanyakazi", description: "Orodha ya wafanyakazi na idara, mawasiliano na hali ya ajira." },
+  "student-attendance": { title: "Sajili ya Mahudhurio ya Wanafunzi", description: "Kuwepo, kuchelewa na ukosefu wa kila mwanafunzi wakati wa muhula." },
+};
+
+const PRINTABLE_SW: Record<string, { title: string; detail: string }> = {
+  ranking: { title: "Ushindani wa merit wa darasa", detail: "Wastani wa kikundi, madarasa na hali ya ada kwa mpangilio wa merit." },
+  register: { title: "Sajili ya mahudhurio", detail: "Kuwepo, kuchelewa na ukosefu wa kila mwanafunzi wakati wa muhula." },
+  statements: { title: "Taarifa za ada (8 za juu)", detail: "Taarifa tayari kwa mkusanyaji ada kwa salio kubwa la kulipwa." },
+  ids: { title: "Vitambulisho vya wanafunzi", detail: "Karata ya A4 yenye alama za kukata, nembo na QR ya kitambulisho." },
+};
+
+const SAMPLE_SW: Record<string, string> = {
+  "Fee statement": "Taarifa ya ada",
+  "Report card": "Karata ya ripoti",
+  Ranking: "Ushindani",
+  Register: "Sajili",
+  "ID sheet": "Karata ya kitambulisho",
+  Timetable: "Ratiba",
+  "Ledger report": "Ripoti ya daftari",
+};
 
 const financialReports: ReportItem[] = [
   { id: "fee-ledger", title: "Fee Collection Ledger", description: "Every captured payment with gateway reference, method and reconciliation status.", icon: DollarSign },
@@ -88,6 +121,7 @@ const adminReports: ReportItem[] = [
 
 export default function ReportsPage() {
   const { toast } = useToast();
+  const t = useT();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const db = useFirestore();
 
@@ -198,7 +232,7 @@ export default function ReportsPage() {
       } else if (report.id === "class-rank") {
         const { downloadClassRanking } = await import("@/lib/pdf/class-report");
         const rows = buildRankingRows();
-        if (rows.length === 0) throw new Error("No assessment records found for this term.");
+        if (rows.length === 0) throw new Error(t("Hakuna rekodi za tathmini zilizopatikana kwa muhula huu.", "No assessment records found for this term."));
         await downloadClassRanking(rows, { term: "Term 2", academicYear: "2026", className: "All streams" });
       } else if (report.id === "student-attendance") {
         const { downloadAttendanceRegister } = await import("@/lib/pdf/class-report");
@@ -210,19 +244,19 @@ export default function ReportsPage() {
       } else {
         const { downloadTabularReport } = await import("@/lib/pdf/tabular-report");
         const payload = buildReportPayload(report.id, reportData);
-        if (!payload) throw new Error("This report is not configured yet.");
+        if (!payload) throw new Error(t("Ripoti hii bado hajasaniidwa.", "This report is not configured yet."));
         const fileName = `${report.id}-${new Date().toISOString().slice(0, 10)}.pdf`;
         await downloadTabularReport(payload, fileName);
       }
       toast({
-        title: `${report.title} ready`,
-        description: "Vector PDF generated · letterhead, crest and selectable text.",
+        title: t(`${report.title} tayari`, `${report.title} ready`),
+        description: t("PDF ya vector imetengenezwa · karatasi ya barua, nembo na maandishi yanayochaguliwa.", "Vector PDF generated · letterhead, crest and selectable text."),
       });
     } catch (error) {
       toast({
         variant: "destructive",
-        title: `${report.title} failed`,
-        description: error instanceof Error ? error.message : "Unexpected export error",
+        title: t(`${report.title} imeshindwa`, `${report.title} failed`),
+        description: error instanceof Error ? error.message : t("Hitilafu isiyotarajiwa ya kuhifadhi", "Unexpected export error"),
       });
     } finally {
       setLoadingId(null);
@@ -236,8 +270,8 @@ export default function ReportsPage() {
   const printables = [
     {
       id: "ranking",
-      title: "Class merit ranking",
-      detail: "Cohort averages, divisions and fee status in merit order.",
+      title: t("Ushindani wa merit wa darasa", "Class merit ranking"),
+      detail: t("Wastani wa kikundi, madarasa na hali ya ada kwa mpangilio wa merit.", "Cohort averages, divisions and fee status in merit order."),
       icon: GraduationCap,
       run: async () => {
         const { downloadClassRanking } = await import("@/lib/pdf/class-report");
@@ -246,8 +280,8 @@ export default function ReportsPage() {
     },
     {
       id: "register",
-      title: "Attendance register",
-      detail: "Per-learner presence, lateness and absence over the term.",
+      title: t("Sajili ya mahudhurio", "Attendance register"),
+      detail: t("Kuwepo, kuchelewa na ukosefu wa kila mwanafunzi wakati wa muhula.", "Per-learner presence, lateness and absence over the term."),
       icon: ClipboardList,
       run: async () => {
         const { downloadAttendanceRegister } = await import("@/lib/pdf/class-report");
@@ -260,8 +294,8 @@ export default function ReportsPage() {
     },
     {
       id: "statements",
-      title: "Fee statements (top 8)",
-      detail: "Bursar-ready statements for the largest outstanding balances.",
+      title: t("Taarifa za ada (8 za juu)", "Fee statements (top 8)"),
+      detail: t("Taarifa tayari kwa mkusanyaji ada kwa salio kubwa la kulipwa.", "Bursar-ready statements for the largest outstanding balances."),
       icon: Receipt,
       run: async () => {
         const { downloadFeeStatement } = await import("@/lib/pdf/fee-statement");
@@ -279,8 +313,8 @@ export default function ReportsPage() {
     },
     {
       id: "ids",
-      title: "Learner ID cards",
-      detail: "A4 sheet with crop marks, crest and learner ID QR.",
+      title: t("Vitambulisho vya wanafunzi", "Learner ID cards"),
+      detail: t("Karata ya A4 yenye alama za kukata, nembo na QR ya kitambulisho.", "A4 sheet with crop marks, crest and learner ID QR."),
       icon: IdCard,
       run: async () => {
         const { downloadIdCards } = await import("@/lib/pdf/id-card");
@@ -296,22 +330,24 @@ export default function ReportsPage() {
       const policy = GENERATED_DOCUMENTS[job.id];
       toast({
         variant: "destructive",
-        title: "Not your document to build",
-        description: `“${job.title}” carries ${policy?.reason.toLowerCase() ?? "restricted data"}, so it stays with ${(policy?.roles ?? [])
+        title: t("Si hati yako ya kutengeneza", "Not your document to build"),
+        description: t(`“${job.title}” ina ${policy?.reason.toLowerCase() ?? "data zilizozuiwa"}, hivyo ibaki kwa ${(policy?.roles ?? [])
+          .map((allowed) => ROLE_LABEL_SW[allowed] ?? ROLE_LABEL[allowed])
+          .join(", ")}.`, `“${job.title}” carries ${policy?.reason.toLowerCase() ?? "restricted data"}, so it stays with ${(policy?.roles ?? [])
           .map((allowed) => ROLE_LABEL[allowed])
-          .join(", ")}.`,
+          .join(", ")}.`),
       });
       return;
     }
     setLoadingId(job.id);
     try {
       await job.run();
-      toast({ title: `${job.title} ready`, description: "Vector PDF downloaded." });
+      toast({ title: t(`${job.title} tayari`, `${job.title} ready`), description: t("PDF ya vector imepakuliwa.", "Vector PDF downloaded.") });
     } catch (error) {
       toast({
         variant: "destructive",
-        title: `${job.title} failed`,
-        description: error instanceof Error ? error.message : "Unexpected export error",
+        title: t(`${job.title} imeshindwa`, `${job.title} failed`),
+        description: error instanceof Error ? error.message : t("Hitilafu isiyotarajiwa ya kuhifadhi", "Unexpected export error"),
       });
     } finally {
       setLoadingId(null);
@@ -328,14 +364,14 @@ export default function ReportsPage() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-foreground">{report.title}</h3>
+                <h3 className="text-sm font-semibold text-foreground">{t(REPORT_SW[report.id]?.title ?? report.title, report.title)}</h3>
                 {report.badge && (
                   <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     {report.badge}
                   </span>
                 )}
               </div>
-              <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{report.description}</p>
+              <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{t(REPORT_SW[report.id]?.description ?? report.description, report.description)}</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -348,7 +384,7 @@ export default function ReportsPage() {
                 ) : (
                   <Download className="mr-1.5 h-3.5 w-3.5" />
                 )}
-                {loadingId === report.id ? "Building PDF..." : "Generate PDF"}
+                {loadingId === report.id ? t("Inatengeneza PDF...", "Building PDF...") : t("Tengeneza PDF", "Generate PDF")}
               </Button>
             </div>
           </CardContent>
@@ -362,16 +398,16 @@ export default function ReportsPage() {
       <WaveSection as="div" className="flex flex-col items-start justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <h1 data-wave="heading" className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Reports Center
+            {t("Kituo cha Ripoti", "Reports Center")}
           </h1>
           <p data-wave="subcopy" className="mt-1 text-sm text-muted-foreground">
-            Generate vector PDF documents with school letterhead and selectable text.
+            {t("Tengeneza nyaraka za PDF za vector na karatasi ya barua ya shule na maandishi yanayochaguliwa.", "Generate vector PDF documents with school letterhead and selectable text.")}
           </p>
         </div>
         {canAccess('audit') ? (
           <Button asChild variant="outline" className="min-h-11 rounded-lg px-4 text-sm font-medium">
             <Link href="/dashboard/audit">
-              <History className="mr-2 h-4 w-4" /> Audit trail
+              <History className="mr-2 h-4 w-4" /> {t("Njia ya ukaguzi", "Audit trail")}
             </Link>
           </Button>
         ) : null}
@@ -380,45 +416,45 @@ export default function ReportsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
           index={0}
-          label="Total fee collection"
+          label={t("Jumla ya kukusanya ada", "Total fee collection")}
           value={totalCollected}
           prefix={`${CURRENCY.code} `}
           tone="primary"
           icon={DollarSign}
           progress={collectionRate}
-          ratioLabel="Collected"
-          sub={`${collectionRate}% of billed fees`}
+          ratioLabel={t("Imekusanywa", "Collected")}
+          sub={t(`${collectionRate}% ya ada zilizobebwa`, `${collectionRate}% of billed fees`)}
         />
         <StatCard
           index={1}
-          label="Overall pass rate"
+          label={t("Kiwango cha jumla cha kufaulu", "Overall pass rate")}
           value={overallPassRate}
           format={(n) => n.toFixed(1)}
           suffix="%"
-          emptyLabel={gradeRows.length === 0 ? 'No marks' : undefined}
+          emptyLabel={gradeRows.length === 0 ? t('Hakuna alama', 'No marks') : undefined}
           tone="emerald"
           icon={GraduationCap}
           progress={gradeRows.length > 0 ? overallPassRate : undefined}
-          ratioLabel={gradeRows.length > 0 ? 'Pass rate' : undefined}
-          sub={gradeRows.length > 0 ? `${gradeRows.length} recorded marks` : 'Add marks in Academics'}
+          ratioLabel={gradeRows.length > 0 ? t('Kiwango cha kufaulu', 'Pass rate') : undefined}
+          sub={gradeRows.length > 0 ? t(`${gradeRows.length} alama zilizorekodiwa`, `${gradeRows.length} recorded marks`) : t('Ongeza alama kwenye Taaluma', 'Add marks in Academics')}
         />
         <StatCard
           index={2}
-          label="Still outstanding"
+          label={t("Bado haijalipwa", "Still outstanding")}
           value={totalOutstanding}
           prefix={`${CURRENCY.code} `}
           tone={totalOutstanding > 0 ? 'amber' : 'emerald'}
           icon={Receipt}
           className="col-span-2 sm:col-span-1"
-          sub={`${learners.filter((l) => Number(l.balance) > 0).length} learners carry a balance`}
+          sub={t(`${learners.filter((l) => Number(l.balance) > 0).length} wanafunzi wana salio`, `${learners.filter((l) => Number(l.balance) > 0).length} learners carry a balance`)}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartPanel title="Collected against owed" hint="Per class, from the live register." data-reveal>
+        <ChartPanel title={t("Iliyokusanywa dhidi ya inayodaiwa", "Collected against owed")} hint={t("Kwa kila darasa, kutoka sajili halisi.", "Per class, from the live register.")} data-reveal>
           <FeesByClass students={learners} />
         </ChartPanel>
-        <ChartPanel title="Presence by class" hint="From the recorded register." data-reveal>
+        <ChartPanel title={t("Kuwepo kwa darasa", "Presence by class")} hint={t("Kutoka sajili iliyorekodiwa.", "From the recorded register.")} data-reveal>
           <AttendanceByClass students={attendanceRows.length > 0 ? learners : []} />
         </ChartPanel>
       </div>
@@ -427,10 +463,10 @@ export default function ReportsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Printable school documents
+              {t("Nyaraka za shule zinazochapishwa", "Printable school documents")}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Built client-side as standard PDF files with selectable text.
+              {t("Hujengwa upande wa mteja kama faili za PDF za kawaida zenye maandishi yanayochaguliwa.", "Built client-side as standard PDF files with selectable text.")}
             </p>
           </div>
         </div>
@@ -443,8 +479,8 @@ export default function ReportsPage() {
                   <job.icon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{job.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{job.detail}</p>
+                  <p className="text-sm font-semibold text-foreground">{t(PRINTABLE_SW[job.id]?.title ?? job.title, job.title)}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(PRINTABLE_SW[job.id]?.detail ?? job.detail, job.detail)}</p>
                 </div>
               </div>
               <Button
@@ -454,7 +490,7 @@ export default function ReportsPage() {
                 className="mt-auto min-h-10 w-full rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90"
               >
                 {loadingId === job.id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
-                {loadingId === job.id ? "Building..." : "Download PDF"}
+                {loadingId === job.id ? t("Inatengeneza...", "Building...") : t("Pakua PDF", "Download PDF")}
               </Button>
             </div>
           ))}
@@ -463,14 +499,13 @@ export default function ReportsPage() {
         {allowedPrintables.length < printables.length && (
           <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            {printables.length - allowedPrintables.length} of these builders are hidden for your role
-            ({role ? ROLE_LABEL[role] : "guest"}). Fee statements require finance access, and ID sheets require an
-            administrator.
+            {t(`${printables.length - allowedPrintables.length} ya wasanidi hawa wamefichwa kwa wadhifa wako`, `${printables.length - allowedPrintables.length} of these builders are hidden for your role`)}
+            ({role ? ROLE_LABEL_SW[role] ?? ROLE_LABEL[role] : t("mgeni", "guest")}). {t("Taarifa za ada zinahitaji ruhusa ya fedha, na karata za kitambulisho zinahitaji msimamizi.", "Fee statements require finance access, and ID sheets require an administrator.")}
           </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-xs font-medium text-muted-foreground">Reference samples:</span>
+          <span className="text-xs font-medium text-muted-foreground">{t("Violezo vya rejea:", "Reference samples:")}</span>
           {[
             { file: "fee-statement.pdf", label: "Fee statement" },
             { file: "report-card.pdf", label: "Report card" },
@@ -489,16 +524,16 @@ export default function ReportsPage() {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {sample.label}
+                {t(SAMPLE_SW[sample.label] ?? sample.label, sample.label)}
               </a>
             ) : (
               <span
                 key={sample.file}
-                title="Restricted to another role"
+                title={t("Imezuiwa kwa wadhifa mwingine", "Restricted to another role")}
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-dashed border-border px-2.5 text-xs font-medium text-muted-foreground"
               >
                 <ShieldCheck className="h-3 w-3" />
-                {sample.label}
+                {t(SAMPLE_SW[sample.label] ?? sample.label, sample.label)}
               </span>
             );
           })}
@@ -507,10 +542,10 @@ export default function ReportsPage() {
 
       <Tabs defaultValue="financial" className="px-1 space-y-6">
         <TabsList className="bg-muted/40 p-1.5 rounded-2xl w-full flex h-auto border border-border/60 overflow-x-auto gap-1">
-          <TabsTrigger value="financial" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Financial</TabsTrigger>
-          <TabsTrigger value="academic" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Academic</TabsTrigger>
-          <TabsTrigger value="operations" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Operations</TabsTrigger>
-          <TabsTrigger value="admin" className="rounded-xl font-semibold text-[12px] flex-1 py-3">Admin</TabsTrigger>
+          <TabsTrigger value="financial" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Fedha", "Financial")}</TabsTrigger>
+          <TabsTrigger value="academic" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Taaluma", "Academic")}</TabsTrigger>
+          <TabsTrigger value="operations" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Uendeshaji", "Operations")}</TabsTrigger>
+          <TabsTrigger value="admin" className="rounded-xl font-semibold text-[12px] flex-1 py-3">{t("Utawala", "Admin")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="financial" className="mt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">

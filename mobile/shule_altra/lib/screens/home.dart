@@ -57,6 +57,7 @@ class HomeScreen extends StatelessWidget {
 
   void _openNotificationsSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -90,11 +91,14 @@ class HomeScreen extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('School notifications', style: Theme.of(ctx).textTheme.headlineSmall),
+                                child: Text(
+                                  sw ? 'Arifa za shule' : 'School notifications',
+                                  style: Theme.of(ctx).textTheme.headlineSmall,
+                                ),
                     ),
                     TextButton(
                       onPressed: workspace.markAllAnnouncementsRead,
-                      child: const Text('Mark read'),
+                      child: Text(sw ? 'Weka alama' : 'Mark read'),
                     ),
                   ],
                 ),
@@ -117,7 +121,7 @@ class HomeScreen extends StatelessWidget {
                             ),
                             if (item.unread)
                               StatusPill(
-                                label: 'NEW',
+                                label: sw ? 'MPYA' : 'NEW',
                                 background: tokens.blueWash,
                                 foreground: tokens.blueInk,
                                 uppercase: true,
@@ -138,22 +142,29 @@ class HomeScreen extends StatelessWidget {
                 ],
                 const SizedBox(height: Space.sm),
                 GradientButton(
-                  label: 'Send test phone notification',
+                  label: sw
+                      ? 'Tuma arifa ya majaribio ya simu'
+                      : 'Send test phone notification',
                   icon: Icons.notifications_active_rounded,
                   onPressed: () async {
                     await ShuleMediaService.requestNotifications();
                     final sent = await ShuleNotificationService.sendAlert(
                       title: 'Shule Altra · ${SchoolProfile.schoolName}',
-                      body:
-                          'Register presence ${workspace.attendanceRate.toStringAsFixed(1)}% · ${workspace.learners.length} learners · ${formatCompactTzs(workspace.totalOutstandingFees)} outstanding.',
+                      body: sw
+                          ? 'Mahudhurio ${workspace.attendanceRate.toStringAsFixed(1)}% · wanafunzi ${workspace.learners.length} · salio ${formatCompactTzs(workspace.totalOutstandingFees)}.'
+                          : 'Register presence ${workspace.attendanceRate.toStringAsFixed(1)}% · ${workspace.learners.length} learners · ${formatCompactTzs(workspace.totalOutstandingFees)} outstanding.',
                     );
                     if (!ctx.mounted) return;
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(
                         content: Text(
                           sent
-                              ? 'Sent Android notification.'
-                              : 'Notification triggered (native alerts appear on Android devices).',
+                              ? (sw
+                                  ? 'Arifa ya Android imetumwa.'
+                                  : 'Sent Android notification.')
+                              : (sw
+                                  ? 'Arifa imewashwa (arifa za asili huonekana kwenye simu za Android).'
+                                  : 'Notification triggered (native alerts appear on Android devices).'),
                         ),
                       ),
                     );
@@ -225,7 +236,9 @@ class HomeScreen extends StatelessWidget {
                   ],
                   Semantics(
                     button: true,
-                    label: 'Notifications ($unread unread)',
+                    label: sw
+                        ? 'Arifa ($unread hazijasomwa)'
+                        : 'Notifications ($unread unread)',
                     child: InkWell(
                       borderRadius: BorderRadius.circular(Corners.button),
                       onTap: () => _openNotificationsSheet(context),
@@ -374,8 +387,10 @@ class HomeScreen extends StatelessWidget {
                         onTap: onOpenLearners,
                         child: MetricBlock(
                           value: '${workspace.learners.length}',
-                          label: 'Enrolled',
-                          caption: '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
+                          label: sw ? 'Waliojisajili' : 'Enrolled',
+                          caption: sw
+                              ? 'Wabweni ${workspace.boarderCount} · mchana ${workspace.dayScholarCount}'
+                              : '${workspace.boarderCount} boarders · ${workspace.dayScholarCount} day',
                         ),
                       ),
                     ),
@@ -389,8 +404,10 @@ class HomeScreen extends StatelessWidget {
                         onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
                         child: MetricBlock(
                           value: '${workspace.attendanceRate.toStringAsFixed(1)}%',
-                          label: 'Presence',
-                          caption: '${workspace.absentCount} absent today',
+                          label: sw ? 'Kuwepo' : 'Presence',
+                          caption: sw
+                              ? '${workspace.absentCount} hawapo leo'
+                              : '${workspace.absentCount} absent today',
                         ),
                       ),
                     ),
@@ -428,8 +445,10 @@ class HomeScreen extends StatelessWidget {
                         onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
                         child: MetricBlock(
                           value: '${workspace.feeCollectionRate.toStringAsFixed(1)}%',
-                          label: 'Fee Collection',
-                          caption: '${workspace.verifiedReceiptCount} verified receipts',
+                          label: sw ? 'Ukusanyaji wa Ada' : 'Fee Collection',
+                          caption: sw
+                              ? 'Risiti ${workspace.verifiedReceiptCount} zimethibitishwa'
+                              : '${workspace.verifiedReceiptCount} verified receipts',
                         ),
                       ),
                     ),
@@ -456,16 +475,23 @@ class HomeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Manage Staff & Roles', style: Theme.of(context).textTheme.titleMedium),
                           Text(
-                            '${workspace.activeStaffCount} active of ${workspace.staffRoster.length} staff · RBAC data isolation active',
+                            sw
+                                ? 'Simamia Wafanyakazi na Wadhifa'
+                                : 'Manage Staff & Roles',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            sw
+                                ? 'Hai ${workspace.activeStaffCount} kati ya ${workspace.staffRoster.length} · RBAC imewashwa'
+                                : '${workspace.activeStaffCount} active of ${workspace.staffRoster.length} staff · RBAC data isolation active',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                     StatusPill(
-                      label: 'Manage',
+                      label: sw ? 'Simamia' : 'Manage',
                       background: tokens.blueWash,
                       foreground: tokens.blueInk,
                     ),
@@ -539,7 +565,10 @@ class HomeScreen extends StatelessWidget {
                                             fontFeatures: const [FontFeature.tabularFigures()],
                                           ),
                                     ),
-                                    Text('Fee statement', style: Theme.of(context).textTheme.labelSmall),
+                                    Text(
+                                      sw ? 'Taarifa ya ada' : 'Fee statement',
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
                                   ],
                                 ),
                               ],
@@ -627,7 +656,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Space.xl),
-            const SectionHead(title: 'All school modules', trailing: 'Full website parity'),
+            SectionHead(
+              title: sw ? 'Moduli zote za shule' : 'All school modules',
+              trailing: sw ? 'Sawa na tovuti kamili' : 'Full website parity',
+            ),
             const SizedBox(height: Space.md),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -638,102 +670,127 @@ class HomeScreen extends StatelessWidget {
                   FeatureTile(
                     doodle: Doodle.building,
                     icon: Icons.groups_rounded,
-                    title: 'Students',
-                    caption: '${workspace.learners.length} O-Level · Form 1–4',
+                    title: sw ? 'Wanafunzi' : 'Students',
+                    caption: sw
+                        ? 'Wanafunzi ${workspace.learners.length} · Kidato 1–4'
+                        : '${workspace.learners.length} O-Level · Form 1–4',
                     onTap: onOpenLearners,
                   ),
                   FeatureTile(
                     doodle: Doodle.book,
                     icon: Icons.fact_check_rounded,
-                    title: 'Attendance',
-                    caption: '${workspace.attendanceRate.toStringAsFixed(1)}% daily roll call',
+                    title: sw ? 'Mahudhurio' : 'Attendance',
+                    caption: sw
+                        ? 'Mahudhurio ya kila siku ${workspace.attendanceRate.toStringAsFixed(1)}%'
+                        : '${workspace.attendanceRate.toStringAsFixed(1)}% daily roll call',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.attendance),
                   ),
                   FeatureTile(
                     doodle: Doodle.receipt,
                     icon: Icons.account_balance_wallet_rounded,
-                    title: 'Finance',
-                    caption: 'Ledger, ClickPesa & expenses',
+                    title: sw ? 'Fedha' : 'Finance',
+                    caption: sw
+                        ? 'Daftari, ClickPesa na matumizi'
+                        : 'Ledger, ClickPesa & expenses',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.finance),
                   ),
                   FeatureTile(
                     doodle: Doodle.reportCard,
                     icon: Icons.workspace_premium_rounded,
-                    title: 'Academics',
-                    caption: 'NECTA GPA, marks & divisions',
+                    title: sw ? 'Taaluma' : 'Academics',
+                    caption: sw
+                        ? 'NECTA GPA, alama na madaraja'
+                        : 'NECTA GPA, marks & divisions',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.academics),
                   ),
                   FeatureTile(
                     doodle: Doodle.book,
                     icon: Icons.menu_book_rounded,
                     title: 'Maktaba',
-                    caption:
-                        '${workspace.libraryItems.length} files · ${workspace.physicalBooks.length} TIE books',
+                    caption: sw
+                        ? 'Faili ${workspace.libraryItems.length} · vitabu ${workspace.physicalBooks.length} vya TIE'
+                        : '${workspace.libraryItems.length} files · ${workspace.physicalBooks.length} TIE books',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.library),
                   ),
                   FeatureTile(
                     doodle: Doodle.sparkles,
                     icon: Icons.assignment_ind_rounded,
-                    title: 'Teacher Duties',
-                    caption: 'Class teacher, clubs & TOD log',
+                    title: sw ? 'Wajibu wa Walimu' : 'Teacher Duties',
+                    caption: sw
+                        ? 'Mwalimu wa darasa, vilabu na TOD'
+                        : 'Class teacher, clubs & TOD log',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.duties),
                   ),
                   FeatureTile(
                     doodle: Doodle.sparkles,
                     icon: Icons.calendar_today_rounded,
-                    title: 'Timetable',
-                    caption: 'Weekly Form 1–4 lessons',
+                    title: sw ? 'Ratiba' : 'Timetable',
+                    caption: sw
+                        ? 'Masomo ya wiki, Kidato 1–4'
+                        : 'Weekly Form 1–4 lessons',
                     onTap: () => onOpenSchoolDay(SchoolDayTab.timetable),
                   ),
                   FeatureTile(
                     doodle: Doodle.reportCard,
                     icon: Icons.analytics_outlined,
-                    title: 'Analytics',
-                    caption: 'Role-scoped live metrics',
+                    title: sw ? 'Uchambuzi' : 'Analytics',
+                    caption: sw
+                        ? 'Takwimu halisi kwa kila wadhifa'
+                        : 'Role-scoped live metrics',
                     onTap: () => _push(context, AnalyticsScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.sparkles,
                     icon: Icons.campaign_outlined,
-                    title: 'Communications',
-                    caption: 'Guardian & staff notices',
+                    title: sw ? 'Mawasiliano' : 'Communications',
+                    caption: sw
+                        ? 'Taarifa za walezi na wafanyakazi'
+                        : 'Guardian & staff notices',
                     onTap: () => _push(context, CommunicationsScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.receipt,
                     icon: Icons.soup_kitchen_rounded,
-                    title: 'Food & Kitchen',
-                    caption: 'Rations, menu, gas/mkaa & suppliers',
+                    title: sw ? 'Chakula na Jiko' : 'Food & Kitchen',
+                    caption: sw
+                        ? 'Ration, menyu, gesi/mkaa na wasambazaji'
+                        : 'Rations, menu, gas/mkaa & suppliers',
                     onTap: () => _push(context, CanteenScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,
                     icon: Icons.build_circle_outlined,
-                    title: 'Facilities & Labs',
-                    caption:
-                        '${workspace.facilities.length} spaces · ${workspace.openMaintenanceCount} open faults',
+                    title: sw ? 'Miundombinu na Maabara' : 'Facilities & Labs',
+                    caption: sw
+                        ? 'Sehemu ${workspace.facilities.length} · hitilafu ${workspace.openMaintenanceCount} zisizotatuliwa'
+                        : '${workspace.facilities.length} spaces · ${workspace.openMaintenanceCount} open faults',
                     onTap: () => _push(context, InventoryScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.sparkles,
                     icon: Icons.local_hospital_outlined,
-                    title: 'Sick Bay & Gate',
-                    caption:
-                        '${workspace.activeSickBayCount} sick bay · ${workspace.activeGateOutCount} gate out',
+                    title: sw ? 'Zahanati na Lango' : 'Sick Bay & Gate',
+                    caption: sw
+                        ? 'Zahanati ${workspace.activeSickBayCount} · waliotoka ${workspace.activeGateOutCount}'
+                        : '${workspace.activeSickBayCount} sick bay · ${workspace.activeGateOutCount} gate out',
                     onTap: () => _push(context, CampusCareScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.building,
                     icon: Icons.domain_rounded,
-                    title: 'Hostels & Fleet',
-                    caption: '5 wings · 5 bus routes · 16 staff',
+                    title: sw ? 'Bweni na Usafiri' : 'Hostels & Fleet',
+                    caption: sw
+                        ? 'Mabweni 5 · njia 5 za basi · wafanyakazi 16'
+                        : '5 wings · 5 bus routes · 16 staff',
                     onTap: () => _push(context, CampusScreen(workspace: workspace)),
                   ),
                   FeatureTile(
                     doodle: Doodle.reportCard,
                     icon: Icons.print_rounded,
-                    title: 'Reports & Audit',
-                    caption: 'Official PDFs & audit trail',
+                    title: sw ? 'Ripoti na Ukaguzi' : 'Reports & Audit',
+                    caption: sw
+                        ? 'PDF rasmi na ukaguzi wa kumbukumbu'
+                        : 'Official PDFs & audit trail',
                     onTap: () => _push(context, ReportsScreen(workspace: workspace)),
                   ),
                 ];
@@ -759,9 +816,14 @@ class HomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Audit trail', style: Theme.of(context).textTheme.titleSmall),
                         Text(
-                          '${workspace.auditTrail.length} logged events · Who changed what, and when',
+                          sw ? 'Ukaguzi wa kumbukumbu' : 'Audit trail',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        Text(
+                          sw
+                              ? 'Matukio ${workspace.auditTrail.length} yameandikwa · Nani alibadilisha nini, na lini'
+                              : '${workspace.auditTrail.length} logged events · Who changed what, and when',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

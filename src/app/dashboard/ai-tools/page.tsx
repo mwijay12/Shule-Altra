@@ -9,11 +9,18 @@ import { VoiceBar, type VoiceBarState } from '@/components/ai/voice-bar/voice-ba
 import { useAuth } from '@/hooks/use-auth';
 import { useDictation, useMicrophone, useVoiceAudio } from '@/hooks/use-voice-audio';
 import { answerGuide, GUIDE_PROMPTS, type GuideAnswer } from '@/lib/assistant/guide';
+import { useT } from '@/lib/i18n/locale-context';
 
 const MAX_QUESTION = 500;
 
+const PROMPT_SW: Record<string, string> = {
+  'How do I calculate NECTA division scores, or mark attendance?':
+    'Ninasaje vipimo vya madarasa ya NECTA, au kuweka alama za mahudhurio?',
+};
+
 export default function AiToolsPage() {
   const { canAccess } = useAuth();
+  const t = useT();
   const [question, setQuestion] = React.useState('');
   const [answer, setAnswer] = React.useState<GuideAnswer | null>(null);
   const [aiAnswer, setAiAnswer] = React.useState<string | null>(null);
@@ -104,10 +111,10 @@ export default function AiToolsPage() {
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
       <header className="space-y-2">
         <h1 className="flex items-center gap-3 text-3xl font-headline font-semibold">
-          <Bot className="h-7 w-7 text-primary" /> Shule Guide &amp; High-Speed AI
+          <Bot className="h-7 w-7 text-primary" /> {t("Mwongozo wa Shule &amp; AI ya Kasi", "Shule Guide &amp; High-Speed AI")}
         </h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Use the local guide for predefined answers. Optional online AI sends your question to Groq and requires a live signed-in school.
+          {t("Tumia mwongozo wa ndani kwa majibu yaliyotangulwa. AI ya mtandai hiari hutuma swali lako kwa Groq na inahitaji shule halisi iliyoingia.", "Use the local guide for predefined answers. Optional online AI sends your question to Groq and requires a live signed-in school.")}
         </p>
       </header>
 
@@ -115,14 +122,14 @@ export default function AiToolsPage() {
         <CardHeader>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle>Ask a question</CardTitle>
+              <CardTitle>{t("Uliza swali", "Ask a question")}</CardTitle>
               <CardDescription>
-                English or Kiswahili keywords · Instant response across school systems &amp; education guidance.
+                {t("Maneno ya Kiingereza au Kiswahili · Jibu la papo hapo katika mifumo ya shule &amp; mwongozo wa elimu.", "English or Kiswahili keywords · Instant response across school systems &amp; education guidance.")}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-600 dark:text-emerald-400">
-                <Zap className="h-3 w-3" /> Optional online AI
+                <Zap className="h-3 w-3" /> {t("AI ya mtandai hiari", "Optional online AI")}
               </span>
             </div>
           </div>
@@ -147,26 +154,26 @@ export default function AiToolsPage() {
             getLevel={audio.getLevel}
             getSpectrum={audio.getSpectrum}
             error={voiceError}
-            placeholder="How do I calculate NECTA division scores, or mark attendance?"
+            placeholder={t("Ninasaje vipimo vya madarasa ya NECTA, au kuweka alama za mahudhurio?", "How do I calculate NECTA division scores, or mark attendance?")}
             labels={{
               listeningHint: dictation.supported
-                ? 'Speak, then close voice mode. Your words land in the prompt to edit before sending.'
-                : 'The wave follows your microphone. This browser cannot transcribe speech, so type the question instead.',
+                ? t('Ongea, kisha funge hali ya sauti. Maneno yako yataingia kwenye ombi ili kuhariri kabla ya kutuma.', 'Speak, then close voice mode. Your words land in the prompt to edit before sending.')
+                : t('Wanafuata mikrofonu yako. Kivinjari hiki hakiwezi kuandika maneno, kwa hivyo andika swali badala yake.', 'The wave follows your microphone. This browser cannot transcribe speech, so type the question instead.'),
             }}
             className="bg-background"
           />
 
           <p className="text-xs text-muted-foreground">
-            Press the microphone to speak, or type. Enter sends, Shift+Enter adds a line
-            {dictation.supported ? ' · dictation stays in this browser until you send.' : '.'}
+            {t('Bonyeza mikrofonu kuongea, au andika. Enter hutuma, Shift+Enter hongeza mstari', 'Press the microphone to speak, or type. Enter sends, Shift+Enter adds a line')}
+            {dictation.supported ? t(' · maandishi hubaki kwenye kivinjari hiki hadi ute.', ' · dictation stays in this browser until you send.') : '.'}
           </p>
           {dictationUnavailable ? (
             <p className="text-xs text-muted-foreground" role="status">
-              Live dictation needs a browser with speech recognition. The wave still follows your voice.
+              {t("Maandishi ya moja kwa moja yanahitaji kivinjari chenye utambuzi wa sauti. Wanafuata sauti yako bado.", "Live dictation needs a browser with speech recognition. The wave still follows your voice.")}
             </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
+          <div className="flex flex-wrap gap-2" aria-label={t("Maswali yanayopendekezwa", "Suggested questions")}>
             {GUIDE_PROMPTS.map((prompt) => (
               <Button
                 key={prompt}
@@ -175,11 +182,11 @@ export default function AiToolsPage() {
                 size="sm"
                 className="h-auto whitespace-normal text-left"
                 onClick={() => {
-                  setQuestion(prompt);
+                  setQuestion(t(PROMPT_SW[prompt] ?? prompt, prompt));
                   void ask(prompt);
                 }}
               >
-                {prompt}
+                {t(PROMPT_SW[prompt] ?? prompt, prompt)}
               </Button>
             ))}
           </div>
@@ -191,17 +198,17 @@ export default function AiToolsPage() {
               onChange={(event) => setUseOnlineAi(event.target.checked)}
               className="mt-1"
             />
-            Use online Groq AI for this question. Do not include student records or sensitive information.
+            {t("Tumia AI ya Groq mtandai kwa swali hili. Usiingize rekodi za wanafunzi au taarifa nyeti.", "Use online Groq AI for this question. Do not include student records or sensitive information.")}
           </label>
 
           <div aria-live="polite" aria-atomic="true">
             {(answer || aiAnswer || isLoadingAi) && (
               <div className="space-y-4 rounded-2xl border bg-muted/30 p-5">
-                <p className="text-xs font-semibold text-muted-foreground">You asked: {asked}</p>
+                <p className="text-xs font-semibold text-muted-foreground">{t("Uliza:", "You asked:")} {asked}</p>
 
                 {answer && (
                   <div className="space-y-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-primary">System Guide</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-primary">{t("Mwongozo wa Mfumo", "System Guide")}</p>
                     <p className="text-sm leading-relaxed">{answer.text}</p>
                     {answer.actions.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -235,7 +242,7 @@ export default function AiToolsPage() {
                 {isLoadingAi && (
                   <div className="flex items-center gap-2 pt-2 text-sm text-muted-foreground">
                     <span className="institutional-loader-dot h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-                    <span>Consulting Shule Altra AI via Groq high-speed engine...</span>
+                    <span>{t("Kushauriana na Shule Altra AI kupitia injini ya kasi ya Groq...", "Consulting Shule Altra AI via Groq high-speed engine...")}</span>
                   </div>
                 )}
 
@@ -243,10 +250,10 @@ export default function AiToolsPage() {
                   <div className="space-y-2 border-t pt-3">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
-                        <Sparkles className="h-3.5 w-3.5" /> High-Speed AI Insight
+                        <Sparkles className="h-3.5 w-3.5" /> {t("Uvu wa AI ya Kasi", "High-Speed AI Insight")}
                       </span>
                       {aiMeta?.model && (
-                        <span className="text-[11px] text-muted-foreground">Model: {aiMeta.model}</span>
+                        <span className="text-[11px] text-muted-foreground">{t("Modeli:", "Model:")} {aiMeta.model}</span>
                       )}
                     </div>
                     <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap text-sm leading-relaxed">
@@ -259,7 +266,7 @@ export default function AiToolsPage() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            Online responses can be incorrect and require a connection. Never share sensitive student data or credentials.
+            {t("Majibu ya mtandao yanaweza kuwa si sahihi na yanahitaji muunganisho. Kamwe usishiriki data nyeti za wanafunzi au vitambulisho.", "Online responses can be incorrect and require a connection. Never share sensitive student data or credentials.")}
           </p>
         </CardContent>
       </Card>

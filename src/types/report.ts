@@ -15,7 +15,7 @@ export interface ReportCardData {
     name: string;
     logoUrl: string | null;
     academicYear: string;
-    type: 'primary' | 'secondary';
+    type: 'pre_primary' | 'primary' | 'secondary';
   };
   student: {
     id: string;

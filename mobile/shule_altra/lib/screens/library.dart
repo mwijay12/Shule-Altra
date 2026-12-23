@@ -12,6 +12,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../design/card_art.dart';
@@ -20,6 +21,31 @@ import '../design/tokens.dart';
 import '../design/widgets.dart';
 import '../format.dart';
 import '../services/device_services.dart';
+
+/// Swahili labels for filter/status values (stored values stay English).
+String _libLabel(String value, bool sw) {
+  if (!sw) return value;
+  return switch (value) {
+    'All' => 'Zote',
+    'Form 1–4' => 'Darasa 1–4',
+    'Form 1' => 'Darasa 1',
+    'Form 2' => 'Darasa 2',
+    'Form 3' => 'Darasa 3',
+    'Form 4' => 'Darasa 4',
+    'General' => 'Jumla',
+    'Past Papers' => 'Karatasi za Zamani',
+    'Past Paper' => 'Karatasi ya Zamani',
+    'Marking Schemes' => 'Majibu ya Kupima',
+    'Marking Scheme' => 'Majibu ya Kupima',
+    'Notes' => 'Vidokezo',
+    'Revision Notes' => 'Vidokezo vya Kujisomea',
+    'Syllabus' => 'Mwango wa Mtaala',
+    'Returned' => 'Amerudisha',
+    'Lost' => 'Amepotea',
+    'Borrowed' => 'Amezikopisha',
+    _ => value,
+  };
+}
 
 class MaktabaView extends StatefulWidget {
   const MaktabaView({
@@ -111,9 +137,12 @@ class _MaktabaViewState extends State<MaktabaView> {
       await prefs.setInt(_monthKey, nextBytes);
     } catch (_) {}
     if (!mounted) return;
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Saved "${item.title}" offline (${item.formattedSize}).'),
+        content: Text(sw
+            ? 'Imehifadhiwa nje ya mtandao: "${item.title}" (${item.formattedSize}).'
+            : 'Saved "${item.title}" offline (${item.formattedSize}).'),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -151,6 +180,7 @@ class _MaktabaViewState extends State<MaktabaView> {
   }
 
   Future<void> _printStudySheet(LibraryItem item) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     await ShulePdfService.printDocument(
       name: 'Maktaba_${item.id}.pdf',
       build: () async {
@@ -185,24 +215,26 @@ class _MaktabaViewState extends State<MaktabaView> {
                 ),
                 pw.Divider(height: 24),
                 pw.Text(
-                  'Study Brief & Key Topics',
+                  sw ? 'Muhtasari wa Masomo & Mada Muhimu' : 'Study Brief & Key Topics',
                   style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
                 ),
                 pw.SizedBox(height: 8),
                 pw.Text(
                   item.summaryText.isNotEmpty
                       ? item.summaryText
-                      : 'Official school study material uploaded by ${item.uploadedBy}.',
+                      : (sw
+                          ? 'Rasilimali rasmi za shule zilizowekwa na ${item.uploadedBy}.'
+                          : 'Official school study material uploaded by ${item.uploadedBy}.'),
                   style: const pw.TextStyle(fontSize: 11.5, lineSpacing: 4),
                 ),
                 pw.SizedBox(height: 20),
                 pw.Text(
-                  'Uploaded by: ${item.uploadedBy}',
+                  sw ? 'Imeliweka na: ${item.uploadedBy}' : 'Uploaded by: ${item.uploadedBy}',
                   style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
                 ),
                 if (item.fileKey.isNotEmpty)
                   pw.Text(
-                    'Cloudinary Archive Key: ${item.fileKey}',
+                    sw ? 'Ufunguo wa Hifadhi ya Cloudinary: ${item.fileKey}' : 'Cloudinary Archive Key: ${item.fileKey}',
                     style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
                   ),
               ],
@@ -216,6 +248,7 @@ class _MaktabaViewState extends State<MaktabaView> {
 
   void _openReaderSheet(BuildContext context, LibraryItem item) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final scheme = _linkedMarkingScheme(item);
     final isOffline = _offlineIds.contains(item.id);
 
@@ -257,7 +290,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                     StatusPill(label: item.categoryLabel),
                     StatusPill(label: '${item.year}'),
                     StatusPill(
-                      label: isOffline ? 'Saved Offline' : item.formattedSize,
+                      label: isOffline ? (sw ? 'Imehifadhiwa Nje' : 'Saved Offline') : item.formattedSize,
                       icon: isOffline ? Icons.offline_pin_rounded : Icons.cloud_outlined,
                     ),
                   ],
@@ -269,7 +302,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${item.subject} · Uploaded by ${item.uploadedBy}',
+                  sw ? '${item.subject} · Imeliweka ${item.uploadedBy}' : '${item.subject} · Uploaded by ${item.uploadedBy}',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
@@ -279,20 +312,22 @@ class _MaktabaViewState extends State<MaktabaView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Paper Brief & Syllabus Scope',
+                        sw ? 'Muhtasari wa Karatasi & Mwango wa Mtaala' : 'Paper Brief & Syllabus Scope',
                         style: Theme.of(ctx).textTheme.titleSmall,
                       ),
                       const SizedBox(height: Space.xs),
                       Text(
                         item.summaryText.isNotEmpty
                             ? item.summaryText
-                            : 'Official school paper synced from Shule Altra Maktaba.',
+                            : (sw
+                                ? 'Karatasi rasmi ya shule imesawazishwa kutoka kwa Maktaba ya Shule Altra.'
+                                : 'Official school paper synced from Shule Altra Maktaba.'),
                         style: Theme.of(ctx).textTheme.bodyMedium,
                       ),
                       if (item.fileKey.isNotEmpty) ...[
                         const SizedBox(height: Space.sm),
                         Text(
-                          'Cloudinary Archive · ${item.fileKey}',
+                          sw ? 'Hifadhi ya Cloudinary · ${item.fileKey}' : 'Cloudinary Archive · ${item.fileKey}',
                           style: Theme.of(ctx).textTheme.labelSmall,
                         ),
                       ],
@@ -324,7 +359,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                     OutlinedButton.icon(
                       onPressed: () => _printStudySheet(item),
                       icon: const Icon(Icons.print_rounded, size: 18),
-                      label: const Text('Export PDF'),
+                      label: Text(sw ? 'Hamisha PDF' : 'Export PDF'),
                     ),
                   ],
                 ),
@@ -338,6 +373,7 @@ class _MaktabaViewState extends State<MaktabaView> {
 
   void _openAddResourceSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final allowedSubjects = widget.workspace.allowedTeacherSubjects.toList();
     final isAcademic = widget.workspace.isAcademicMaster;
     final titleCtrl = TextEditingController();
@@ -384,23 +420,27 @@ class _MaktabaViewState extends State<MaktabaView> {
                   ),
                 ),
                 const SizedBox(height: Space.md),
-                Text('Add Past Exam / Study File', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(sw ? 'Ongeza Karatasi ya Mtihani / Faili ya Masomo' : 'Add Past Exam / Study File', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
                   isAcademic
-                      ? 'Academic Master / Admin access: upload papers for any subject.'
-                      : 'Subject Teacher scope: upload past exams & notes for your assigned subjects.',
+                      ? (sw
+                          ? 'Ufikiaji wa Msimamizi wa Masomo: weka karatasi kwa kila somo.'
+                          : 'Academic Master / Admin access: upload papers for any subject.')
+                      : (sw
+                          ? 'Mkoa wa Mwalimu wa Soma: weka mitihani ya zamani na vidokezo kwa masomo yako.'
+                          : 'Subject Teacher scope: upload past exams & notes for your assigned subjects.'),
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
                 TextField(
                   controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Resource title',
-                    hintText: 'e.g. CSEE 2025: Physics Paper 1',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Kichwa cha rasilimali' : 'Resource title',
+                    hintText: sw ? 'mf. CSEE 2025: Karatasi ya Physics 1' : 'e.g. CSEE 2025: Physics Paper 1',
                   ),
                 ),
                 const SizedBox(height: Space.sm),
-                Text('Subject (${isAcademic ? 'All' : 'Assigned Only'})',
+                Text(sw ? 'Somo (${isAcademic ? 'Zote' : 'Zilizopewa Tu'})' : 'Subject (${isAcademic ? 'All' : 'Assigned Only'})',
                     style: Theme.of(ctx).textTheme.labelMedium),
                 const SizedBox(height: Space.xs),
                 Wrap(
@@ -417,7 +457,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                   ],
                 ),
                 const SizedBox(height: Space.sm),
-                Text('Exam Level', style: Theme.of(ctx).textTheme.labelMedium),
+                Text(sw ? 'Kiwango cha Mtihani' : 'Exam Level', style: Theme.of(ctx).textTheme.labelMedium),
                 const SizedBox(height: Space.xs),
                 Wrap(
                   spacing: Space.xs,
@@ -425,7 +465,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                   children: [
                     for (final lvl in const ['Form 1–4', 'FTNA', 'CSEE', 'ACSEE'])
                       ChoicePill(
-                        label: lvl,
+                        label: _libLabel(lvl, sw),
                         compact: true,
                         selected: examLevel == lvl,
                         onSelected: () => setModalState(() => examLevel = lvl),
@@ -433,7 +473,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                   ],
                 ),
                 const SizedBox(height: Space.sm),
-                Text('Category', style: Theme.of(ctx).textTheme.labelMedium),
+                Text(sw ? 'Aina' : 'Category', style: Theme.of(ctx).textTheme.labelMedium),
                 const SizedBox(height: Space.xs),
                 Wrap(
                   spacing: Space.xs,
@@ -446,7 +486,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                       ('syllabus', 'Syllabus'),
                     ])
                       ChoicePill(
-                        label: cat.$2,
+                        label: _libLabel(cat.$2, sw),
                         compact: true,
                         selected: category == cat.$1,
                         onSelected: () => setModalState(() => category = cat.$1),
@@ -460,7 +500,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                       child: TextField(
                         controller: yearCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Exam Year'),
+                        decoration: InputDecoration(labelText: sw ? 'Mwaka wa Mtihani' : 'Exam Year'),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
@@ -481,8 +521,10 @@ class _MaktabaViewState extends State<MaktabaView> {
                         ),
                         label: Text(
                           attachedScanBytes != null
-                              ? 'Scan Attached (${(attachedScanBytes!.length / 1024).round()} KB)'
-                              : 'Attach Photo / Scan',
+                              ? (sw
+                                  ? 'Scan Imebandikwa (${(attachedScanBytes!.length / 1024).round()} KB)'
+                                  : 'Scan Attached (${(attachedScanBytes!.length / 1024).round()} KB)')
+                              : (sw ? 'Bandika Picha / Scan' : 'Attach Photo / Scan'),
                         ),
                       ),
                     ),
@@ -491,8 +533,8 @@ class _MaktabaViewState extends State<MaktabaView> {
                 const SizedBox(height: Space.sm),
                 TextField(
                   controller: urlCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'PDF / Cloudinary URL (optional)',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'URL ya PDF / Cloudinary (hiari)' : 'PDF / Cloudinary URL (optional)',
                     hintText: 'https://res.cloudinary.com/...',
                   ),
                 ),
@@ -500,9 +542,11 @@ class _MaktabaViewState extends State<MaktabaView> {
                 TextField(
                   controller: summaryCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Key topics / AI study brief',
-                    hintText: 'Sections and formulas covered in this paper…',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Mada muhimu / muhtasari wa masomo wa AI' : 'Key topics / AI study brief',
+                    hintText: sw
+                        ? 'Vipengele na fomula zilizomo kwenye karatasi hii…'
+                        : 'Sections and formulas covered in this paper…',
                   ),
                 ),
                 const SizedBox(height: Space.md),
@@ -511,7 +555,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                     final title = titleCtrl.text.trim();
                     if (title.length < 3) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Enter a resource title.')),
+                        SnackBar(content: Text(sw ? 'Weka kichwa cha rasilimali.' : 'Enter a resource title.')),
                       );
                       return;
                     }
@@ -535,11 +579,11 @@ class _MaktabaViewState extends State<MaktabaView> {
                     widget.workspace.addLibraryResource(item);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Published "$title" ($selectedSubject) to Maktaba.')),
+                      SnackBar(content: Text(sw ? 'Imechapishwa "$title" ($selectedSubject) kwenye Maktaba.' : 'Published "$title" ($selectedSubject) to Maktaba.')),
                     );
                   },
                   icon: const Icon(Icons.upload_file_rounded, size: 18),
-                  label: const Text('Publish to Maktaba'),
+                  label: Text(sw ? 'Chapisha kwenye Maktaba' : 'Publish to Maktaba'),
                 ),
               ],
             ),
@@ -551,6 +595,7 @@ class _MaktabaViewState extends State<MaktabaView> {
 
   void _openRegisterBookSheet(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final titleCtrl = TextEditingController();
     final codeCtrl = TextEditingController(text: 'TIE-PHY-F4');
     final shelfCtrl = TextEditingController(text: 'SHELF A-03');
@@ -582,17 +627,19 @@ class _MaktabaViewState extends State<MaktabaView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Register Physical Library Book', style: Theme.of(ctx).textTheme.headlineSmall),
+                Text(sw ? 'Sajili Kitabu Halisi cha Maktaba' : 'Register Physical Library Book', style: Theme.of(ctx).textTheme.headlineSmall),
                 Text(
-                  'Catalog TIE textbooks, novels, or revision booklets with copy counts & shelf code.',
+                  sw
+                      ? 'Hifadhi vitabu vya TIE, riwaya, au vipeperushi vya kujisomea pamoja na idadi za nukta na msimbo wa rafu.'
+                      : 'Catalog TIE textbooks, novels, or revision booklets with copy counts & shelf code.',
                   style: Theme.of(ctx).textTheme.bodySmall,
                 ),
                 const SizedBox(height: Space.md),
                 TextField(
                   controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Book Title',
-                    hintText: 'e.g. TIE Biology for Secondary Schools — Form 4',
+                  decoration: InputDecoration(
+                    labelText: sw ? 'Kichwa cha Kitabu' : 'Book Title',
+                    hintText: sw ? 'mf. TIE Biology for Secondary Schools — Form 4' : 'e.g. TIE Biology for Secondary Schools — Form 4',
                   ),
                 ),
                 const SizedBox(height: Space.sm),
@@ -615,7 +662,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                   children: [
                     for (final f in const ['Form 1', 'Form 2', 'Form 3', 'Form 4', 'General'])
                       ChoicePill(
-                        label: f,
+                        label: _libLabel(f, sw),
                         compact: true,
                         selected: formLevel == f,
                         onSelected: () => setModalState(() => formLevel = f),
@@ -628,14 +675,14 @@ class _MaktabaViewState extends State<MaktabaView> {
                     Expanded(
                       child: TextField(
                         controller: codeCtrl,
-                        decoration: const InputDecoration(labelText: 'Book Code / ISBN'),
+                        decoration: InputDecoration(labelText: sw ? 'Msimbo wa Kitabu / ISBN' : 'Book Code / ISBN'),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
                     Expanded(
                       child: TextField(
                         controller: shelfCtrl,
-                        decoration: const InputDecoration(labelText: 'Shelf No.'),
+                        decoration: InputDecoration(labelText: sw ? 'Namba ya Rafu' : 'Shelf No.'),
                       ),
                     ),
                   ],
@@ -647,7 +694,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                       child: TextField(
                         controller: copiesCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Total Copies'),
+                        decoration: InputDecoration(labelText: sw ? 'Idadi ya Nukta' : 'Total Copies'),
                       ),
                     ),
                     const SizedBox(width: Space.sm),
@@ -655,7 +702,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                       child: TextField(
                         controller: costCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Lost Fine (TZS)'),
+                        decoration: InputDecoration(labelText: sw ? 'Faini ya Kupoteza (TZS)' : 'Lost Fine (TZS)'),
                       ),
                     ),
                   ],
@@ -675,11 +722,11 @@ class _MaktabaViewState extends State<MaktabaView> {
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Registered "${titleCtrl.text.trim()}" into Physical Library.')),
+                      SnackBar(content: Text(sw ? 'Kitabu "${titleCtrl.text.trim()}" kimesajiliwa kwenye Maktaba Halisi.' : 'Registered "${titleCtrl.text.trim()}" into Physical Library.')),
                     );
                   },
                   icon: const Icon(Icons.library_add_rounded, size: 18),
-                  label: const Text('Register Book Title'),
+                  label: Text(sw ? 'Sajili Kichwa cha Kitabu' : 'Register Book Title'),
                 ),
               ],
             ),
@@ -691,6 +738,7 @@ class _MaktabaViewState extends State<MaktabaView> {
 
   void _openBorrowBookSheet(BuildContext context, PhysicalBook book) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     var search = '';
     Learner? picked = widget.workspace.learners.isNotEmpty
         ? widget.workspace.learners.first
@@ -728,17 +776,17 @@ class _MaktabaViewState extends State<MaktabaView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Issue Book (Azima)', style: Theme.of(ctx).textTheme.headlineSmall),
+                  Text(sw ? 'Toa Kitabu (Azima)' : 'Issue Book (Azima)', style: Theme.of(ctx).textTheme.headlineSmall),
                   Text(
-                    '${book.title} (${book.availableCopies} copies available)',
+                    sw ? '${book.title} (${book.availableCopies} zinapatikana)' : '${book.title} (${book.availableCopies} copies available)',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     onChanged: (v) => setModalState(() => search = v.trim()),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Search borrower name or ID…',
+                      hintText: sw ? 'Tafuta jina la mkopeshaji au ID…' : 'Search borrower name or ID…',
                       prefixIcon: Icon(Icons.search_rounded, size: 18),
                     ),
                   ),
@@ -763,12 +811,12 @@ class _MaktabaViewState extends State<MaktabaView> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: copyCtrl,
-                    decoration: const InputDecoration(labelText: 'Copy Serial / Stamp Code'),
+                    decoration: InputDecoration(labelText: sw ? 'Msimbo wa Nukta / Muhuri' : 'Copy Serial / Stamp Code'),
                   ),
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: dueCtrl,
-                    decoration: const InputDecoration(labelText: 'Return Due Date'),
+                    decoration: InputDecoration(labelText: sw ? 'Tarehe ya Kurudisha' : 'Return Due Date'),
                   ),
                   const SizedBox(height: Space.md),
                   FilledButton.icon(
@@ -786,14 +834,18 @@ class _MaktabaViewState extends State<MaktabaView> {
                               SnackBar(
                                 content: Text(
                                   ok
-                                      ? 'Issued ${book.title} to ${picked!.name}.'
-                                      : 'No available copies left for this title.',
+                                      ? (sw
+                                          ? 'Kitabu ${book.title} kimetolewa kwa ${picked!.name}.'
+                                          : 'Issued ${book.title} to ${picked!.name}.')
+                                      : (sw
+                                          ? 'Hakuna nukta zilizobaki za kichwa hiki.'
+                                          : 'No available copies left for this title.'),
                                 ),
                               ),
                             );
                           },
                     icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Confirm Book Issue'),
+                    label: Text(sw ? 'Thibitisha Kutoa Kitabu' : 'Confirm Book Issue'),
                   ),
                 ],
               ),
@@ -807,6 +859,7 @@ class _MaktabaViewState extends State<MaktabaView> {
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final items = widget.workspace.libraryItems;
     final filtered = items.where((item) {
       if (_selectedLevel != 'All' && item.examLevel != _selectedLevel) {
@@ -845,19 +898,21 @@ class _MaktabaViewState extends State<MaktabaView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const StatusPill(
-                            label: 'Cloudinary CDN · Offline Ready',
+                          StatusPill(
+                            label: sw ? 'Cloudinary CDN · Tayari Nje ya Mtandao' : 'Cloudinary CDN · Offline Ready',
                             icon: Icons.cloud_done_outlined,
                           ),
                           const SizedBox(height: Space.xs),
                           Text(
-                            'School Study Vault',
+                            sw ? 'Hifadhi ya Masomo ya Shule' : 'School Study Vault',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
                           Text(
-                            'Past papers, marking schemes & notes synced across Web and Mobile.',
+                            sw
+                                ? 'Karatasi za zamani, majibu ya kupima na vidokezo vimesawazishwa kati ya Wavuti na Simu.'
+                                : 'Past papers, marking schemes & notes synced across Web and Mobile.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -886,22 +941,22 @@ class _MaktabaViewState extends State<MaktabaView> {
                     Expanded(
                       child: MetricBlock(
                         value: '${items.length}',
-                        label: 'Maktaba files',
-                        caption: 'Synced · Cloudinary',
+                        label: sw ? 'Faili za Maktaba' : 'Maktaba files',
+                        caption: sw ? 'Zimesawazishwa · Cloudinary' : 'Synced · Cloudinary',
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: '${_offlineIds.length}',
-                        label: 'Saved offline',
-                        caption: 'Zero-data ready',
+                        label: sw ? 'Imehifadhiwa nje' : 'Saved offline',
+                        caption: sw ? 'Tayari bila data' : 'Zero-data ready',
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: _prefsLoaded ? _formatMb(_monthlyBytes) : '0.0 MB',
-                        label: 'Bundle used',
-                        caption: 'This month',
+                        label: sw ? 'Kifurushi kilichotumika' : 'Bundle used',
+                        caption: sw ? 'Mwezi huu' : 'This month',
                       ),
                     ),
                   ],
@@ -921,7 +976,9 @@ class _MaktabaViewState extends State<MaktabaView> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Tanzania Data-Saver meter · downloads stay cached offline',
+                        sw
+                            ? 'Kipimo cha Kuokoa Data Tanzania · vipakuliwa vinabaki kuhifadhiwa nje'
+                            : 'Tanzania Data-Saver meter · downloads stay cached offline',
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
                     ),
@@ -932,7 +989,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                        child: const Text('Reset'),
+                        child: Text(sw ? 'Weka upya' : 'Reset'),
                       ),
                   ],
                 ),
@@ -949,8 +1006,8 @@ class _MaktabaViewState extends State<MaktabaView> {
                         icon: const Icon(Icons.add_rounded, size: 18),
                         label: Text(
                           _mode == 'digital'
-                              ? 'Add Past Paper / Notes'
-                              : 'Register Physical Book',
+                              ? (sw ? 'Ongeza Karatasi / Vidokezo' : 'Add Past Paper / Notes')
+                              : (sw ? 'Sajili Kitabu Halisi' : 'Register Physical Book'),
                         ),
                       ),
                     ],
@@ -964,13 +1021,13 @@ class _MaktabaViewState extends State<MaktabaView> {
         Row(
           children: [
             ChoicePill(
-              label: 'Digital Vault (${items.length})',
+              label: sw ? 'Hifadhi ya Kidijitali (${items.length})' : 'Digital Vault (${items.length})',
               selected: _mode == 'digital',
               onSelected: () => setState(() => _mode = 'digital'),
             ),
             const SizedBox(width: Space.xs),
             ChoicePill(
-              label: 'Physical Books (${widget.workspace.physicalBooks.length})',
+              label: sw ? 'Vitabu Halisi (${widget.workspace.physicalBooks.length})' : 'Physical Books (${widget.workspace.physicalBooks.length})',
               selected: _mode == 'physical',
               onSelected: () => setState(() => _mode = 'physical'),
             ),
@@ -979,7 +1036,7 @@ class _MaktabaViewState extends State<MaktabaView> {
         const SizedBox(height: Space.md),
         if (_mode == 'physical') ...[
           SectionHead(
-            title: 'Physical TIE Books & Catalog',
+            title: sw ? 'Vitabu vya TIE Halisi & Katalogi' : 'Physical TIE Books & Catalog',
             trailing: '${widget.workspace.activeBookLoansCount} borrowed',
           ),
           const SizedBox(height: Space.sm),
@@ -1004,7 +1061,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             Text(
-                              'Lost replacement fine: ${formatTzs(book.replacementCostTzs)}',
+                              sw ? 'Faini ya kupoteza: ${formatTzs(book.replacementCostTzs)}' : 'Lost replacement fine: ${formatTzs(book.replacementCostTzs)}',
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           ],
@@ -1021,7 +1078,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                   Row(
                     children: [
                       Text(
-                        '${book.borrowedCopies} checked out',
+                        sw ? '${book.borrowedCopies} zimechukuliwa' : '${book.borrowedCopies} checked out',
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
                       const Spacer(),
@@ -1031,7 +1088,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                             : () => _openBorrowBookSheet(context, book),
                         style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                         icon: const Icon(Icons.outbound_outlined, size: 16),
-                        label: const Text('Azima / Issue'),
+                        label: Text(sw ? 'Azima / Toa' : 'Azima / Issue'),
                       ),
                     ],
                   ),
@@ -1042,8 +1099,8 @@ class _MaktabaViewState extends State<MaktabaView> {
           ],
           const SizedBox(height: Space.md),
           SectionHead(
-            title: 'Active Book Borrowers (Clearance Tracked)',
-            trailing: '${widget.workspace.bookLoans.length} records',
+            title: sw ? 'Wakopeshaji Hai (Ufuatiliaji wa Utoaji)' : 'Active Book Borrowers (Clearance Tracked)',
+            trailing: sw ? '${widget.workspace.bookLoans.length} kumbukumbu' : '${widget.workspace.bookLoans.length} records',
           ),
           const SizedBox(height: Space.sm),
           for (final loan in widget.workspace.bookLoans) ...[
@@ -1065,14 +1122,14 @@ class _MaktabaViewState extends State<MaktabaView> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             Text(
-                              'Due: ${loan.dueDateLabel} · Issued by ${loan.issuedBy}',
+                              sw ? 'Inapaswa: ${loan.dueDateLabel} · Imetolewa na ${loan.issuedBy}' : 'Due: ${loan.dueDateLabel} · Issued by ${loan.issuedBy}',
                               style: Theme.of(context).textTheme.labelSmall,
                             ),
                           ],
                         ),
                       ),
                       StatusPill(
-                        label: loan.status,
+                        label: _libLabel(loan.status, sw),
                         background: loan.status == 'Returned'
                             ? tokens.success.withValues(alpha: 0.14)
                             : loan.status == 'Lost'
@@ -1093,11 +1150,11 @@ class _MaktabaViewState extends State<MaktabaView> {
                       children: [
                         TextButton(
                           onPressed: () => widget.workspace.returnPhysicalBook(loan.id),
-                          child: const Text('Mark Returned'),
+                          child: Text(sw ? 'Weka Amerudisha' : 'Mark Returned'),
                         ),
                         TextButton(
                           onPressed: () => widget.workspace.markBookLost(loan.id),
-                          child: const Text('Lost (Fine)'),
+                          child: Text(sw ? 'Amepotea (Faini)' : 'Lost (Fine)'),
                         ),
                       ],
                     ),
@@ -1112,11 +1169,11 @@ class _MaktabaViewState extends State<MaktabaView> {
           controller: _searchController,
           onChanged: (v) => setState(() => _query = v.trim()),
           decoration: InputDecoration(
-            hintText: 'Search Physics, CSEE 2025, Chemistry notes…',
+            hintText: sw ? 'Tafuta Physics, CSEE 2025, vidokezo vya Chemistry…' : 'Search Physics, CSEE 2025, Chemistry notes…',
             prefixIcon: Icon(Icons.search_rounded, color: tokens.inkMuted),
             suffixIcon: _query.isNotEmpty
                 ? IconButton(
-                    tooltip: 'Clear search',
+                    tooltip: sw ? 'Futa utafutaji' : 'Clear search',
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _query = '');
@@ -1133,7 +1190,7 @@ class _MaktabaViewState extends State<MaktabaView> {
             children: [
               for (final lvl in _levels) ...[
                 ChoicePill(
-                  label: lvl,
+                  label: _libLabel(lvl, sw),
                   compact: true,
                   selected: _selectedLevel == lvl,
                   onSelected: () => setState(() => _selectedLevel = lvl),
@@ -1150,7 +1207,7 @@ class _MaktabaViewState extends State<MaktabaView> {
             children: [
               for (final cat in _categories) ...[
                 ChoicePill(
-                  label: cat.$2,
+                  label: _libLabel(cat.$2, sw),
                   compact: true,
                   selected: _selectedCategory == cat.$1,
                   onSelected: () => setState(() => _selectedCategory = cat.$1),
@@ -1163,7 +1220,7 @@ class _MaktabaViewState extends State<MaktabaView> {
         const SizedBox(height: Space.md),
         SectionHead(
           title: 'Maktaba ya Shule',
-          trailing: '${filtered.length} resources',
+          trailing: sw ? '${filtered.length} rasilimali' : '${filtered.length} resources',
         ),
         const SizedBox(height: Space.sm),
         if (filtered.isEmpty)
@@ -1173,7 +1230,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                 Icon(Icons.menu_book_outlined, size: 32, color: tokens.inkMuted),
                 const SizedBox(height: Space.xs),
                 Text(
-                  'No study files match your current filter.',
+                  sw ? 'Hakuna faili za masomo zinazolingana na kichuja chako.' : 'No study files match your current filter.',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
@@ -1221,7 +1278,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                           ),
                           if (isOffline)
                             StatusPill(
-                              label: 'Offline',
+                              label: sw ? 'Nje ya Mtandao' : 'Offline',
                               background: tokens.success.withValues(alpha: 0.14),
                               foreground: tokens.success,
                             ),
@@ -1260,7 +1317,7 @@ class _MaktabaViewState extends State<MaktabaView> {
                               isOffline ? Icons.offline_pin_rounded : Icons.download_rounded,
                               size: 16,
                             ),
-                            label: Text(isOffline ? 'Saved' : 'Pakua'),
+                            label: Text(isOffline ? (sw ? 'Imehifadhiwa' : 'Saved') : 'Pakua'),
                           ),
                           if (scheme != null)
                             OutlinedButton.icon(

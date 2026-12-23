@@ -5,7 +5,7 @@ A Flutter app with **two separate data paths** and no third one:
 | Path | Data | Network | Writes |
 | --- | --- | --- | --- |
 | **Sample preview** | Fictional learners, in the app | none | none |
-| **Live school** | `schools/{schoolId}/students` in your Firebase project | Firebase, server reads only | none |
+| **Live school** | `schools/{schoolId}/…` in your Firebase project | Firebase | Role-scoped and gated by the same `firestore.rules` the website obeys: attendance, marks, enrolment, fee receipts, photographs, audit entries. None of it has been verified on a real device yet — see below. |
 
 The app opens on onboarding and asks which one you want. After completing or skipping
 the introduction, a device-only preference opens that choice directly on later starts.

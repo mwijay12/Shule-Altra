@@ -10,6 +10,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../data/school_config.dart';
@@ -53,6 +54,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
   String? _statusNote;
 
   Future<void> _pickPhoto(Learner learner, {required bool fromCamera}) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final perm = fromCamera
         ? await ShuleMediaService.requestCamera()
         : await ShuleMediaService.requestPhotos();
@@ -60,16 +62,20 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
     if (!mounted) return;
     if (bytes != null) {
       widget.workspace.setLearnerPhoto(learner.id, bytes);
-      setState(() => _statusNote = 'Passport photo updated from ${fromCamera ? 'camera' : 'gallery'}.');
+      setState(() => _statusNote = sw
+          ? 'Picha ya pasipoti imesasishwa kutoka ${fromCamera ? 'kamera' : 'ghala'}.'
+          : 'Passport photo updated from ${fromCamera ? 'camera' : 'gallery'}.');
     } else {
       setState(
-        () => _statusNote =
-            'No photo selected (${fromCamera ? 'Camera' : 'Gallery'} permission: $perm).',
+        () => _statusNote = sw
+            ? 'Hakuna picha iliyochaguliwa (${fromCamera ? 'Kamera' : 'Ghala'} ruhusa: $perm).'
+            : 'No photo selected (${fromCamera ? 'Camera' : 'Gallery'} permission: $perm).',
       );
     }
   }
 
   Future<void> _printReportCard(Learner learner) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final scores = widget.workspace.scoresFor(learner.id);
     final result = widget.workspace.resultFor(learner.id);
     Future<Uint8List> builder() => ShulePdfService.buildReportCardPdf(
@@ -79,7 +85,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         );
     await showShulePdfActionSheet(
       context: context,
-      title: 'NECTA Report Card',
+      title: sw ? 'Kitabu cha Matokeo cha NECTA' : 'NECTA Report Card',
       subtitle: '${learner.name} · ${learner.className} ${learner.stream}',
       onShare: () async {
         await ShulePdfService.shareDocument(
@@ -87,7 +93,9 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
           build: builder,
         );
         if (!mounted) return;
-        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s report card PDF.');
+        setState(() => _statusNote = sw
+            ? 'Imeshirikiwa / kuhifadhiwa PDF ya kitabu cha matokeo cha ${learner.name}.'
+            : 'Shared / saved ${learner.name}\'s report card PDF.');
       },
       onPrint: () async {
         final ok = await ShulePdfService.printDocument(
@@ -97,14 +105,19 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         if (!mounted) return;
         setState(
           () => _statusNote = ok
-              ? 'Opened print dialog for ${learner.name}\'s report card.'
-              : 'PDF generated. Connect a printer or open on an Android device to print.',
+              ? (sw
+                  ? 'Dirisha la kuchapisha limefunguliwa kwa kitabu cha matokeo cha ${learner.name}.'
+                  : 'Opened print dialog for ${learner.name}\'s report card.')
+              : (sw
+                  ? 'PDF imetengenezwa. Unganisha printa au fungua kwenye kifaa cha Android ili kuchapisha.'
+                  : 'PDF generated. Connect a printer or open on an Android device to print.'),
         );
       },
     );
   }
 
   Future<void> _printFeeStatement(Learner learner) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     Future<Uint8List> builder() => ShulePdfService.buildFeeStatementPdf(
           learner: learner,
           annualFee: widget.workspace.annualFeeFor(learner),
@@ -113,7 +126,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         );
     await showShulePdfActionSheet(
       context: context,
-      title: 'Student Fee Statement',
+      title: sw ? 'Taarifa ya Ada ya Mwanafunzi' : 'Student Fee Statement',
       subtitle: '${learner.name} · ${learner.id}',
       onShare: () async {
         await ShulePdfService.shareDocument(
@@ -121,7 +134,9 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
           build: builder,
         );
         if (!mounted) return;
-        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s fee statement PDF.');
+        setState(() => _statusNote = sw
+            ? 'Imeshirikiwa / kuhifadhiwa PDF ya taarifa ya ada ya ${learner.name}.'
+            : 'Shared / saved ${learner.name}\'s fee statement PDF.');
       },
       onPrint: () async {
         final ok = await ShulePdfService.printDocument(
@@ -131,21 +146,26 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         if (!mounted) return;
         setState(
           () => _statusNote = ok
-              ? 'Opened print dialog for ${learner.name}\'s fee statement.'
-              : 'Fee statement ready on Android print devices.',
+              ? (sw
+                  ? 'Dirisha la kuchapisha limefunguliwa kwa taarifa ya ada ya ${learner.name}.'
+                  : 'Opened print dialog for ${learner.name}\'s fee statement.')
+              : (sw
+                  ? 'Taarifa ya ada iko tayari kwenye vifaa vya kuchapisha vya Android.'
+                  : 'Fee statement ready on Android print devices.'),
         );
       },
     );
   }
 
   Future<void> _printIdCard(Learner learner) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     Future<Uint8List> builder() => ShulePdfService.buildStudentIdCardPdf(
           learner: learner,
           photoBytes: widget.workspace.photoFor(learner.id),
         );
     await showShulePdfActionSheet(
       context: context,
-      title: 'Student ID Card',
+      title: sw ? 'Kiti cha Kitambulisho cha Mwanafunzi' : 'Student ID Card',
       subtitle: '${learner.name} · ISO ID-1 Vector PDF',
       onShare: () async {
         await ShulePdfService.shareDocument(
@@ -153,7 +173,9 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
           build: builder,
         );
         if (!mounted) return;
-        setState(() => _statusNote = 'Shared / saved ${learner.name}\'s Student ID PDF.');
+        setState(() => _statusNote = sw
+            ? 'Imeshirikiwa / kuhifadhiwa PDF ya kitambulisho cha ${learner.name}.'
+            : 'Shared / saved ${learner.name}\'s Student ID PDF.');
       },
       onPrint: () async {
         final ok = await ShulePdfService.printDocument(
@@ -163,14 +185,19 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
         if (!mounted) return;
         setState(
           () => _statusNote = ok
-              ? 'Opened print dialog for ${learner.name}\'s Student ID.'
-              : 'Student ID PDF ready on Android print devices.',
+              ? (sw
+                  ? 'Dirisha la kuchapisha limefunguliwa kwa kitambulisho cha ${learner.name}.'
+                  : 'Opened print dialog for ${learner.name}\'s Student ID.')
+              : (sw
+                  ? 'PDF ya kitambulisho iko tayari kwenye vifaa vya kuchapisha vya Android.'
+                  : 'Student ID PDF ready on Android print devices.'),
         );
       },
     );
   }
 
   Future<void> _openPaymentDialog(Learner learner) async {
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     final amountCtrl = TextEditingController(
       text: ((learner.balance ?? 0) > 0 ? (learner.balance ?? 0).round() : 100000).toString(),
     );
@@ -181,41 +208,52 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('Record payment · ${learner.name}'),
+          title: Text(sw ? 'Rekodi malipo · ${learner.name}' : 'Record payment · ${learner.name}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Amount (TZS)',
-                  prefixIcon: Icon(Icons.payments_outlined),
+                decoration: InputDecoration(
+                  labelText: sw ? 'Kiasi (TZS)' : 'Amount (TZS)',
+                  prefixIcon: const Icon(Icons.payments_outlined),
                 ),
               ),
               const SizedBox(height: Space.md),
               DropdownButtonFormField<String>(
                 value: method,
-                decoration: const InputDecoration(labelText: 'Payment method'),
+                decoration: InputDecoration(labelText: sw ? 'Njia ya Malipo' : 'Payment method'),
                 items: const ['ClickPesa', 'M-Pesa', 'CRDB Bank', 'NMB Bank', 'Airtel Money', 'Cash']
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                    .map((m) => DropdownMenuItem(value: m, child: Text(sw && m == 'Cash' ? 'Taslimu' : m)))
                     .toList(),
                 onChanged: (v) => setDialogState(() => method = v ?? method),
               ),
               const SizedBox(height: Space.md),
               DropdownButtonFormField<String>(
                 value: feeType,
-                decoration: const InputDecoration(labelText: 'Fee category'),
+                decoration: InputDecoration(labelText: sw ? 'Aina ya Ada' : 'Fee category'),
                 items: const ['Tuition', 'Boarding & Tuition', 'Exam Fees', 'Transport']
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .map((t) => DropdownMenuItem(
+                          value: t,
+                          child: Text(sw
+                              ? switch (t) {
+                                  'Tuition' => 'Ada ya Masomo',
+                                  'Boarding & Tuition' => 'Bweni na Masomo',
+                                  'Exam Fees' => 'Ada za Mtihani',
+                                  'Transport' => 'Usafiri',
+                                  _ => t,
+                                }
+                              : t),
+                        ))
                     .toList(),
                 onChanged: (v) => setDialogState(() => feeType = v ?? feeType),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save payment')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(sw ? 'Ghairi' : 'Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(sw ? 'Hifadhi Malipo' : 'Save payment')),
           ],
         ),
       ),
@@ -231,16 +269,21 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
       paymentMethod: method,
     );
     await ShuleNotificationService.sendAlert(
-      title: 'Fee payment recorded',
-      body: '${formatTzs(amount)} received for ${learner.name} via $method (${tx.controlNumber}).',
+      title: sw ? 'Malipo ya ada yameandikwa' : 'Fee payment recorded',
+      body: sw
+          ? '${formatTzs(amount)} yamepokelewa kwa ${learner.name} kupitia $method (${tx.controlNumber}).'
+          : '${formatTzs(amount)} received for ${learner.name} via $method (${tx.controlNumber}).',
     );
     if (!mounted) return;
-    setState(() => _statusNote = 'Recorded ${formatTzs(amount)} via $method · Ref ${tx.controlNumber}.');
+    setState(() => _statusNote = sw
+        ? 'Imeandikwa ${formatTzs(amount)} kupitia $method · Rejea ${tx.controlNumber}.'
+        : 'Recorded ${formatTzs(amount)} via $method · Ref ${tx.controlNumber}.');
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = ShuleTokens.of(context);
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
     return ListenableBuilder(
       listenable: widget.workspace,
       builder: (context, _) {
@@ -309,7 +352,9 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${learner.id} · ${learner.className} · ${learner.type} · ${extra.conductPoints} PTS',
+                              sw
+                                  ? '${learner.id} · ${learner.className} · ${learner.type} · ${extra.conductPoints} pointi'
+                                  : '${learner.id} · ${learner.className} · ${learner.type} · ${extra.conductPoints} PTS',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 6),
@@ -347,7 +392,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                     const SizedBox(height: Space.md),
                     Notice(
                       tone: NoticeTone.info,
-                      title: '${staff.label} restricted view',
+                      title: sw ? '${staff.label} — mtazamo mdhabiti' : '${staff.label} restricted view',
                       body: access.summary,
                     ),
                   ],
@@ -359,12 +404,12 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       OutlinedButton.icon(
                         onPressed: () => _pickPhoto(learner, fromCamera: false),
                         icon: const Icon(Icons.photo_library_outlined, size: 18),
-                        label: const Text('Gallery photo'),
+                        label: Text(sw ? 'Picha ya Ghala' : 'Gallery photo'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _pickPhoto(learner, fromCamera: true),
                         icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                        label: const Text('Take photo'),
+                        label: Text(sw ? 'Piga Picha' : 'Take photo'),
                       ),
                     ],
                   ),
@@ -372,7 +417,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                     const SizedBox(height: Space.md),
                     Notice(
                       tone: NoticeTone.done,
-                      title: 'Updated',
+                      title: sw ? 'Imesasishwa' : 'Updated',
                       body: _statusNote!,
                     ),
                   ],
@@ -380,7 +425,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       access.canPrintFeeDocs ||
                       access.canPrintIdCards) ...[
                     const SizedBox(height: Space.lg),
-                    const SectionHead(title: 'Print official documents', trailing: 'PDF'),
+                    SectionHead(title: sw ? 'Chapisha vyeti rasmi' : 'Print official documents', trailing: 'PDF'),
                     const SizedBox(height: Space.sm),
                     Wrap(
                       spacing: Space.sm,
@@ -390,19 +435,19 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                           FilledButton.icon(
                             onPressed: () => _printReportCard(learner),
                             icon: const Icon(Icons.print_rounded, size: 18),
-                            label: const Text('Report card'),
+                            label: Text(sw ? 'Kitabu cha Matokeo' : 'Report card'),
                           ),
                         if (access.canPrintFeeDocs)
                           OutlinedButton.icon(
                             onPressed: () => _printFeeStatement(learner),
                             icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                            label: const Text('Fee statement'),
+                            label: Text(sw ? 'Taarifa ya ada' : 'Fee statement'),
                           ),
                         if (access.canPrintIdCards)
                           OutlinedButton.icon(
                             onPressed: () => _printIdCard(learner),
                             icon: const Icon(Icons.badge_outlined, size: 18),
-                            label: const Text('Student ID'),
+                            label: Text(sw ? 'Kitambulisho cha Mwanafunzi' : 'Student ID'),
                           ),
                       ],
                     ),
@@ -415,14 +460,21 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Today\'s attendance', style: Theme.of(context).textTheme.titleMedium),
+                          Text(sw ? 'Mahudhurio ya Leo' : 'Today\'s attendance', style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: Space.sm),
                           Wrap(
                             spacing: Space.sm,
                             children: [
                               for (final status in const ['Present', 'Late', 'Absent'])
                                 ChoicePill(
-                                  label: status,
+                                  label: sw
+                                      ? switch (status) {
+                                          'Present' => 'Yupo',
+                                          'Late' => 'Amchelewa',
+                                          'Absent' => 'Hayupo',
+                                          _ => status,
+                                        }
+                                      : status,
                                   compact: true,
                                   selected: attendance == status,
                                   onSelected: () => widget.workspace.setAttendance(learner.id, status),
@@ -442,23 +494,25 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                           Row(
                             children: [
                               Expanded(
-                                child: Text('Fee account', style: Theme.of(context).textTheme.titleMedium),
+                                child: Text(sw ? 'Akaunti ya Ada' : 'Fee account', style: Theme.of(context).textTheme.titleMedium),
                               ),
                               TextButton.icon(
                                 onPressed: () => _openPaymentDialog(learner),
                                 icon: const Icon(Icons.add_card_rounded, size: 18),
-                                label: const Text('Record payment'),
+                                label: Text(sw ? 'Rekodi Malipo' : 'Record payment'),
                               ),
                             ],
                           ),
                           const SizedBox(height: Space.xs),
-                          FactRow(label: 'Annual fee', value: formatTzs(annual)),
+                          FactRow(label: sw ? 'Ada ya Mwaka' : 'Annual fee', value: formatTzs(annual)),
                           if (extra.arrears > 0)
-                            FactRow(label: 'Prior arrears', value: formatTzs(extra.arrears)),
-                          FactRow(label: 'Paid to date', value: formatTzs(paid)),
+                            FactRow(label: sw ? 'Deni la Awali' : 'Prior arrears', value: formatTzs(extra.arrears)),
+                          FactRow(label: sw ? 'Kilicholipwa' : 'Paid to date', value: formatTzs(paid)),
                           FactRow(
-                            label: 'Balance due',
-                            value: (learner.balance ?? 0) == 0 ? 'Cleared' : formatTzs(learner.balance),
+                            label: sw ? 'Salio la Kulipwa' : 'Balance due',
+                            value: (learner.balance ?? 0) == 0
+                                ? (sw ? 'Wamelipa' : 'Cleared')
+                                : formatTzs(learner.balance),
                           ),
                         ],
                       ),
@@ -470,11 +524,13 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Recent canteen card activity', style: Theme.of(context).textTheme.titleMedium),
+                          Text(sw ? 'Shughuli za Kadi ya Canteen Hivi Karibuni' : 'Recent canteen card activity', style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: Space.xs),
                           if (canteenOrders.isEmpty)
                             Text(
-                              'No recent canteen purchases on this student card.',
+                              sw
+                                  ? 'Hakununuzi za hivi karibuni za kadi hii ya mwanafunzi.'
+                                  : 'No recent canteen purchases on this student card.',
                               style: Theme.of(context).textTheme.bodySmall,
                             )
                           else
@@ -489,18 +545,18 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Guardian & campus', style: Theme.of(context).textTheme.titleMedium),
+                        Text(sw ? 'Mlezi na Shule' : 'Guardian & campus', style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: Space.xs),
-                        FactRow(label: 'Guardian', value: learner.guardianName),
-                        FactRow(label: 'Phone', value: learner.guardianPhone),
+                        FactRow(label: sw ? 'Mlezi' : 'Guardian', value: learner.guardianName),
+                        FactRow(label: sw ? 'Simu' : 'Phone', value: learner.guardianPhone),
                         if (access.canViewAcademics || access.canViewFinance)
-                          FactRow(label: 'Email', value: learner.guardianEmail),
+                          FactRow(label: sw ? 'Barua pepe' : 'Email', value: learner.guardianEmail),
                         if (extra.hostel.isNotEmpty &&
                             (access.canViewHostels || access.canViewAcademics))
-                          FactRow(label: 'Hostel wing', value: extra.hostel),
+                          FactRow(label: sw ? 'Bweni' : 'Hostel wing', value: extra.hostel),
                         if (extra.route.isNotEmpty &&
                             (access.canViewTransport || access.canViewAcademics))
-                          FactRow(label: 'Bus route', value: extra.route),
+                          FactRow(label: sw ? 'Njia ya Basi' : 'Bus route', value: extra.route),
                       ],
                     ),
                   ),
@@ -515,12 +571,12 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'NECTA O-Level subjects',
+                                  sw ? 'Masomo ya O-Level ya NECTA' : 'NECTA O-Level subjects',
                                   style: Theme.of(context).textTheme.titleMedium,
                                 ),
                               ),
                               StatusPill(
-                                label: '${result.average.toStringAsFixed(1)}% · ${result.points} pts',
+                                label: sw ? '${result.average.toStringAsFixed(1)}% · ${result.points} pointi' : '${result.average.toStringAsFixed(1)}% · ${result.points} pts',
                                 background: tokens.blueWash,
                                 foreground: tokens.blueInk,
                               ),
@@ -582,12 +638,14 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      '4-Dept Auto Clearance',
+                                      sw ? 'Utoaji wa Idara 4 Kiotomatiki' : '4-Dept Auto Clearance',
                                       style: Theme.of(context).textTheme.titleMedium,
                                     ),
                                   ),
                                   StatusPill(
-                                    label: clearance.allCleared ? 'CLEARED' : 'PENDING',
+                                    label: clearance.allCleared
+                                        ? (sw ? 'ZIMEFANIKIWA' : 'CLEARED')
+                                        : (sw ? 'ZINASUBIRI' : 'PENDING'),
                                     background: (clearance.allCleared ? tokens.success : tokens.warning)
                                         .withValues(alpha: 0.16),
                                     foreground: clearance.allCleared ? tokens.success : tokens.warning,
@@ -596,34 +654,40 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                               ),
                               const SizedBox(height: Space.xs),
                               FactRow(
-                                label: '1. Bursar / Fees',
+                                label: sw ? '1. Mhasibu / Ada' : '1. Bursar / Fees',
                                 value: clearance.feesCleared
-                                    ? 'Cleared'
+                                    ? (sw ? 'Zimekwamilika' : 'Cleared')
                                     : (access.canViewFinance
-                                        ? 'Pending (${formatTzs(clearance.feeBalance)})'
-                                        : 'Pending review'),
+                                        ? (sw
+                                            ? 'Inasubiri (${formatTzs(clearance.feeBalance)})'
+                                            : 'Pending (${formatTzs(clearance.feeBalance)})')
+                                        : (sw ? 'Inasubiri kuchunguzwa' : 'Pending review')),
                               ),
                               FactRow(
-                                label: '2. Library (TIE Books)',
+                                label: sw ? '2. Maktaba (Vitabu vya TIE)' : '2. Library (TIE Books)',
                                 value: clearance.libraryCleared
-                                    ? 'Cleared'
-                                    : '${clearance.unreturnedBookCount} unreturned',
+                                    ? (sw ? 'Zimekwamilika' : 'Cleared')
+                                    : (sw
+                                        ? '${clearance.unreturnedBookCount} hazijarudishwa'
+                                        : '${clearance.unreturnedBookCount} unreturned'),
                               ),
                               FactRow(
-                                label: '3. Gate Pass / Campus',
-                                value: clearance.gateCleared ? 'Cleared' : 'Out on Exeat',
+                                label: sw ? '3. Kibali cha Geti / Shule' : '3. Gate Pass / Campus',
+                                value: clearance.gateCleared
+                                    ? (sw ? 'Zimekwamilika' : 'Cleared')
+                                    : (sw ? 'Nje kwa Exeat' : 'Out on Exeat'),
                               ),
                               FactRow(
-                                label: '4. Conduct Score',
-                                value: '${clearance.conductPoints}/100 (${clearance.conductCleared ? 'Cleared' : 'Review'})',
+                                label: sw ? '4. Pointi za Tabia' : '4. Conduct Score',
+                                value: '${clearance.conductPoints}/100 (${clearance.conductCleared ? (sw ? 'Zimekwamilika' : 'Cleared') : (sw ? 'Zinahitaji Kuchunguzwa' : 'Review')})',
                               ),
                               if (access.canPrintReportCards || access.canPrintFeeDocs) ...[
                                 const SizedBox(height: Space.sm),
                                 OutlinedButton.icon(
                                   onPressed: () => showShulePdfActionSheet(
                                     context: context,
-                                    title: 'Student Clearance Certificate',
-                                    subtitle: '${learner.name} · 4-Department Clearance Form',
+                                    title: sw ? 'Cheti cha Kufunga Akaunti ya Mwanafunzi' : 'Student Clearance Certificate',
+                                    subtitle: sw ? '${learner.name} · Fomu ya Idara 4' : '${learner.name} · 4-Department Clearance Form',
                                     onShare: () => ShulePdfService.shareDocument(
                                       name: 'Clearance_${learner.id}.pdf',
                                       build: () => ShulePdfService.buildClearanceCertificatePdf(
@@ -640,7 +704,7 @@ class _LearnerDetailSheetState extends State<_LearnerDetailSheet> {
                                     ),
                                   ),
                                   icon: const Icon(Icons.verified_outlined, size: 18),
-                                  label: const Text('Share / Print Clearance PDF'),
+                                  label: Text(sw ? 'Shiriki / Chapisha PDF ya Utoaji' : 'Share / Print Clearance PDF'),
                                 ),
                               ],
                             ],

@@ -49,9 +49,11 @@ import { useFirestore, useCollection, useMemoFirebase } from "@/firebase"
 import { collection, query, doc, serverTimestamp, addDoc } from "firebase/firestore"
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates"
 import { triggerN8nWebhook } from "@/lib/n8n"
+import { useT } from "@/lib/i18n/locale-context"
 
 export default function TransportPage() {
   const { toast } = useToast()
+  const t = useT()
   const db = useFirestore()
   const [searchTerm, setSearchTerm] = useState("")
   const [isDispatching, setIsDispatching] = useState(false)
@@ -75,10 +77,10 @@ export default function TransportPage() {
     })
     setIsDispatching(false)
     toast({
-      title: "Route dispatched",
+      title: t("Njia imetumwa", "Route dispatched"),
       description: forwarded
-        ? `${routeName} forwarded to the automation webhook.`
-        : `${routeName} marked dispatched. Automation is off, so no alert was sent.`,
+        ? t(`${routeName} imetumwa kwenye webhook ya otomatiki.`, `${routeName} forwarded to the automation webhook.`)
+        : t(`${routeName} imewekwa kuwa imetumwa. Otomatiki imezimwa, hivyo hakujatumwa tahadhari.`, `${routeName} marked dispatched. Automation is off, so no alert was sent.`),
     })
   }
 
@@ -95,7 +97,7 @@ export default function TransportPage() {
     }
     addDocumentNonBlocking(collection(db, "schools", "school-001", "routes"), newRoute)
     setIsAddingRoute(false)
-    toast({ title: "Route added", description: `${newRoute.name} is now on the fleet list.` })
+    toast({ title: t("Njia imeongezwa", "Route added"), description: t(`${newRoute.name} sasa iko kwenye orodha ya magari.`, `${newRoute.name} is now on the fleet list.`) })
   }
 
   return (
@@ -103,43 +105,43 @@ export default function TransportPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
         <div className="space-y-1">
           <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary px-3 py-0.5 text-[11px] font-semibold rounded-full">
-            School transport · 2026
+            {t("Usafiri wa shule · 2026", "School transport · 2026")}
           </Badge>
-          <h1 className="text-xl sm:text-2xl font-semibold text-primary">Transport</h1>
-          <p className="text-muted-foreground text-[13px] font-bold leading-none">Management of Day Student transit and fleet safety.</p>
+          <h1 className="text-xl sm:text-2xl font-semibold text-primary">{t("Usafiri", "Transport")}</h1>
+          <p className="text-muted-foreground text-[13px] font-bold leading-none">{t("Usimamizi wa usafiri wa wanafunzi wa mchana na usalama wa magari.", "Management of Day Student transit and fleet safety.")}</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
           <Dialog open={isAddingRoute} onOpenChange={setIsAddingRoute}>
             <DialogTrigger asChild>
               <Button className="flex-1 sm:flex-none rounded-full h-11 px-8 colorful-gradient shadow-lg font-semibold text-[13px] group">
-                <Plus className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" /> Register Route
+                <Plus className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" /> {t("Sajili Njia", "Register Route")}
               </Button>
             </DialogTrigger>
             <DialogContent className="rounded-[2.5rem] p-0 overflow-hidden max-w-md border-none shadow-2xl">
               <DialogHeader className="bg-primary/5 p-8 border-b text-center">
-                <DialogTitle className="text-xl font-semibold text-primary">New route</DialogTitle>
-                <DialogDescription className="text-[13px] font-bold">Register a new transit path and driver.</DialogDescription>
+                <DialogTitle className="text-xl font-semibold text-primary">{t("Njia mpya", "New route")}</DialogTitle>
+                <DialogDescription className="text-[13px] font-bold">{t("Sajili njia mpya ya usafiri na dereva.", "Register a new transit path and driver.")}</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAddRoute} className="p-8 space-y-6">
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Route Name (Area)</Label>
-                  <Input name="name" placeholder="e.g. Mbezi - Tegeta" required className="h-12 rounded-xl bg-muted/20 border-none font-bold px-5" />
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Jina la Njia (Eneo)", "Route Name (Area)")}</Label>
+                  <Input name="name" placeholder={t("mf. Mbezi - Tegeta", "e.g. Mbezi - Tegeta")} required className="h-12 rounded-xl bg-muted/20 border-none font-bold px-5" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Lead Driver</Label>
+                    <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Dereva Mkuu", "Lead Driver")}</Label>
                     <Input name="driver" placeholder="Full Name" required className="h-12 rounded-xl bg-muted/20 border-none font-bold px-5" />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Driver Phone</Label>
+                    <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Simu ya Dereva", "Driver Phone")}</Label>
                     <Input name="phone" placeholder="07XX XXX XXX" required className="h-12 rounded-xl bg-muted/20 border-none font-bold px-5" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">Vehicle Registration</Label>
+                  <Label className="text-[12px] font-semibold text-muted-foreground ml-1">{t("Usajili wa Gari", "Vehicle Registration")}</Label>
                   <Input name="vehicle" placeholder="e.g. T 442 ABC" required className="h-12 rounded-xl bg-muted/20 border-none font-mono font-semibold px-5" />
                 </div>
-                <Button type="submit" className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-2xl">Save route</Button>
+                <Button type="submit" className="w-full h-14 rounded-2xl colorful-gradient font-semibold text-xs shadow-2xl">{t("Hifadhi njia", "Save route")}</Button>
               </form>
             </DialogContent>
           </Dialog>
@@ -148,29 +150,29 @@ export default function TransportPage() {
 
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 px-1">
         {[
-          { label: "Routes with vehicles", value: routes.filter((r: any) => r.status === "Active" && r.vehicle).length, sub: "Active routes with a vehicle recorded", icon: Bus, tone: "primary" as const },
-          { label: "Active Routes", value: routes.filter((r: any) => r.status === "Active").length, sub: "Marked active", icon: Navigation, tone: "accent" as const },
-          { label: "Vehicles listed", value: new Set(routes.map((r: any) => String(r.vehicle ?? "").trim()).filter(Boolean)).size, sub: "Distinct registrations on routes", icon: Bus, tone: "emerald" as const },
-          { label: "Route passengers", value: fleetPayload, sub: "Total recorded on routes", icon: Users, tone: "amber" as const },
+          { label: t("Njia zenye magari", "Routes with vehicles"), value: routes.filter((r: any) => r.status === "Active" && r.vehicle).length, sub: t("Njia hai zenye gari lililorekodiwa", "Active routes with a vehicle recorded"), icon: Bus, tone: "primary" as const },
+          { label: t("Njia Hai", "Active Routes"), value: routes.filter((r: any) => r.status === "Active").length, sub: t("Zimewekwa kuwa hai", "Marked active"), icon: Navigation, tone: "accent" as const },
+          { label: t("Magari yaliyosajiliwa", "Vehicles listed"), value: new Set(routes.map((r: any) => String(r.vehicle ?? "").trim()).filter(Boolean)).size, sub: t("Usajili tofauti kwenye njia", "Distinct registrations on routes"), icon: Bus, tone: "emerald" as const },
+          { label: t("Abiria wa Njia", "Route passengers"), value: fleetPayload, sub: t("Jumla iliyorekodiwa kwenye njia", "Total recorded on routes"), icon: Users, tone: "amber" as const },
         ].map((stat, i) => (
           <StatCard key={stat.label} index={i} {...stat} />
         ))}
       </div>
 
-      <ChartPanel title="Seat load per route" hint="Learners assigned against the seats available" className="mx-1" data-reveal>
+      <ChartPanel title={t("Mzigo wa viti kwa kila njia", "Seat load per route")} hint={t("Wanafunzi waliopangwa dhidi ya viti vilivyopo", "Learners assigned against the seats available")} className="mx-1" data-reveal>
         <FleetLoad routes={routes ?? []} />
       </ChartPanel>
 
       <Card className="border-none shadow-xl overflow-hidden bg-card/60 rounded-[2.5rem] mx-1">
         <CardHeader className="bg-muted/30 p-6 sm:p-8 border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
           <div className="space-y-1">
-            <CardTitle className="text-lg font-semibold">Institutional Routes</CardTitle>
-            <CardDescription className="text-[12px] font-bold text-primary/60">Fleet dispatch & batch parent notifications</CardDescription>
+            <CardTitle className="text-lg font-semibold">{t("Njia za Taasisi", "Institutional Routes")}</CardTitle>
+            <CardDescription className="text-[12px] font-bold text-primary/60">{t("Utumaji wa magari na taarifa za wazazi kwa pamoja", "Fleet dispatch & batch parent notifications")}</CardDescription>
           </div>
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search route..."
+              placeholder={t("Tafuta njia...", "Search route...")}
               className="pl-10 h-10 rounded-full border-none bg-white shadow-inner font-bold text-xs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -181,17 +183,17 @@ export default function TransportPage() {
           {isLoading ? (
             <div className="p-20 text-center flex flex-col items-center gap-4">
               <Loader2 className="animate-spin h-10 w-10 text-primary" />
-              <p className="text-[13px] font-semibold text-muted-foreground">Loading routes…</p>
+              <p className="text-[13px] font-semibold text-muted-foreground">{t("Inapakia njia…", "Loading routes…")}</p>
             </div>
           ) : (
             <Table className="min-w-[800px]">
               <TableHeader className="bg-muted/10">
                 <TableRow className="border-none h-14">
-                  <TableHead className="pl-8 text-[12px] font-semibold">Route</TableHead>
-                  <TableHead className="text-[12px] font-semibold">Lead Personnel</TableHead>
-                  <TableHead className="text-[12px] font-semibold">Day Learners</TableHead>
-                  <TableHead className="text-[12px] font-semibold text-center">Status</TableHead>
-                  <TableHead className="text-right pr-8 text-[12px] font-semibold">Action</TableHead>
+                  <TableHead className="pl-8 text-[12px] font-semibold">{t("Njia", "Route")}</TableHead>
+                  <TableHead className="text-[12px] font-semibold">{t("Watumishi Wakuu", "Lead Personnel")}</TableHead>
+                  <TableHead className="text-[12px] font-semibold">{t("Wanafunzi wa Mchana", "Day Learners")}</TableHead>
+                  <TableHead className="text-[12px] font-semibold text-center">{t("Hali", "Status")}</TableHead>
+                  <TableHead className="text-right pr-8 text-[12px] font-semibold">{t("Kitendo", "Action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="sd-stagger-rows">
@@ -214,15 +216,15 @@ export default function TransportPage() {
                     </TableCell>
                     <TableCell>
                       <div className="min-w-28 space-y-2">
-                        <p className="text-[13px] font-semibold"><AnimatedNumber value={route.students || 0} /> / <AnimatedNumber value={route.capacity || 0} /> seats</p>
-                        <Progress value={route.capacity ? ((route.students || 0) / route.capacity) * 100 : 0} aria-label={`${route.name} occupancy`} className="h-1.5 bg-muted/40" indicatorClassName="bg-primary" />
+                        <p className="text-[13px] font-semibold"><AnimatedNumber value={route.students || 0} /> / <AnimatedNumber value={route.capacity || 0} /> {t("viti", "seats")}</p>
+                        <Progress value={route.capacity ? ((route.students || 0) / route.capacity) * 100 : 0} aria-label={`${route.name} ${t("ujazo", "occupancy")}`} className="h-1.5 bg-muted/40" indicatorClassName="bg-primary" />
                       </div>
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge className={cn(
                         "text-[11px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full border-none",
                         route.status === "Active" ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"
-                      )}>{route.status}</Badge>
+                      )}>{route.status === "Active" ? t("Hai", "Active") : route.status === "Standby" ? t("Tayari", "Standby") : route.status}</Badge>
                     </TableCell>
                     <TableCell className="text-right pr-8">
                       <div className="flex justify-end gap-2">
@@ -232,9 +234,9 @@ export default function TransportPage() {
                           className="h-9 px-4 rounded-full font-semibold text-[12px] bg-primary hover:bg-primary/90 text-white shadow-md"
                         >
                           {isDispatching ? <Loader2 className="h-3 w-3 animate-spin mr-2" /> : <Navigation className="h-3 w-3 mr-2" />}
-                          Batch Alert
+                          {t("Tahadhari ya Pamoja", "Batch Alert")}
                         </Button>
-                        <Button variant="ghost" className="h-9 px-4 rounded-full font-semibold text-[12px] text-primary hover:bg-primary/5">Details</Button>
+                        <Button variant="ghost" className="h-9 px-4 rounded-full font-semibold text-[12px] text-primary hover:bg-primary/5">{t("Maelezo", "Details")}</Button>
                       </div>
                     </TableCell>
                   </TableRow>

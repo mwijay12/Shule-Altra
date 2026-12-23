@@ -59,6 +59,8 @@ jobs:
         run: npm run demo:smoke:integrity
       - name: O-level consistency
         run: npm run demo:smoke:olevel
+      - name: School level adaptation (Chekechea/Primary/O/A)
+        run: npm run demo:smoke:levels
       - name: Frame budget (animation must be visible)
         run: npm run demo:smoke:perf
       - name: Motion spec (tokens, GPU-only, chart choreography)
@@ -87,6 +89,10 @@ jobs:
         run: npm run demo:smoke:audit
       - name: Trust surface (legal, brand, international)
         run: npm run demo:smoke:trust
+      - name: SMS channel (providers, quotas, audiences)
+        run: npm run demo:sms
+      - name: SMS room UI (preview, confirm, dry-run honesty)
+        run: npm run demo:smoke:sms-room
       - name: Firestore seed (dry run)
         run: npm run firebase:seed -- --dry-run
 

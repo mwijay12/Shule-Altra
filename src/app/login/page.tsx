@@ -21,6 +21,7 @@ import { signInWithGoogle, googleSignInError } from "@/hooks/use-auth"
 import { BrandMark } from "@/components/brand/logo"
 import GradientASCII from "@/components/GradientASCII"
 import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo/account"
+import { DashboardLocaleProvider, useT } from "@/lib/i18n/locale-context"
 
 /**
  * `/login` reads `?demo=1`, which opts the route into client-side rendering.
@@ -31,6 +32,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo/account"
  */
 function LoginForm() {
   const auth = useFirebaseId()
+  const t = useT()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -72,7 +74,7 @@ function LoginForm() {
     signInWithEmailAndPassword(auth, DEMO_EMAIL, DEMO_PASSWORD)
       .then(() => router.replace("/dashboard"))
       .catch(() => {
-        setError("The demo account did not open. Fill the credential in by hand.")
+        setError(t("Akaunti ya majaribio haikufunguka. Jaza vitambulisho mkono.", "The demo account did not open. Fill the credential in by hand."))
         setLoading(false)
       })
   }, [autoDemo, auth, router])
@@ -85,7 +87,7 @@ function LoginForm() {
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password)
     } catch {
-      setError("Vitambulisho siyo sahihi. Hakiki Email na Password.")
+      setError(t("Vitambulisho siyo sahihi. Hakiki barua pepe nenosiri.", "Those credentials are not correct. Check your email and password."))
       setLoading(false)
     }
   }
@@ -130,12 +132,12 @@ function LoginForm() {
           <BrandMark size={42} radius={14} />
           <div className="leading-none">
             <p className="font-headline text-[18px] font-bold tracking-[-0.02em] text-white">Shule Altra</p>
-            <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">School operations platform</p>
+            <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">{t("Jukwaa la uendeshaji wa shule", "School operations platform")}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/65 backdrop-blur-sm sm:px-3.5">
+        <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/65 sm:px-3.5">
           <ShieldCheck className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-          <span>Secure staff access</span>
+          <span>{t("Ufikiaji salama wa wafanyakazi", "Secure staff access")}</span>
         </div>
       </header>
 
@@ -143,22 +145,22 @@ function LoginForm() {
         <section className="hidden max-w-[620px] lg:block">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-200">
             <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_14px_rgba(125,211,252,0.9)]" />
-            Tanzania · school operations
+            {t("Tanzania · uendeshaji wa shule", "Tanzania · school operations")}
           </div>
           <h1 className="max-w-[600px] font-headline text-[clamp(3rem,5.5vw,5.4rem)] font-bold leading-[0.98] tracking-[-0.065em] text-white">
-            One clear place for <span className="bg-gradient-to-r from-sky-200 via-white to-indigo-200 bg-clip-text text-transparent">every school day.</span>
+            {t("Mahali pamoja pa wazi kwa ", "One clear place for ")}<span className="bg-gradient-to-r from-sky-200 via-white to-indigo-200 bg-clip-text text-transparent">{t("kila siku ya shule.", "every school day.")}</span>
           </h1>
           <p className="mt-6 max-w-[500px] text-[16px] leading-7 text-slate-300/75">
-            Sign in to keep attendance, fees, results and the documents your school signs moving from one calm workspace.
+            {t("Ingia ili kudumisha mahudhurio, ada, matokeo na nyaraka za shule yako zikitoka kwenye eneo kazi tulivu moja.", "Sign in to keep attendance, fees, results and the documents your school signs moving from one calm workspace.")}
           </p>
 
           <div className="mt-9 grid max-w-[560px] gap-3 sm:grid-cols-3">
             {[
-              ["Attendance", "Close the register without chasing paper."],
-              ["Finance", "Reconcile every payment with confidence."],
-              ["NECTA ready", "Turn marks into clear reports and insight."],
+              [t("Mahudhurio", "Attendance"), t("Funga sajili bila kufuatilia karatasi.", "Close the register without chasing paper.")],
+              [t("Fedha", "Finance"), t("Linganisha kila malipo kwa uhakika.", "Reconcile every payment with confidence.")],
+              [t("Tayari kwa NECTA", "NECTA ready"), t("Geuza alama kuwa ripoti wazi na ufahamu.", "Turn marks into clear reports and insight.")],
             ].map(([title, copy]) => (
-              <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm">
+              <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
                 <div className="mb-4 grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-sky-200">
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
@@ -174,27 +176,27 @@ function LoginForm() {
               <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-[#0b1020] bg-violet-300/80 text-[10px] font-bold text-[#171127]">AC</span>
               <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-[#0b1020] bg-emerald-300/80 text-[10px] font-bold text-[#10231e]">FM</span>
             </span>
-            <span>Built for administrators, academic teams and finance offices.</span>
+            <span>{t("Imejengwa kwa wasimamizi, timu za taaluma na ofisi za fedha.", "Built for administrators, academic teams and finance offices.")}</span>
           </div>
         </section>
 
         <section className="w-full max-w-md justify-self-center lg:justify-self-end">
-          <div className="rounded-[30px] border border-white/[0.13] bg-[#111827]/[0.84] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.38)] backdrop-blur-2xl sm:p-7">
+          <div className="rounded-[30px] border border-white/[0.13] bg-[#111827]/[0.92] p-5 shadow-[0_24px_90px_rgba(0,0,0,0.38)] sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="mb-5 grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.08] ring-1 ring-white/10">
                   <BrandMark size={32} radius={10} />
                 </div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">Staff portal</p>
-                <h2 className="mt-2 font-headline text-[30px] font-bold tracking-[-0.04em] text-white">Welcome back.</h2>
-                <p className="mt-2 text-[13px] leading-5 text-slate-400">Use your verified school account to continue.</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">{t("Dirisha la wafanyakazi", "Staff portal")}</p>
+                <h2 className="mt-2 font-headline text-[30px] font-bold tracking-[-0.04em] text-white">{t("Karibu tena.", "Welcome back.")}</h2>
+                <p className="mt-2 text-[13px] leading-5 text-slate-400">{t("Tumia akaunti yako iliyothibitishwa ya shule kuendelea.", "Use your verified school account to continue.")}</p>
               </div>
               <ArrowUpRight className="mt-1 h-5 w-5 text-white/20" aria-hidden="true" />
             </div>
 
             <form onSubmit={handleLogin} className="mt-7 space-y-4">
               <div>
-                <label htmlFor="email" className="text-[11px] font-semibold text-slate-300">Official school email</label>
+                <label htmlFor="email" className="text-[11px] font-semibold text-slate-300">{t("Barua pepe rasmi ya shule", "Official school email")}</label>
                 <div className="relative mt-2">
                   <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
@@ -211,14 +213,14 @@ function LoginForm() {
               </div>
 
               <div>
-                <label htmlFor="password" className="text-[11px] font-semibold text-slate-300">Password</label>
+                <label htmlFor="password" className="text-[11px] font-semibold text-slate-300">{t("Nenosiri", "Password")}</label>
                 <div className="relative mt-2">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    placeholder={demoRequested ? "Demo password" : "Enter your password"}
+                    placeholder={demoRequested ? t("Nenosiri la majaribio", "Demo password") : t("Weka nenosiri lako", "Enter your password")}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -227,7 +229,7 @@ function LoginForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("Ficha nenosiri", "Hide password") : t("Onyesha nenosiri", "Show password")}
                     className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-white/10 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/60"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -245,7 +247,7 @@ function LoginForm() {
               {demoRequested && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-sky-300/15 bg-sky-300/[0.06] px-3.5 py-3 text-[11px] leading-5 text-sky-100/70">
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
-                  <span>Demo access loaded. You are entering an invented Shule Altra workspace.</span>
+                  <span>{t("Ufikiaji wa majaribio umepakia. Unaingia kwenye eneo kazi la Shule Altra lililotengenezwa.", "Demo access loaded. You are entering an invented Shule Altra workspace.")}</span>
                 </div>
               )}
 
@@ -254,12 +256,12 @@ function LoginForm() {
                 disabled={loading || googleLoading}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 text-[13px] font-bold text-[#0b1020] shadow-[0_10px_30px_rgba(255,255,255,0.12)] transition hover:bg-sky-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><span>Sign in to workspace</span><ChevronRight className="h-4 w-4" /></>}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><span>{t("Ingia kwenye eneo kazi", "Sign in to workspace")}</span><ChevronRight className="h-4 w-4" /></>}
               </button>
 
               <div className="flex items-center gap-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/25">
                 <span className="h-px flex-1 bg-white/10" />
-                <span>Or continue with</span>
+                <span>{t("Au endelea na", "Or continue with")}</span>
                 <span className="h-px flex-1 bg-white/10" />
               </div>
 
@@ -279,7 +281,7 @@ function LoginForm() {
                       <path fill="#FBBC05" d="M5.3 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4V9.4L1.5 6.5l-.1.1C.5 8.2 0 10 0 12s.5 3.8 1.4 5.4l3.9-3z" />
                       <path fill="#EA4335" d="M12 4.7c2.2 0 3.7.9 4.5 1.7l3.3-3.2C17.9 1.2 15.2 0 12 0 7.4 0 3.4 2.7 1.4 6.6l3.9 3C6.2 6.8 8.9 4.7 12 4.7z" />
                     </svg>
-                    <span>Continue with Google</span>
+                    <span>{t("Endelea na Google", "Continue with Google")}</span>
                   </>
                 )}
               </button>
@@ -287,7 +289,7 @@ function LoginForm() {
 
             <div className="mt-6 flex items-center justify-center gap-2 border-t border-white/[0.08] pt-5 text-center text-[10px] leading-4 text-white/35">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300/70" aria-hidden="true" />
-              <span>Role-scoped access · your school records stay protected</span>
+              <span>{t("Ufikiaji kwa wadhifa · rekodi za shule yako zinabaki kulindwa", "Role-scoped access · your school records stay protected")}</span>
             </div>
           </div>
         </section>
@@ -298,14 +300,16 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-[#080b14] text-sm text-white/50">
-          Loading the sign-in form
-        </div>
-      }
-    >
-      <LoginForm />
-    </React.Suspense>
+    <DashboardLocaleProvider>
+      <React.Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-[#080b14] text-sm text-white/50">
+            Loading the sign-in form
+          </div>
+        }
+      >
+        <LoginForm />
+      </React.Suspense>
+    </DashboardLocaleProvider>
   )
 }

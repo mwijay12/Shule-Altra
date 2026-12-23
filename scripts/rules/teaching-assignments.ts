@@ -6,6 +6,21 @@ import { doc, collection, query, orderBy, startAt, endAt, startAfter, limit, get
 // Run ONLY against the Firestore emulator. Never point this at a real project.
 async function main() {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Start the Firestore emulator first.')
+  // Every expected denial is logged by the SDK as a full RPC error, and that
+  // flood pushes the real assertion failure out of CI's 6,000-character log
+  // tail. Filter only those lines; assertion errors keep printing. A step
+  // marker before each section says how far the run got if it dies again.
+  const keep = (args: unknown[]) =>
+    !args.some((a) => typeof a === 'string' && a.includes('PERMISSION_DENIED'))
+  for (const level of ['error', 'warn'] as const) {
+    const original = console[level].bind(console)
+    console[level] = (...args: unknown[]) => { if (keep(args)) original(...args) }
+  }
+  const step = (name: string) => console.log(`— step: ${name}`)
+  // Names each assertion so a CI failure points at the exact line.
+  const expect = async (name: string, p: Promise<unknown>) => {
+    try { await p } catch (error) { console.error(`— failed assert: ${name}`); throw error }
+  }
   const env = await initializeTestEnvironment({ projectId: 'demo-shule-rules', firestore: { rules: readFileSync('firestore.rules', 'utf8') } })
   const root = 'schools/school-001'
   try {
@@ -130,7 +145,12 @@ async function main() {
     await assertFails(setDoc(doc(transport, `${root}/canteen_sales/sale-002`), { item: 'Snack', amount: 500 }))
 
     await assertSucceeds(getDoc(doc(canteen, `${root}/students/s1`)))
-    await assertSucceeds(setDoc(doc(canteen, `${root}/canteen_sales/sale-002`), { studentId: 's1', item: 'Balanced lunch', amount: 2500 }))
+    // The canteen sale must carry the exact shape both the web desk and the
+    // mobile POS post: required keys present, nothing extra, server time.
+    const saleShape = { studentId: 's1', studentName: 'Test learner', item: 'Balanced lunch', amount: 2500, createdAt: serverTimestamp() }
+    await assertFails(setDoc(doc(canteen, `${root}/canteen_sales/sale-bad`), { studentId: 's1', item: 'Balanced lunch', amount: 2500, createdAt: serverTimestamp() }))
+    await assertFails(setDoc(doc(canteen, `${root}/canteen_sales/sale-bad`), { ...saleShape, recordedBy: 'Canteen', smuggled: true }))
+    await assertSucceeds(setDoc(doc(canteen, `${root}/canteen_sales/sale-002`), saleShape))
     await assertFails(getDoc(doc(canteen, `${root}/transactions/tx-1`)))
     await assertFails(getDoc(doc(canteen, gradePath)))
     await assertFails(setDoc(doc(canteen, `${root}/hostels/kilimanjaro`), { name: 'Hijacked' }))
@@ -166,6 +186,7 @@ async function main() {
     await assertFails(deleteDoc(doc(teacher, announcementPath)))
     await assertSucceeds(deleteDoc(doc(admin, announcementPath)))
 
+    step('config sidebar and suppliers')
     const sidebarPath = `${root}/config/sidebar`
     await assertFails(setDoc(doc(teacher, sidebarPath), { hidden: ['finance'], revision: 1 }))
     await assertSucceeds(setDoc(doc(admin, sidebarPath), { hidden: ['finance'], revision: 1 }))
@@ -180,6 +201,7 @@ async function main() {
     await assertFails(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 1 }))
     await assertSucceeds(updateDoc(doc(admin, supplierPath), { name: 'Changed', updatedAt: serverTimestamp(), revision: 2 }))
     await assertFails(deleteDoc(doc(admin, supplierPath)))
+    step('physical TIE books and loans')
     // ── physical TIE books & loans ────────────────────────────────────────
     // The register has to be shared to be useful: a loan held by one learner
     // must be visible to every staff member and impossible for a learner or an
@@ -229,7 +251,80 @@ async function main() {
     await assertSucceeds(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin' }))
     await assertFails(setDoc(doc(admin, `${root}/book_loans/x`), { ...loan, issuedByUid: 'admin', learnerId: 's2', learnerName: 'Other' }))
     await assertSucceeds(deleteDoc(doc(admin, loanPath)))
+
+    step('append-only money registers')
+    // ── append-only money registers ──────────────────────────────────────
+    // The ledger is created once. A teacher never writes it, a non-positive or
+    // unknown-status receipt is refused, and nobody — not even an admin — may
+    // rewrite the amount of a payment that already exists, or delete one.
+    const txPath = `${root}/transactions/tx-rule-1`
+    const tx = { studentId: 's1', amount: 25000, status: 'Verified', createdAt: serverTimestamp() }
+    await assertFails(setDoc(doc(teacher, txPath), tx))
+    await assertFails(setDoc(doc(anonymous, txPath), tx))
+    await assertFails(setDoc(doc(admin, txPath), { ...tx, amount: -500 }))
+    await assertFails(setDoc(doc(admin, txPath), { ...tx, status: 'Paid' }))
+    await assertSucceeds(setDoc(doc(admin, txPath), tx))
+    // Review status may move, dispute/reconcile flags must agree with it, and
+    // the amount stays untouched throughout.
+    await assertSucceeds(updateDoc(doc(admin, txPath), { status: 'Disputed', disputed: true, reconciled: false, reconciledAt: null }))
+    await assertFails(updateDoc(doc(admin, txPath), { status: 'Disputed', disputed: false, reconciled: false, reconciledAt: null }))
+    await assertFails(updateDoc(doc(admin, txPath), { amount: 1 }))
+    await assertFails(updateDoc(doc(admin, txPath), { status: 'Verified', disputed: false, reconciled: true, reconciledAt: serverTimestamp(), amount: 999999 }))
+    await assertFails(deleteDoc(doc(admin, txPath)))
+    await assertFails(getDoc(doc(teacher, txPath)))
+    await assertSucceeds(getDoc(doc(admin, txPath)))
+
+    // Petty cash: finance creates the exact documented shape, approves by
+    // moving only the decision fields, and can neither change the amount nor
+    // delete the entry.
+    const pettyPath = `${root}/petty_cash/petty-rule-1`
+    const petty = {
+      department: 'Laboratory', category: 'Supplies', description: 'Bunsen burners for Form 2',
+      amount: 40000, recordedBy: 'admin', status: 'Pending',
+      date: '2026-12-20T08:00:00.000Z', createdAt: serverTimestamp(), schoolId: 'school-001',
+    }
+    await assertFails(setDoc(doc(teacher, pettyPath), petty))
+    await assertFails(setDoc(doc(admin, pettyPath), { ...petty, amount: -1 }))
+    await assertFails(setDoc(doc(admin, pettyPath), { ...petty, extra: true }))
+    await assertSucceeds(setDoc(doc(admin, pettyPath), petty))
+    await assertFails(updateDoc(doc(admin, pettyPath), { amount: 1 }))
+    await assertFails(updateDoc(doc(admin, pettyPath), { amount: 50000, status: 'Approved', approvedBy: 'admin@shule.pro', updatedAt: serverTimestamp() }))
+    await assertSucceeds(updateDoc(doc(admin, pettyPath), { status: 'Approved', approvedBy: 'admin@shule.pro', updatedAt: serverTimestamp() }))
+    await assertFails(deleteDoc(doc(admin, pettyPath)))
+    await assertFails(getDoc(doc(teacher, pettyPath)))
+
+    // The catch-all must not hand an administrator the audit trail either:
+    // history is not editable by design, for any role.
+    const auditPath = `${root}/audit/entry-rule-1`
+    const auditEntry = {
+      actor: { uid: 'admin' }, seq: 1, hash: 'a'.repeat(64), prevHash: 'b'.repeat(64),
+      action: 'create', collection: 'students', documentId: 's1',
+      createdAt: serverTimestamp(),
+    }
+    await assertSucceeds(setDoc(doc(admin, auditPath), auditEntry))
+    await assertFails(updateDoc(doc(admin, auditPath), { action: 'update' }))
+    await assertFails(deleteDoc(doc(admin, auditPath)))
+
+    step('learner field split')
+    // A teacher may correct a guardian's phone number or mark attendance, but
+    // may never touch money, conduct points or status from the learner record.
+    await expect('teacher updates guardianPhone+updatedAt', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { guardianPhone: '0712345678', updatedAt: serverTimestamp() })))
+    await expect('teacher marks attendance', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { attendanceStatus: 'Absent', lastAttendanceUpdate: '08:15' })))
+    await expect('teacher cannot touch balance', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { balance: 0 })))
+    await expect('teacher cannot touch totalPaid', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { totalPaid: 999999 })))
+    await expect('teacher cannot touch conductPoints', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { conductPoints: 0 })))
+    await expect('teacher cannot change status', assertFails(updateDoc(doc(teacher, `${root}/students/s1`), { status: 'Archived' })))
+    // Photographs stay inside the teacher's whitelist — the student sheet has
+    // an attach-photo control — but a wholesale document overwrite does not.
+    await expect('teacher sets photoUrl', assertSucceeds(updateDoc(doc(teacher, `${root}/students/s1`), { photoUrl: 'https://cdn.example/s1.jpg' })))
+    // An enrolment without its identity fields is refused for everyone.
+    await expect('create without class refused', assertFails(setDoc(doc(teacher, `${root}/students/new-1`), { name: 'No Class Learner', status: 'Active' })))
+    await expect('create with mismatched id refused', assertFails(setDoc(doc(teacher, `${root}/students/new-2`), { id: 'wrong-id', name: 'Mismatched Id', class: 'Form 1', status: 'Active' })))
+    await expect('create with unknown status refused', assertFails(setDoc(doc(teacher, `${root}/students/new-3`), { id: 'new-3', name: 'Odd Status', class: 'Form 1', status: 'Graduated' })))
+    await expect('proper enrolment accepted', assertSucceeds(setDoc(doc(teacher, `${root}/students/new-4`), { id: 'new-4', name: 'Proper Learner', class: 'Form 1', status: 'Active' })))
+
     console.log('PHYSICAL BOOKS AND LOANS RULES PASSED')
+    console.log('APPEND-ONLY MONEY AND LEARNER FIELD SPLIT RULES PASSED')
     console.log('FIRESTORE TEACHING AND FINANCE RULES TESTS PASSED')
   } finally { await env.cleanup() }
 }

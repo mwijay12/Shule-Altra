@@ -9,11 +9,14 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CornerDownLeft, Search, User2, X } from 'lucide-react';
 import { ALL_NAV_ITEMS } from '@/components/admin/nav-config';
+import { useDashboardLocale } from '@/lib/i18n/locale-context';
 import { cn } from '@/lib/utils';
 
 export interface PaletteStudent {
   id: string;
   name: string;
+  /** The register's stored key is `class`; `className` is an accepted alias. */
+  class?: string;
   className?: string;
   admissionNumber?: string;
 }
@@ -27,6 +30,8 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange, students, canAccess }: CommandPaletteProps) {
   const router = useRouter();
+  const { locale } = useDashboardLocale();
+  const sw = locale === 'sw';
   const [query, setQuery] = React.useState('');
   const [cursor, setCursor] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -44,7 +49,9 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
   const pages = React.useMemo(() => {
     const term = query.trim().toLowerCase();
     return ALL_NAV_ITEMS.filter((item) => canAccess(item.module)).filter((item) =>
-      term ? `${item.title} ${item.hint ?? ''}`.toLowerCase().includes(term) : true
+      term
+        ? `${item.title} ${item.titleSw} ${item.hint ?? ''} ${item.hintSw ?? ''}`.toLowerCase().includes(term)
+        : true
     );
   }, [query, canAccess]);
 
@@ -53,7 +60,7 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
     if (!term) return [];
     return students
       .filter((student) =>
-        `${student.name} ${student.className ?? ''} ${student.admissionNumber ?? ''}`
+        `${student.name} ${student.className ?? student.class ?? ''} ${student.admissionNumber ?? ''}`
           .toLowerCase()
           .includes(term)
       )
@@ -64,20 +71,20 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
     () => [
       ...pages.map((item) => ({
         key: item.url,
-        label: item.title,
-        hint: item.hint ?? 'Navigates to module',
+        label: sw ? item.titleSw : item.title,
+        hint: (sw ? item.hintSw ?? item.hint : item.hint) ?? (sw ? 'Henda kwenye moduli' : 'Navigates to module'),
         href: item.url,
         kind: 'page' as const,
       })),
       ...learnerMatches.map((student) => ({
         key: `student-${student.id}`,
         label: student.name,
-        hint: `${student.className ?? 'Unassigned'} · ${student.admissionNumber ?? student.id}`,
+        hint: `${student.className ?? student.class ?? 'Unassigned'} · ${student.admissionNumber ?? student.id}`,
         href: `/dashboard/students?student=${encodeURIComponent(student.id)}`,
         kind: 'student' as const,
       })),
     ],
-    [pages, learnerMatches]
+    [pages, learnerMatches, sw]
   );
 
   React.useEffect(() => {
@@ -134,13 +141,13 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
                 ref={inputRef}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search modules, learners, admission numbers..."
+                placeholder={sw ? "Tafuta moduli, wanafunzi, namba za usajili..." : "Search modules, learners, admission numbers..."}
                 className="h-8 w-full rounded-md bg-transparent px-1 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring placeholder:text-muted-foreground"
               />
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                aria-label="Close search"
+                aria-label={sw ? "Funga utafutaji" : "Close search"}
                 className="grid h-7 w-7 place-items-center rounded-lg bg-muted/60 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -150,7 +157,7 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
             <div className="max-h-[52vh] overflow-y-auto p-2">
               {results.length === 0 && (
                 <p className="px-4 py-10 text-center text-[14px] font-bold text-muted-foreground">
-                  No modules or learners match “{query}”
+                  {sw ? `Hakuna moduli wanafunzi wanaolingana na “${query}”` : `No modules or learners match “${query}”`}
                 </p>
               )}
               {results.map((result, index) => (
@@ -195,8 +202,8 @@ export function CommandPalette({ open, onOpenChange, students, canAccess }: Comm
             </div>
 
             <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-4 py-2 text-[11px] font-semibold text-muted-foreground">
-              <span>↑↓ navigate · ↵ open · esc dismiss</span>
-              <span>{results.length} results</span>
+              <span>{sw ? '↑↓ teletea · ↵ fungua · esc ondoa' : '↑↓ navigate · ↵ open · esc dismiss'}</span>
+              <span>{sw ? `${results.length} matokeo` : `${results.length} results`}</span>
             </div>
           </motion.div>
         </motion.div>

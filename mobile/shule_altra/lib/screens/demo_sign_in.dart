@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../app/locale_controller.dart';
 import '../app/session.dart';
 import '../data/demo_credentials.dart';
 import '../design/doodles.dart';
@@ -39,7 +40,11 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
     FocusScope.of(context).unfocus();
     setState(() => _localError = null);
     if (_email.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _localError = 'Both fields are needed before signing in.');
+      setState(
+        () => _localError = ShuleLocaleScope.isSwahiliOf(context)
+            ? 'Sehemu zote mbili zinahitajika kabla ya kuingia.'
+            : 'Both fields are needed before signing in.',
+      );
       return;
     }
     await widget.session.signInWithDemo(_email.text, _password.text);
@@ -58,6 +63,7 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
     final tokens = ShuleTokens.of(context);
     final session = widget.session;
     final error = _localError ?? session.failure;
+    final sw = ShuleLocaleScope.isSwahiliOf(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,8 +73,8 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(
-                label: 'DEMO SIGN-IN',
+              StatusPill(
+                label: sw ? 'Ingia kwa demo' : 'DEMO SIGN-IN',
                 icon: Icons.key_outlined,
                 uppercase: true,
               ),
@@ -80,7 +86,7 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: 'Email',
+                  labelText: sw ? 'Barua pepe' : 'Email',
                   hintText: DemoCredentials.demoEmail,
                   prefixIcon: Icon(Icons.alternate_email_rounded, color: tokens.blueInk),
                 ),
@@ -97,10 +103,12 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
                   if (!session.busy) _submit();
                 },
                 decoration: InputDecoration(
-                  labelText: 'Password',
+                  labelText: sw ? 'Nenosiri' : 'Password',
                   prefixIcon: Icon(Icons.lock_outline_rounded, color: tokens.blueInk),
                   suffixIcon: IconButton(
-                    tooltip: _showPassword ? 'Hide password' : 'Show password',
+                    tooltip: _showPassword
+                        ? (sw ? 'Ficha nenosiri' : 'Hide password')
+                        : (sw ? 'Onyesha nenosiri' : 'Show password'),
                     icon: Icon(
                       _showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                     ),
@@ -111,14 +119,18 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
               if (error != null) ...[
                 const SizedBox(height: Space.md),
                 Notice(
-                  title: session.busy ? 'Signing in' : 'Could not sign in',
+                  title: session.busy
+                      ? (sw ? 'Inaingia' : 'Signing in')
+                      : (sw ? 'Imeshindikana kuingia' : 'Could not sign in'),
                   body: error,
                   tone: NoticeTone.danger,
                 ),
               ],
               const SizedBox(height: Space.lg),
               GradientButton(
-                label: session.busy ? 'Signing in…' : 'Sign in to the demo',
+                label: session.busy
+                    ? (sw ? 'Inaingia…' : 'Signing in…')
+                    : (sw ? 'Ingia kwenye demo' : 'Sign in to the demo'),
                 onPressed: session.busy ? null : _submit,
                 busy: session.busy,
                 icon: Icons.login_rounded,
@@ -134,8 +146,8 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const StatusPill(
-                label: 'DEMO CREDENTIAL',
+              StatusPill(
+                label: sw ? 'Kitambulisho cha demo' : 'DEMO CREDENTIAL',
                 icon: Icons.badge_outlined,
                 uppercase: true,
               ),
@@ -160,13 +172,16 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
                 child: OutlinedButton.icon(
                   onPressed: session.busy ? null : _fill,
                   icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
-                  label: const Text('Fill the demo credential'),
+                  label: Text(sw ? 'Jaza kitambulisho cha demo' : 'Fill the demo credential'),
                 ),
               ),
               const SizedBox(height: Space.md),
               Text(
-                'This credential only opens the fictional sample register. It is not '
-                'a school account, it stores nothing, and it cannot read a real one.',
+                sw
+                    ? 'Kitambulisho hiki hufungua sajili ya mfano pekee. Si akaunti ya '
+                        'shule, hakihifadhi kitu, na hakiwezi kusoma sajili halisi.'
+                    : 'This credential only opens the fictional sample register. It is not '
+                        'a school account, it stores nothing, and it cannot read a real one.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -181,8 +196,11 @@ class _DemoSignInFormState extends State<DemoSignInForm> {
             const SizedBox(width: Space.sm),
             Expanded(
               child: Text(
-                'You can also continue with Google above, if this build has a school '
-                'project configured.',
+                sw
+                    ? 'Unaweza pia kuendelea kwa Google hapo juu, ikiwa msingi huu ume'
+                        'sanidiwa na mradi wa shule.'
+                    : 'You can also continue with Google above, if this build has a school '
+                        'project configured.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

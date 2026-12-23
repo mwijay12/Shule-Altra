@@ -14,13 +14,14 @@ import {
   FEMALE_FIRST_NAMES,
   LAST_NAMES,
   MALE_FIRST_NAMES,
-  SUBJECTS_SECONDARY,
 } from '@/data/fixtures/tanzanian-names';
 import { DemoTimestamp } from './timestamp';
-import { ACADEMIC_LEVEL, DEFAULT_SCHOOL_TYPE, O_LEVEL_CLASSES } from '@/lib/academics/config';
+import { DEFAULT_LEVEL, LEVELS, A_LEVEL_COMBINATIONS, type SchoolLevel } from '@/lib/academics/level';
 
-// v7 aligns the demo identity with the Shule Altra product brand. Old caches are reseeded automatically.
-export const DEMO_SCHEMA_VERSION = 7;
+// v8 records the school level on the identity and school documents so the
+// demo can prove level adaptation (Chekechea/Primary/O-Level/A-Level).
+// Old caches are reseeded automatically.
+export const DEMO_SCHEMA_VERSION = 8;
 export const DEMO_SCHOOL_ID = 'school-001';
 
 export interface DemoDataset {
@@ -61,7 +62,16 @@ const chance = (probability: number) => rand() < probability;
 const daysAgo = (days: number) => DemoTimestamp.fromMillis(Date.now() - days * 86_400_000);
 const minutesAgo = (minutes: number) => DemoTimestamp.fromMillis(Date.now() - minutes * 60_000);
 
-const phone = () => `+255 7${between(1, 8)}${between(10, 99)} ${between(100, 999)} ${between(100, 999)}`;
+/**
+ * Nine digits in the groups carriers print (7XX XXX XXX). The original
+ * one-liner emitted ten — a length no network routes — while consuming the
+ * same four random bands, so the rest of the register stays exactly where
+ * the seed put it; the surplus digit is folded out here.
+ */
+const phone = () => {
+  const digits = `7${between(1, 8)}${between(10, 99)}${between(100, 999)}${between(100, 999)}`.slice(0, 9);
+  return `+255 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)}`;
+};
 
 const pad = (value: number, size = 3) => String(value).padStart(size, '0');
 
@@ -101,11 +111,59 @@ const studentName = (gender: 'Male' | 'Female') => {
 /*  Reference data                                                             */
 /* -------------------------------------------------------------------------- */
 
-const FEES_BY_CLASS: Record<string, number> = {
-  'Form 1': 450_000,
-  'Form 2': 450_000,
-  'Form 3': 600_000,
-  'Form 4': 600_000,
+/**
+ * Per-level demo shape: class sizes, fee scales, the birth-year base for
+ * tier index 0, the class that sits the mock exam, and the school name.
+ * The O-Level column is the original demo and must stay byte-identical.
+ */
+const LEVEL_DEMO: Record<SchoolLevel, {
+  counts: readonly number[];
+  fees: Readonly<Record<string, number>>;
+  defaultFee: number;
+  birthBase: number;
+  mockClass: string | null;
+  schoolName: string;
+}> = {
+  o_level: {
+    counts: [36, 38, 38, 38],
+    fees: { 'Form 1': 450_000, 'Form 2': 450_000, 'Form 3': 600_000, 'Form 4': 600_000 },
+    defaultFee: 450_000,
+    birthBase: 2012,
+    mockClass: 'Form 4',
+    schoolName: 'SHULE ALTRA SECONDARY SCHOOL',
+  },
+  primary: {
+    counts: [21, 21, 22, 21, 22, 21, 22],
+    fees: {
+      'Standard 1': 200_000,
+      'Standard 2': 200_000,
+      'Standard 3': 200_000,
+      'Standard 4': 200_000,
+      'Standard 5': 250_000,
+      'Standard 6': 250_000,
+      'Standard 7': 250_000,
+    },
+    defaultFee: 200_000,
+    birthBase: 2019,
+    mockClass: 'Standard 7',
+    schoolName: 'SHULE ALTRA PRIMARY SCHOOL',
+  },
+  a_level: {
+    counts: [75, 75],
+    fees: { 'Form 5': 650_000, 'Form 6': 650_000 },
+    defaultFee: 650_000,
+    birthBase: 2009,
+    mockClass: 'Form 6',
+    schoolName: 'SHULE ALTRA SECONDARY SCHOOL',
+  },
+  pre_primary: {
+    counts: [50, 50, 50],
+    fees: { 'Baby Class': 150_000, 'Middle Class': 150_000, 'Pre-Primary': 150_000 },
+    defaultFee: 150_000,
+    birthBase: 2022,
+    mockClass: null,
+    schoolName: 'SHULE ALTRA PRE-PRIMARY SCHOOL',
+  },
 };
 
 const HOSTELS = [
@@ -197,13 +255,14 @@ const PETTY_CASH = [
  * same school the dashboard shows, they used to fall back to the generic
  * Shule Altra letterhead, which named a different school on every sample.
  */
-export function demoIdentity(): Record<string, any> {
-  return buildIdentity();
+export function demoIdentity(level: SchoolLevel = DEFAULT_LEVEL): Record<string, any> {
+  return buildIdentity(level);
 }
 
-function buildIdentity(): Record<string, any> {
+function buildIdentity(level: SchoolLevel = DEFAULT_LEVEL): Record<string, any> {
+  const profile = LEVELS[level];
   return {
-    name: 'SHULE ALTRA SECONDARY SCHOOL',
+    name: LEVEL_DEMO[level].schoolName,
     shortName: 'Shule Altra',
     systemName: 'Shule Altra',
     centerId: 'SD-2026-0421',
@@ -212,25 +271,28 @@ function buildIdentity(): Record<string, any> {
     address: 'Plot 45, Ali Hassan Mwinyi Road, Kinondoni',
     contactPhone: '+255 754 123 456',
     contactEmail: 'info@shulealtra.sc.tz',
-    tiers: [...O_LEVEL_CLASSES],
-    academicLevel: ACADEMIC_LEVEL,
-    type: DEFAULT_SCHOOL_TYPE,
+    level: profile.id,
+    tiers: [...profile.tiers],
+    academicLevel: profile.label,
+    type: profile.type,
     logo: '',
     demoMode: true,
     updatedAt: daysAgo(3),
   };
 }
 
-function buildStudents(): {
+function buildStudents(level: SchoolLevel = DEFAULT_LEVEL): {
   records: Array<{ path: string; data: Record<string, any> }>;
   summary: Array<{ id: string; name: string; className: string; balance: number; totalPaid: number; expected: number; type: string; phone: string; route?: string }>;
 } {
   const records: Array<{ path: string; data: Record<string, any> }> = [];
   const summary: Array<{ id: string; name: string; className: string; balance: number; totalPaid: number; expected: number; type: string; phone: string; route?: string }> = [];
+  const profile = LEVELS[level];
+  const demo = LEVEL_DEMO[level];
 
-  const classWeights = O_LEVEL_CLASSES.map((className, index) => ({
+  const classWeights = profile.tiers.map((className, index) => ({
     className,
-    count: [36, 38, 38, 38][index],
+    count: demo.counts[index],
   }));
 
   let index = 0;
@@ -241,11 +303,13 @@ function buildStudents(): {
       const name = studentName(gender);
       const id = `ALT-2026-${pad(index)}`;
       const boarder = chance(0.68);
-      const form = Number(className.replace('Form ', ''));
+      const tiers: readonly string[] = profile.tiers;
+      const tierIndex = tiers.indexOf(className);
+      const combination = combinationFor(level, id);
       const hostel = boarder ? pick(HOSTELS).name : undefined;
       const route = boarder ? undefined : pick(ROUTES).name;
 
-      const expected = FEES_BY_CLASS[className] || 450_000;
+      const expected = classFee(level, className);
       const arrears = chance(0.22) ? between(5, 15) * 10_000 : 0;
       const paidRatio = chance(0.42) ? 1 : 0.25 + rand() * 0.7;
       const totalPaid = Math.min(expected + arrears, Math.round((expected * paidRatio) / 1000) * 1000);
@@ -262,7 +326,9 @@ function buildStudents(): {
         class: className,
         type: boarder ? 'Boarder' : 'Day',
         gender,
-        dateOfBirth: `${2013 - form + between(0, 1)}-${pad(between(1, 12), 2)}-${pad(between(1, 28), 2)}`,
+        // O-Level keeps its original formula (rand stream parity); other
+        // levels age from their own base — Standard 1 ≈ 7, Form 5 ≈ 17.
+        dateOfBirth: `${level === 'o_level' ? 2013 - (tierIndex + 1) + between(0, 1) : demo.birthBase - tierIndex}-${pad(between(1, 12), 2)}-${pad(between(1, 28), 2)}`,
         guardianName: `${pick(MALE_FIRST_NAMES)} ${pick(LAST_NAMES)}`.toUpperCase(),
         guardianPhone: phone(),
         contact: phone(),
@@ -280,6 +346,7 @@ function buildStudents(): {
         hostel: hostel || '',
         route: route || '',
         academicYear: '2026',
+        ...(combination ? { combination } : {}),
         createdAt: daysAgo(between(30, 120)),
         updatedAt: daysAgo(between(0, 20)),
       };
@@ -292,18 +359,37 @@ function buildStudents(): {
   return { records, summary };
 }
 
+/** Annual fee a class pays at a level (falls back to the level default). */
+export function classFee(level: SchoolLevel, className: string): number {
+  const demo = LEVEL_DEMO[level];
+  return demo.fees[className] ?? demo.defaultFee;
+}
+
+/**
+ * Stable A-Level combination per learner — the register and the grade rows
+ * rotate the same list (PCM, PCB, … HGE) so a student's marks always sit in
+ * the subjects their combination actually sits.
+ */
+function combinationFor(level: SchoolLevel, studentId: string): string | null {
+  if (level !== 'a_level') return null;
+  const codes = Object.keys(A_LEVEL_COMBINATIONS);
+  const seed = Number(studentId.replace(/\D/g, '').slice(-3)) || 0;
+  return codes[seed % codes.length];
+}
+
 function buildGrades(
+  level: SchoolLevel,
   students: Array<{ id: string; name: string; className: string }>
 ): Array<{ path: string; data: Record<string, any> }> {
   const records: Array<{ path: string; data: Record<string, any> }> = [];
   let counter = 0;
 
-  const subjectSets: Record<string, string[]> = {
-    'Form 1': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography'],
-    'Form 2': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography'],
-    'Form 3': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'History'],
-    'Form 4': ['Mathematics', 'English', 'Kiswahili', 'Civics', 'Physics', 'Chemistry', 'Biology', 'Geography', 'History', 'Commerce'],
-  };
+  // Subject groupings come from the level profile so admissions, registers
+  // and grades always agree on what each class sits.
+  const profile = LEVELS[level];
+  const groups = (profile as { subjectGroups?: Readonly<Record<string, readonly string[]>> }).subjectGroups;
+  const subjectSets: Readonly<Record<string, readonly string[]>> =
+    groups ?? Object.fromEntries(profile.tiers.map((tier) => [tier, profile.subjects]));
 
   const exams: Array<{ term: string; examType: string }> = [
     { term: 'Term 1', examType: 'Mid-Term' },
@@ -311,7 +397,12 @@ function buildGrades(
   ];
 
   students.forEach((student) => {
-    const subjects = subjectSets[student.className] || SUBJECTS_SECONDARY.slice(0, 6);
+    // A-Level learners sit their combination + General Studies; everyone else
+    // follows their class grouping.
+    const combination = combinationFor(level, student.id);
+    const subjects = combination != null
+      ? ['General Studies', ...A_LEVEL_COMBINATIONS[combination]]
+      : subjectSets[student.className] || profile.subjects;
     exams.forEach(({ term, examType }) => {
       subjects.forEach((subject) => {
         counter += 1;
@@ -336,8 +427,9 @@ function buildGrades(
       });
     });
 
-    if (student.className === 'Form 4') {
-      subjectSets['Form 4'].forEach((subject) => {
+    const mockClass = LEVEL_DEMO[level].mockClass;
+    if (mockClass && student.className === mockClass) {
+      subjects.forEach((subject) => {
         counter += 1;
         const ability = 45 + (student.name.charCodeAt(0) % 35);
         const score = Math.max(20, Math.min(99, Math.round(ability + (rand() * 26 - 13))));
@@ -494,13 +586,18 @@ function buildRoutes(students: Array<{ type: string; route?: string }>): Array<{
   }));
 }
 
-function buildAssets(): Array<{ path: string; data: Record<string, any> }> {
+function buildAssets(level: SchoolLevel = DEFAULT_LEVEL): Array<{ path: string; data: Record<string, any> }> {
+  const tiers = LEVELS[level].tiers;
+  // Catalogue locations name demo classrooms ("Form 4 Classroom"); map the
+  // class word onto this level's tiers so a primary demo never shows Form N.
+  const relocate = (location: string) =>
+    location.replace(/Form (\d)/, (_, digit) => tiers[Math.min(Number(digit), tiers.length) - 1] ?? tiers[tiers.length - 1]);
   return ASSET_CATALOGUE.map((asset, index) => ({
     path: `schools/${DEMO_SCHOOL_ID}/assets/asset-${pad(index + 1, 3)}`,
     data: {
       name: asset.name,
       category: asset.category,
-      location: asset.location,
+      location: relocate(asset.location),
       assetTag: `SD-2026-${pad(index + 1, 4)}`,
       qrCodeValue: `SD2026-${pad(index + 1, 4)}`,
       condition: pick(['New', 'Good', 'Good', 'Fair', 'Needs Repair']),
@@ -557,7 +654,7 @@ function buildPettyCash(): Array<{ path: string; data: Record<string, any> }> {
 /*  Public API                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export function buildDemoDataset(): DemoDataset {
+export function buildDemoDataset(level: SchoolLevel = DEFAULT_LEVEL): DemoDataset {
   rand = mulberry32(SEED);
   // The name register is module state too; rewinding the seed without clearing
   // it made the second build of a process skip every name the first had taken
@@ -570,15 +667,16 @@ export function buildDemoDataset(): DemoDataset {
     });
   };
 
-  const { records: studentRecords, summary: studentSummary } = buildStudents();
+  const { records: studentRecords, summary: studentSummary } = buildStudents(level);
 
   put(studentRecords);
   put(buildStaff());
   put(buildHostels());
   put(buildRoutes(studentSummary));
-  put(buildAssets());
+  put(buildAssets(level));
   put(
     buildGrades(
+      level,
       studentSummary.map((student) => ({ id: student.id, name: student.name, className: student.className }))
     )
   );
@@ -601,7 +699,7 @@ export function buildDemoDataset(): DemoDataset {
   put(buildCanteenSales(studentSummary.map((student) => ({ id: student.id, name: student.name }))));
   put(buildPettyCash());
 
-  dataset[`schools/${DEMO_SCHOOL_ID}/config/identity`] = buildIdentity();
+  dataset[`schools/${DEMO_SCHOOL_ID}/config/identity`] = buildIdentity(level);
   dataset[`schools/${DEMO_SCHOOL_ID}/config/utilities`] = {
     luku: 'Healthy',
     water: 'Normal Flow',
@@ -620,10 +718,11 @@ export function buildDemoDataset(): DemoDataset {
   };
   dataset[`schools/${DEMO_SCHOOL_ID}`] = {
     id: DEMO_SCHOOL_ID,
-    name: 'SHULE ALTRA SECONDARY SCHOOL',
+    name: LEVEL_DEMO[level].schoolName,
     academicYear: '2026',
-    type: DEFAULT_SCHOOL_TYPE,
-    academicLevel: ACADEMIC_LEVEL,
+    level,
+    type: LEVELS[level].type,
+    academicLevel: LEVELS[level].label,
     region: 'Dar es Salaam',
     district: 'Kinondoni',
     motto: 'Elimu ni Ufunguo wa Maisha',

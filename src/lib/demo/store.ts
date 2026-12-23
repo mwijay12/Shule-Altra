@@ -11,11 +11,22 @@
  */
 
 import { DemoTimestamp, isSentinel } from './timestamp';
-import { buildDemoDataset, DEMO_SCHEMA_VERSION } from './seed-data';
+import { buildDemoDataset, DEMO_SCHEMA_VERSION, DEMO_SCHOOL_ID } from './seed-data';
 import { clearDemoMedia } from './media-store';
+import { DEFAULT_LEVEL, LEVELS, type SchoolLevel } from '@/lib/academics/level';
 
 const STORAGE_KEY = 'shule-altra.demo.db.v2';
 const VERSION_KEY = 'shule-altra.demo.schema';
+const LEVEL_KEY = 'shule-altra.demo.level';
+
+/** The level the demo school currently runs at (persisted across reloads). */
+let activeLevel: SchoolLevel = DEFAULT_LEVEL;
+
+function readStoredLevel(): SchoolLevel {
+  if (!hasWindow()) return DEFAULT_LEVEL;
+  const raw = window.localStorage.getItem(LEVEL_KEY);
+  return raw && Object.prototype.hasOwnProperty.call(LEVELS, raw) ? (raw as SchoolLevel) : DEFAULT_LEVEL;
+}
 
 export interface StoredDoc {
   [key: string]: any;
@@ -118,13 +129,22 @@ function hydrate() {
   if (hydrated) return;
   hydrated = true;
 
+  activeLevel = readStoredLevel();
+
   if (hasWindow()) {
     const storedVersion = window.localStorage.getItem(VERSION_KEY);
     const stored = window.localStorage.getItem(STORAGE_KEY);
     const versionMatches = storedVersion === String(DEMO_SCHEMA_VERSION);
 
     if (stored && versionMatches) {
-      if (deserialize(stored)) return;
+      if (deserialize(stored)) {
+        const seeded = documents.get(`schools/${DEMO_SCHOOL_ID}/config/identity`);
+        if ((seeded as { level?: string } | undefined)?.level === activeLevel) return;
+        // The persisted dataset belongs to a different level — reseed below.
+        documents.clear();
+        window.localStorage.removeItem(STORAGE_KEY);
+        void clearDemoMedia();
+      }
     } else if (stored && !versionMatches) {
       window.localStorage.removeItem(STORAGE_KEY);
       // Uploaded landing photography belongs to the old dataset.
@@ -132,11 +152,11 @@ function hydrate() {
     }
   }
 
-  seed();
+  seed(activeLevel);
 }
 
-function seed() {
-  const dataset = buildDemoDataset();
+function seed(level: SchoolLevel = activeLevel) {
+  const dataset = buildDemoDataset(level);
   Object.keys(dataset).forEach((path) => {
     documents.set(path, dataset[path]);
   });
@@ -146,12 +166,25 @@ function seed() {
 /** Force a fresh dataset (used by the Settings "Reseed demo" control). */
 export function resetDemoDatabase(newDataset?: Record<string, StoredDoc>) {
   documents.clear();
-  const dataset = newDataset || buildDemoDataset();
+  const dataset = newDataset || buildDemoDataset(activeLevel);
   Object.keys(dataset).forEach((path) => {
     documents.set(path, dataset[path]);
   });
   schedulesNotify();
   schedulePersist();
+}
+
+/**
+ * Switch the demo school's level (Chekechea / Primary / O-Level / A-Level).
+ * The choice persists across reloads and the whole dataset reseeds around it:
+ * classes, subject groupings, fees, grades and the identity all follow.
+ */
+export function setDemoSchoolLevel(level: SchoolLevel) {
+  activeLevel = level;
+  if (hasWindow()) {
+    window.localStorage.setItem(LEVEL_KEY, level);
+  }
+  resetDemoDatabase(buildDemoDataset(level));
 }
 
 function schedulesNotify() {
