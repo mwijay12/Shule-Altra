@@ -36,3 +36,19 @@ export function studentSchemaFor(level: SchoolLevel = DEFAULT_LEVEL) {
 
 /** Demo admissions are O-level only; live schools keep their configured tiers. */
 export const oLevelStudentSchema = studentSchemaFor('o_level');
+
+const ALL_LEVEL_TIERS = [...new Set(
+  (['pre_primary', 'primary', 'o_level', 'a_level'] as const).flatMap((level) => LEVELS[level].tiers)
+)];
+
+/**
+ * Demo enrollment resolver: accepts any tier of any registered level. The
+ * register's tier selector still offers only the school's active level, so a
+ * switched demo (Primary, A-Level, …) enrolls cleanly while the pure
+ * O-Level schema above keeps its strict contract for tests and live use.
+ */
+export const demoStudentSchema = studentSchema.extend({
+  class: z.enum(ALL_LEVEL_TIERS as unknown as [string, ...string[]], {
+    errorMap: () => ({ message: `Select one of: ${ALL_LEVEL_TIERS.join(', ')}` }),
+  }),
+});

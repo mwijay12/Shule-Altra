@@ -232,6 +232,119 @@ check('demo identity and school documents record the O-Level default', () => {
   assert.equal(resolveLevel(identity).id, 'o_level');
 });
 
+// ── Level-aware demo datasets (the Settings switcher reseeds around these) ─
+function studentsOf(dataset: Record<string, any>) {
+  return Object.entries(dataset)
+    .filter(([path]) => path.includes('/students/'))
+    .map(([, row]) => row);
+}
+function gradesOf(dataset: Record<string, any>) {
+  return Object.entries(dataset)
+    .filter(([path]) => path.includes('/grades/'))
+    .map(([, row]) => row);
+}
+
+check('the O-Level demo keeps its original contract', () => {
+  const dataset = buildDemoDataset();
+  const students = studentsOf(dataset);
+  assert.equal(students.length, 150);
+  const named = students.find((student) => student.id === 'ALT-2026-005');
+  assert.equal(named?.name, 'AUGUSTINO CASTRO SWAI');
+  assert.equal(named?.class, 'Form 1');
+  assert.equal(named?.totalFeesExpected, 450_000);
+  const identity = dataset['schools/school-001/config/identity'];
+  assert.equal(identity.name, 'SHULE ALTRA SECONDARY SCHOOL');
+  assert.deepEqual(identity.tiers, ['Form 1', 'Form 2', 'Form 3', 'Form 4']);
+});
+
+check('a switched Primary demo reseeds coherently', () => {
+  const dataset = buildDemoDataset('primary');
+  const students = studentsOf(dataset);
+  assert.equal(students.length, 150);
+  for (const student of students) {
+    assert.ok(LEVELS.primary.tiers.includes(student.class), `${student.class} is a Standard tier`);
+    const born = Number(String(student.dateOfBirth).slice(0, 4));
+    assert.ok(born >= 2013 && born <= 2019, `Standard learners born ${born}`);
+    assert.ok(student.totalFeesExpected >= 200_000 && student.totalFeesExpected <= 250_000, 'primary fee scale');
+  }
+  const identity = dataset['schools/school-001/config/identity'];
+  assert.equal(identity.level, 'primary');
+  assert.equal(identity.type, 'primary');
+  assert.equal(identity.name, 'SHULE ALTRA PRIMARY SCHOOL');
+  assert.deepEqual(identity.tiers, [...LEVELS.primary.tiers]);
+  const grades = gradesOf(dataset);
+  assert.ok(grades.length > 0);
+  for (const row of grades) {
+    assert.ok(LEVELS.primary.subjects.includes(row.subject), `${row.subject} is a primary subject`);
+    if (row.examType === 'Mock') assert.equal(row.class, 'Standard 7', 'only Standard 7 sits the mock');
+  }
+  const rebuilt = buildDemoDataset('primary');
+  assert.deepEqual(
+    studentsOf(rebuilt).map((student) => [student.id, student.name, student.class]),
+    students.map((student) => [student.id, student.name, student.class]),
+    'primary seed is deterministic'
+  );
+});
+
+check('an A-Level demo rotates combinations and mocks Form 6', () => {
+  const dataset = buildDemoDataset('a_level');
+  const students = studentsOf(dataset);
+  assert.equal(students.length, 150);
+  for (const student of students) {
+    assert.ok(['Form 5', 'Form 6'].includes(student.class), `${student.class} is an A-Level tier`);
+    const born = Number(String(student.dateOfBirth).slice(0, 4));
+    assert.ok(born >= 2008 && born <= 2009, `Form 5–6 learners born ${born}`);
+    assert.ok(student.totalFeesExpected === 650_000, 'A-Level fee scale');
+  }
+  const grades = gradesOf(dataset);
+  const perLearner = new Map<string, string[]>();
+  for (const row of grades) {
+    if (row.examType !== 'Mid-Term') continue;
+    const list = perLearner.get(row.studentId) ?? [];
+    list.push(row.subject);
+    perLearner.set(row.studentId, list);
+  }
+  assert.ok(perLearner.size > 0, 'A-Level grades seeded');
+  const distinctCombos = new Set(
+    [...perLearner.values()].map((subjects) => [...subjects].sort().join('|'))
+  );
+  assert.ok(distinctCombos.size >= 2, 'the cohort carries more than one combination');
+  for (const subjects of perLearner.values()) {
+    assert.equal(subjects.length, 4, 'General Studies + three principals');
+    assert.ok(subjects.includes('General Studies'), 'GS is compulsory');
+  }
+  for (const row of grades) {
+    if (row.examType === 'Mock') assert.equal(row.class, 'Form 6', 'only Form 6 sits the mock');
+  }
+  const identity = dataset['schools/school-001/config/identity'];
+  assert.equal(identity.level, 'a_level');
+  assert.equal(identity.type, 'secondary');
+  assert.equal(identity.name, 'SHULE ALTRA SECONDARY SCHOOL');
+});
+
+check('a Chekechea demo runs with school-based grades only', () => {
+  const dataset = buildDemoDataset('pre_primary');
+  const students = studentsOf(dataset);
+  assert.equal(students.length, 150);
+  for (const student of students) {
+    assert.ok(['Baby Class', 'Middle Class', 'Pre-Primary'].includes(student.class), `${student.class} is a Chekechea tier`);
+    const born = Number(String(student.dateOfBirth).slice(0, 4));
+    assert.ok(born >= 2020 && born <= 2022, `pre-primary learners born ${born}`);
+    assert.equal(student.totalFeesExpected, 150_000, 'Chekechea fee scale');
+  }
+  const grades = gradesOf(dataset);
+  assert.ok(grades.length > 0);
+  for (const row of grades) {
+    assert.ok(LEVELS.pre_primary.subjects.includes(row.subject), `${row.subject} is a pre-primary activity`);
+    assert.notEqual(row.examType, 'Mock', 'Chekechea sits no mock exam');
+  }
+  const identity = dataset['schools/school-001/config/identity'];
+  assert.equal(identity.level, 'pre_primary');
+  assert.equal(identity.type, 'pre_primary');
+  assert.equal(identity.name, 'SHULE ALTRA PRE-PRIMARY SCHOOL');
+  assert.deepEqual(identity.tiers, [...LEVELS.pre_primary.tiers]);
+});
+
 // ── Parent notifications adapt their grading caption ───────────────────────
 check('report-card emails caption the grading matrix of the level', () => {
   const ctx = {

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import {
   BookOpen,
   BookMarked,
@@ -36,6 +36,7 @@ import {
   type PhysicalBookRow,
 } from "@/lib/library/loans"
 import { useT } from "@/lib/i18n/locale-context"
+import { useSchoolLevel } from "@/lib/academics/use-school-level"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -58,7 +59,6 @@ interface LibraryItemDoc {
   uploadedByUid: string
 }
 
-const LEVELS = ["All", "Form 1", "Form 2", "Form 3", "Form 4", "FTNA", "CSEE", "ACSEE", "General"] as const
 const CATEGORIES = [
   { value: "all", label: "All resources" },
   { value: "past_paper", label: "Past Papers" },
@@ -72,6 +72,18 @@ const LEVEL_LABEL_SW: Record<string, string> = {
   "Form 2": "Kidato cha 2",
   "Form 3": "Kidato cha 3",
   "Form 4": "Kidato cha 4",
+  "Form 5": "Kidato cha 5",
+  "Form 6": "Kidato cha 6",
+  "Standard 1": "Darasa la 1",
+  "Standard 2": "Darasa la 2",
+  "Standard 3": "Darasa la 3",
+  "Standard 4": "Darasa la 4",
+  "Standard 5": "Darasa la 5",
+  "Standard 6": "Darasa la 6",
+  "Standard 7": "Darasa la 7",
+  "Baby Class": "Darasa la Bebi",
+  "Middle Class": "Darasa la Kati",
+  "Pre-Primary": "Elimu ya Awali",
   General: "Jumla",
 };
 
@@ -96,11 +108,30 @@ export default function LibraryPage() {
   const [search, setSearch] = useState("")
   const [levelFilter, setLevelFilter] = useState<string>("All")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [examLevel, setExamLevel] = useState("CSEE")
+
+  // Shelf filters follow the school's own level: Standard tiers with PSLE for
+  // a primary school, Form tiers with CSEE/FTNA for O-Level, and so on.
+  const level = useSchoolLevel()
+  const levelOptions = useMemo(() => {
+    const exams: string[] = []
+    if (level.features.ftnaCheckpoint) exams.push("FTNA")
+    if (level.exam !== "NONE") exams.push(level.exam)
+    if (level.exam === "CSEE") exams.push("ACSEE") // the O-Level shelf also carries A-Level past papers
+    return ["All", ...level.tiers, ...exams, "General"]
+  }, [level])
+  useEffect(() => {
+    if (!levelOptions.includes(levelFilter)) setLevelFilter("All")
+    if (level.exam === "NONE") {
+      if (examLevel !== "General") setExamLevel("General")
+    } else if (!levelOptions.includes(examLevel)) {
+      setExamLevel(level.exam)
+    }
+  }, [levelOptions, levelFilter, level.exam, examLevel])
 
   // Upload form state
   const [title, setTitle] = useState("")
   const [subject, setSubject] = useState("Physics")
-  const [examLevel, setExamLevel] = useState("CSEE")
   const [category, setCategory] = useState<LibraryItemDoc["category"]>("past_paper")
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [fileUrl, setFileUrl] = useState("")
@@ -315,7 +346,7 @@ export default function LibraryPage() {
                     onChange={(e) => setExamLevel(e.target.value)}
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {LEVELS.filter((l) => l !== "All").map((l) => (
+                    {levelOptions.filter((l) => l !== "All").map((l) => (
                       <option key={l} value={l}>
                         {l}
                       </option>
@@ -426,7 +457,7 @@ export default function LibraryPage() {
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {LEVELS.map((lvl) => (
+              {levelOptions.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"

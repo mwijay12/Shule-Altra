@@ -57,7 +57,7 @@ import { exportReportCardToWord, exportToExcel } from "@/lib/export-utils"
 import { buildReportCardData } from "@/lib/report-card-builder"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { studentSchema, oLevelStudentSchema, type StudentFormData } from "@/lib/validations/student"
+import { studentSchema, demoStudentSchema, type StudentFormData } from "@/lib/validations/student"
 import { uploadStudentPhoto, deleteStudentPhoto } from "@/lib/storage"
 import { PHOTO_POLICY_LABEL, PHOTO_POLICY_NOTE, photoCaptureAllowed, photoPolicy } from "@/lib/media/policy"
 import {
@@ -70,7 +70,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Progress } from "@/components/ui/progress"
 import type { Student } from "@/types/student"
 import { DEMO_MODE } from "@/lib/demo/config"
-import { ACADEMIC_LEVEL_LABEL, DEFAULT_CLASS, classOptions, resolveLevel } from "@/lib/academics/config"
+import { DEFAULT_CLASS, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { RegisterSplit, FeesByClass, ChartPanel } from "@/components/admin/module-charts"
 import { StatusManagement } from "@/components/students/status-management"
@@ -163,10 +163,13 @@ export default function StudentsPage() {
     })
   }, [searchTerm, students, tierFilter, typeFilter, statusFilter])
 
-  const availableTiers = useMemo(() => classOptions(identity?.tiers, { oLevelOnly: DEMO_MODE }), [identity?.tiers])
+  const availableTiers = useMemo(() => classOptions(identity?.tiers), [identity?.tiers])
+  // The register announces its own level — Primary shows Standard tiers and a
+  // Primary caption, never a stale O-Level label.
+  const levelLabel = useMemo(() => academicLevelLabel(resolveLevel(identity).id), [identity])
 
   const { register, handleSubmit, formState: { errors }, reset, setValue, watch } = useForm<StudentFormData>({
-    resolver: zodResolver(DEMO_MODE ? oLevelStudentSchema : studentSchema),
+    resolver: zodResolver(DEMO_MODE ? demoStudentSchema : studentSchema),
     defaultValues: {
       class: DEFAULT_CLASS,
       type: 'Day',
@@ -440,8 +443,8 @@ export default function StudentsPage() {
             {t("Sajili ya Wanafunzi", "Student Directory")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            <AnimatedNumber value={students.length} /> O-level learners on the register
-            {isDemo ? ` · ${ACADEMIC_LEVEL_LABEL}` : ''}
+            <AnimatedNumber value={students.length} /> {t(`${levelLabel.split(" · ")[0]} wanafunzi kwenye leseni`, `${levelLabel.split(" · ")[0]} learners on the register`)}
+            {isDemo ? ` · ${levelLabel}` : ''}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

@@ -37,8 +37,10 @@ import { seedDemoData } from "@/lib/seed/write-demo-data"
 import { clearDemoData } from "@/lib/seed/clear-demo-data"
 import { Progress } from "@/components/ui/progress"
 import { AnimatedNumber } from "@/components/ui/animated-number"
-import { O_LEVEL_CLASSES, academicLevelLabel, classOptions, resolveLevel } from "@/lib/academics/config"
+import { LEVELS, LEVEL_OPTIONS, academicLevelLabel, classOptions, resolveLevel, type SchoolLevel } from "@/lib/academics/config"
+import { gradingLabelFor } from "@/lib/academics/level"
 import { DEMO_MODE } from "@/lib/demo/config"
+import { setDemoSchoolLevel } from "@/lib/demo/store"
 import { SidebarPreferencesEditor } from "@/components/admin/sidebar-preferences"
 import { LandingEditor } from "@/components/admin/landing-editor"
 import {
@@ -54,12 +56,6 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useT } from "@/lib/i18n/locale-context"
 
-const LIVE_TIERS = [
-  "Standard 1", "Standard 2", "Standard 3", "Standard 4", "Standard 5", "Standard 6", "Standard 7",
-  "Form 1", "Form 2", "Form 3", "Form 4", "Form 5", "Form 6",
-] as const;
-const AVAILABLE_TIERS = DEMO_MODE ? O_LEVEL_CLASSES : LIVE_TIERS;
-
 export default function SettingsPage() {
   const { toast } = useToast()
   const t = useT()
@@ -73,6 +69,31 @@ export default function SettingsPage() {
   // to the demo's O-Level default, so first paint matches the seeded school.
   const schoolLevel = resolveLevel(identity)
   const levelLabel = academicLevelLabel(schoolLevel.id)
+  // Tier choices always come from the active level — a Primary school never
+  // offers Form 1–4, an A-Level school never offers Standard 1–7.
+  const availableTiers: readonly string[] = schoolLevel.tiers
+  const handleLevelSwitch = async (next: SchoolLevel) => {
+    if (next === schoolLevel.id) return
+    if (DEMO_MODE) {
+      setDemoSchoolLevel(next)
+      toast({
+        title: t("Kiwango kimebadilishwa", "School level switched"),
+        description: t(`Demo imepangiwa upya kwa ${LEVELS[next].label} — madarasa, masomo, alama na ripoti vyote vinafuatilia.`, `The demo reseeded for ${LEVELS[next].label} — classes, subjects, marks and reports all follow.`),
+      })
+      return
+    }
+    try {
+      const profile = LEVELS[next]
+      await setDoc(identityRef, { level: profile.id, academicLevel: profile.label, type: profile.type, tiers: [...profile.tiers] }, { merge: true })
+      await setDoc(doc(db, "schools", schoolId || "school-001"), { level: profile.id, academicLevel: profile.label, type: profile.type }, { merge: true })
+      toast({
+        title: t("Kiwango kimebadilishwa", "School level switched"),
+        description: t(`${profile.label} sasa inatumika — madarasa, usajili na ripoti vinafuatilia.`, `${profile.label} now applies — classes, enrollment and reports follow.`),
+      })
+    } catch {
+      toast({ variant: "destructive", title: t("Imeshindwa kubadilisha kiwango", "Could not switch level"), description: t("Angalia muunganisho na ruhusa zako.", "Check your connection and permissions.") })
+    }
+  }
   const [booted, setBooted] = useState(false)
   const [savingIdentity, setSavingIdentity] = useState(false)
   useEffect(() => setBooted(true), [])
@@ -90,7 +111,7 @@ export default function SettingsPage() {
     address: "",
     contactPhone: "",
     contactEmail: "",
-    tiers: [...O_LEVEL_CLASSES] as string[],
+    tiers: [...resolveLevel(undefined).tiers] as string[],
     logo: "",
     demoMode: false,
     // Collection accounts, printed on the fee statement for both surfaces.
@@ -111,7 +132,7 @@ export default function SettingsPage() {
         address: identity.address || "",
         contactPhone: identity.contactPhone || "",
         contactEmail: identity.contactEmail || "",
-        tiers: [...classOptions(identity.tiers, { oLevelOnly: DEMO_MODE })],
+        tiers: [...classOptions(identity.tiers)],
         logo: identity.logo || "",
         demoMode: identity.demoMode || false,
         // Rows without a holder are dropped by the normaliser, so the editor
@@ -258,6 +279,35 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          <Card className="border-none shadow-xl rounded-[2.5rem] bg-card/60">
+            <CardHeader className="bg-primary/5 border-b p-8">
+              <CardTitle className="text-base font-semibold">{t("Kiwango cha Shule", "School level")}</CardTitle>
+              <CardDescription className="text-[13px] font-bold">
+                {t("Chekechea, Msingi, O-Level au Advance. Kubadilisha kunapanga upya madarasa, masomo, vipimo na ripoti.", "Pre-Primary, Primary, O-Level or Advance. Switching re-derives classes, subjects, grading and reports.")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-8">
+              <div className="grid grid-cols-2 gap-4">
+                {LEVEL_OPTIONS.map((option) => {
+                  const active = schoolLevel.id === option.value
+                  const profile = LEVELS[option.value]
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void handleLevelSwitch(option.value)}
+                      className={`rounded-2xl border p-4 text-left transition ${active ? "border-primary bg-primary/5 shadow-sm" : "border-border/60 bg-muted/20 hover:border-primary/40"}`}
+                    >
+                      <span className="block text-sm font-semibold">{profile.label}</span>
+                      <span className="mt-1 block text-[11px] font-semibold text-muted-foreground">{gradingLabelFor(option.value)} · {profile.tiers.length} {t("madarasa", "classes")}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="academic" className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
@@ -265,19 +315,19 @@ export default function SettingsPage() {
             <CardHeader className="bg-primary/5 border-b p-8">
               <CardTitle className="text-base font-semibold">{DEMO_MODE ? t(`Viwango vya taaluma vya ${schoolLevel.label}`, `${schoolLevel.label} academic tiers`) : t("Viwango vya taaluma", "Academic tiers")}</CardTitle>
               <CardDescription className="text-[13px] font-bold leading-relaxed">
-                {DEMO_MODE ? t("Shule hii ya majaribio inatumia Kidato 1–4 pekee. Usajili, wasifu wa wanafunzi, tathmini na ratiba vinatumia madarasa haya ya O-level.", "This demo school uses Form 1–4 only. Enrollment, student profiles, assessments and the timetable share these O-level classes.") : t("Chagua viwango vinavyotolewa na shule hii. Weka angalau kimoja kimewashwa.", "Choose the tiers offered by this school. Keep at least one enabled.")}
+                {DEMO_MODE ? t(`Shule hii ya majaribio inatumia ${schoolLevel.sublabel} pekee. Usajili, wasifu wa wanafunzi, tathmini na ratiba vinatumia madarasa haya ya ${schoolLevel.label}.`, `This demo school uses ${schoolLevel.sublabel} only. Enrollment, student profiles, assessments and the timetable share these ${schoolLevel.label} classes.`) : t("Chagua viwango vinavyotolewa na shule hii. Weka angalau kimoja kimewashwa.", "Choose the tiers offered by this school. Keep at least one enabled.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-8 space-y-6">
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {AVAILABLE_TIERS.map((tier) => (
+                {availableTiers.map((tier) => (
                   <label key={tier} className="flex items-center gap-3 rounded-2xl border border-border/60 bg-muted/20 p-4">
                     <Checkbox
                       checked={formState.tiers.includes(tier)}
                       onCheckedChange={(checked) => setFormState((current) => ({
                         ...current,
                         tiers: checked === true
-                          ? AVAILABLE_TIERS.filter((value) => value === tier || current.tiers.includes(value))
+                          ? availableTiers.filter((value) => value === tier || current.tiers.includes(value))
                           : current.tiers.filter((value) => value !== tier),
                       }))}
                     />
@@ -286,7 +336,7 @@ export default function SettingsPage() {
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="text-[13px] text-muted-foreground">{DEMO_MODE ? t("Weka angalau kimoja kimewashwa. Madarasa ya msingi na A-level hayatolewi na shule hii ya majaribio.", "Keep at least one tier enabled. Primary and A-level classes are not offered by this demo school.") : t("Weka angalau kimoja kimewashwa.", "Keep at least one tier enabled.")}</p>
+                <p className="text-[13px] text-muted-foreground">{DEMO_MODE ? t(`Weka angalau kimoja kimewashwa. Pekee madarasa ya ${schoolLevel.label} yanatolewa na shule hii ya majaribio.`, `Keep at least one tier enabled. Only ${schoolLevel.label} classes are offered by this demo school.`) : t("Weka angalau kimoja kimewashwa.", "Keep at least one tier enabled.")}</p>
                 <Button
                   onClick={() => {
                     if (formState.tiers.length === 0) {

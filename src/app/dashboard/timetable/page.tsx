@@ -7,7 +7,8 @@ import { useDoc, useFirestore, useMemoFirebase } from '@/firebase'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { DEMO_MODE } from '@/lib/demo/config'
-import { TIMETABLE_CLASSES, TIMETABLE_STREAMS, summarizeTimetable, type Slot } from '@/lib/timetable'
+import { TIMETABLE_STREAMS, summarizeTimetable, type Slot } from '@/lib/timetable'
+import { useSchoolLevel } from '@/lib/academics/use-school-level'
 import { scheduleId, scheduleTimetable, readSchedule, saveTimetableSlot } from '@/lib/timetable-store'
 import { ChartPanel, WeekUtilisation } from '@/components/admin/module-charts'
 import { StatCard } from '@/components/admin/stat-card'
@@ -20,7 +21,13 @@ import { useT } from '@/lib/i18n/locale-context'
 type Editing = { day: string; periodId: string; periodLabel: string; expected: Slot | null }
 export default function TimetablePage() {
   const db = useFirestore(); const { role } = useAuth(); const { toast } = useToast(); const t = useT()
+  const level = useSchoolLevel()
   const [className, setClassName] = React.useState('Form 2'); const [stream, setStream] = React.useState('A')
+  // Keep the picked class inside the school's own tiers (a switched demo or
+  // a Primary school starts on its first class, never a stale Form).
+  React.useEffect(() => {
+    if (!level.tiers.includes(className)) setClassName(level.tiers[0])
+  }, [level, className])
   const [editing, setEditing] = React.useState<Editing | null>(null)
   const [subject, setSubject] = React.useState(''); const [teacher, setTeacher] = React.useState(''); const [room, setRoom] = React.useState('')
   const [busy, setBusy] = React.useState(false); const [error, setError] = React.useState(''); const [exporting, setExporting] = React.useState(false)
@@ -59,7 +66,7 @@ export default function TimetablePage() {
       const { getDoc } = await import('firebase/firestore')
       const { downloadWholeSchoolTimetablePdf } = await import('@/lib/pdf/timetable')
       const schedules = await Promise.all(
-        TIMETABLE_CLASSES.flatMap((form) =>
+        level.tiers.flatMap((form) =>
           TIMETABLE_STREAMS.map(async (streamName) => {
             const snapshot = await getDoc(doc(db, 'schools', 'school-001', 'timetable', scheduleId(form, streamName)))
             const schedule = snapshot.exists() ? readSchedule(snapshot.data()) : null
@@ -93,7 +100,7 @@ export default function TimetablePage() {
       {DEMO_MODE ? t('Ratiba za majaribio huhifadhiwa kwenye kivinjari hiki pekee na hazisambazi kwenye vifaa vingine.', 'Demo schedules are saved only in this browser and do not sync to other devices.') : t('Ratiba huhifadhiwa Firebase. Kuhifadhi kunaohitaji muunganisho; kufuata nje ya mtandao hakupatikani kwenye ukaguzi huu wa mgongano.', 'Schedules are saved in Firebase. Saving needs a connection; offline queuing is not available for this clash check.')} {t('Siku ya shule iliyopangwa inahusu Kidato cha 1–4, umbi A na B. Mgongano wa walimu na vyumba hukaguliwa kwa jina kamili katika kipindi kile katika ratiba hizi pekee; tofauti za tahajia na ratiba nyingine zinahitaji ukaguzi wa mkono.', 'The fixed school day covers Form 1–4, streams A and B. Teacher and room clashes are checked by exact name at the same period across these schedules only; spelling variations and other timetables need manual review.')}
     </div>
     <div className="flex flex-wrap gap-4">
-      <label className="space-y-1 text-sm font-medium"><span className="block">{t("Darasa", "Class")}</span><select aria-label="Class" value={className} onChange={e => { setClassName(e.target.value); setEditing(null) }} className="h-11 min-w-40 rounded-md border border-input bg-background px-3">{TIMETABLE_CLASSES.map(c => <option key={c}>{c}</option>)}</select></label>
+      <label className="space-y-1 text-sm font-medium"><span className="block">{t("Darasa", "Class")}</span><select aria-label="Class" value={className} onChange={e => { setClassName(e.target.value); setEditing(null) }} className="h-11 min-w-40 rounded-md border border-input bg-background px-3">{level.tiers.map(c => <option key={c}>{c}</option>)}</select></label>
       <label className="space-y-1 text-sm font-medium"><span className="block">{t("Umbi", "Stream")}</span><select aria-label="Stream" value={stream} onChange={e => { setStream(e.target.value); setEditing(null) }} className="h-11 min-w-32 rounded-md border border-input bg-background px-3">{TIMETABLE_STREAMS.map(s => <option key={s}>{s}</option>)}</select></label>
     </div>
     {isLoading ? <p role="status" className="py-8 text-sm text-muted-foreground">{t('Inapakia ratiba…', 'Loading timetable…')}</p> : loadError || parsed.error ? <p role="alert" className="py-8 text-sm text-destructive">{parsed.error || t('Imeshindikana kupakia ratiba. Angalia muunganisho au ruhusa zako.', 'Could not load timetable. Check your connection or permissions.')}</p> : <>

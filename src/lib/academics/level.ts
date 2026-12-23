@@ -191,6 +191,7 @@ export const LEVELS = {
       'Accountancy',
       'Agriculture',
       'French',
+      'Food and Human Nutrition',
     ],
     // Same 30/70 CA split as CSEE (NECTA circulars republished 2024).
     assessment: { ca: 30, exam: 70 },
@@ -219,6 +220,26 @@ export const LEVELS = {
 } as const satisfies Record<SchoolLevel, LevelProfile>;
 
 export type { LevelProfile as SchoolLevelProfile };
+
+/**
+ * Principal subjects behind each A-Level combination code (TIE list).
+ * The compulsory General Studies sits outside every combination.
+ */
+export const A_LEVEL_COMBINATIONS: Readonly<Record<string, readonly string[]>> = {
+  PCM: ['Physics', 'Chemistry', 'Mathematics'],
+  PCB: ['Physics', 'Chemistry', 'Biology'],
+  PGM: ['Physics', 'Geography', 'Mathematics'],
+  EGM: ['Economics', 'Geography', 'Mathematics'],
+  CBG: ['Chemistry', 'Biology', 'Geography'],
+  CBA: ['Chemistry', 'Biology', 'Agriculture'],
+  CBN: ['Chemistry', 'Biology', 'Food and Human Nutrition'],
+  HGL: ['History', 'Geography', 'English Language'],
+  HGK: ['History', 'Geography', 'Kiswahili'],
+  HKL: ['History', 'Kiswahili', 'English Language'],
+  KLF: ['Kiswahili', 'English Language', 'French'],
+  ECA: ['Economics', 'Commerce', 'Accountancy'],
+  HGE: ['History', 'Geography', 'Economics'],
+};
 
 export const DEFAULT_LEVEL: SchoolLevel = 'o_level';
 

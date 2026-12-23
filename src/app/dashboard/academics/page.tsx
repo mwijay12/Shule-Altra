@@ -50,7 +50,8 @@ import { cn } from "@/lib/utils"
 import type { Student } from "@/types/student"
 import type { GradeRecord } from "@/types/grade"
 import { SUBJECTS_SECONDARY } from "@/data/fixtures/tanzanian-names"
-import { O_LEVEL_CLASSES, resolveLevel } from "@/lib/academics/config"
+import { resolveLevel } from "@/lib/academics/config"
+import { useSchoolLevel } from "@/lib/academics/use-school-level"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { StatCard } from "@/components/admin/stat-card"
 import { ChartPanel, SubjectAverages, DivisionSpread } from "@/components/admin/module-charts"
@@ -74,9 +75,15 @@ export default function AcademicsPage() {
   const assignmentsQuery = useMemoFirebase(() => isTeacher && user ? query(collection(db, 'schools', 'school-001', 'staff', user.uid, 'teachingAssignments')) : null, [db, isTeacher, user])
   const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError } = useCollection<TeachingAssignment>(assignmentsQuery)
 
+  const level = useSchoolLevel()
   // UI State
   const [searchTerm, setSearchTerm] = useState("")
   const [activeClass, setActiveClass] = useState("Form 4")
+  // Follow the school's own tiers: a Primary demo lands on Standard 7 and an
+  // A-Level demo on Form 6; the O-Level default stays Form 4.
+  useEffect(() => {
+    if (!level.tiers.includes(activeClass)) setActiveClass(level.tiers[level.tiers.length - 1])
+  }, [level, activeClass])
   const [activeTerm, setActiveTerm] = useState("Term 2")
   const [activeExam, setActiveExam] = useState("Annual")
   // A stable initial value avoids server/client hydration differences; after
@@ -385,7 +392,7 @@ export default function AcademicsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {O_LEVEL_CLASSES.map((className) => <SelectItem key={className} value={className}>{className}</SelectItem>)}
+              {level.tiers.map((className) => <SelectItem key={className} value={className}>{className}</SelectItem>)}
             </SelectContent>
           </Select>
           {isAdmin && (
@@ -578,7 +585,7 @@ export default function AcademicsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {O_LEVEL_CLASSES.map((className) => <SelectItem key={className} value={className}>{className}</SelectItem>)}
+                  {level.tiers.map((className) => <SelectItem key={className} value={className}>{className}</SelectItem>)}
                 </SelectContent>
               </Select>
             </CardHeader>
