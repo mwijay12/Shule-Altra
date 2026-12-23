@@ -8,6 +8,7 @@
 
 import type { TabularReportInput } from '@/lib/pdf/tabular-report';
 import { formatDate } from '@/lib/pdf/tabular-report';
+import { gradingLabelFor, resolveLevel } from '@/lib/academics/level';
 
 export interface ReportData {
   learners: any[];
@@ -364,7 +365,7 @@ export function buildReportPayload(id: string, data: ReportData): TabularReportI
           { label: "Subjects", value: `${subjects.length}` },
           { label: "Learners", value: `${data.perLearnerScores.length}` },
           { label: "Generated", value: new Date().toLocaleDateString("en-GB") },
-          { label: "Grading", value: "NECTA CSEE" },
+          { label: "Grading", value: gradingLabelFor(resolveLevel(data.learners[0]?.className).id) },
         ],
         sections: [
           {

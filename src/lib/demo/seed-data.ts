@@ -116,7 +116,7 @@ const studentName = (gender: 'Male' | 'Female') => {
  * tier index 0, the class that sits the mock exam, and the school name.
  * The O-Level column is the original demo and must stay byte-identical.
  */
-const LEVEL_DEMO: Record<SchoolLevel, {
+export const LEVEL_DEMO: Record<SchoolLevel, {
   counts: readonly number[];
   fees: Readonly<Record<string, number>>;
   defaultFee: number;

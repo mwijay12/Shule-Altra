@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import {
   Building2,
   Save,
@@ -39,6 +39,7 @@ import { Progress } from "@/components/ui/progress"
 import { AnimatedNumber } from "@/components/ui/animated-number"
 import { LEVELS, LEVEL_OPTIONS, academicLevelLabel, classOptions, resolveLevel, type SchoolLevel } from "@/lib/academics/config"
 import { gradingLabelFor } from "@/lib/academics/level"
+import { LEVEL_DEMO, buildDemoDataset } from "@/lib/demo/seed-data"
 import { DEMO_MODE } from "@/lib/demo/config"
 import { setDemoSchoolLevel } from "@/lib/demo/store"
 import { SidebarPreferencesEditor } from "@/components/admin/sidebar-preferences"
@@ -69,6 +70,21 @@ export default function SettingsPage() {
   // to the demo's O-Level default, so first paint matches the seeded school.
   const schoolLevel = resolveLevel(identity)
   const levelLabel = academicLevelLabel(schoolLevel.id)
+  // Level-aware demo-seed copy: O-Level keeps the original wording byte for
+  // byte ("O-level (Kidato 1–4)", NECTA grades, 2,932 assessments); other
+  // levels name their own tiers, sublabels and grade policies.
+  const seedStudents = LEVEL_DEMO[schoolLevel.id].counts.reduce((sum, n) => sum + n, 0)
+  const seedLabel = schoolLevel.id === "o_level" ? "O-level" : schoolLevel.label
+  const seedSublabelSw = schoolLevel.id === "o_level" ? "Kidato 1–4" : schoolLevel.sublabel
+  const seedSublabelEn = schoolLevel.id === "o_level" ? "Form 1–4" : schoolLevel.sublabel
+  const seedGradesSw = schoolLevel.id === "pre_primary" ? "alama za shuleni" : "alama zinazolingana na NECTA"
+  const seedGradesEn = schoolLevel.id === "pre_primary" ? "school-based grades" : "NECTA-aligned grades"
+  const seedExamSw = schoolLevel.id === "pre_primary" ? "za shuleni" : "za NECTA"
+  const seedExamEn = schoolLevel.id === "pre_primary" ? "school-based" : "NECTA"
+  const seedAssessments = useMemo(
+    () => Object.keys(buildDemoDataset(schoolLevel.id)).filter((key) => key.includes("/grades/")).length,
+    [schoolLevel.id],
+  )
   // Tier choices always come from the active level — a Primary school never
   // offers Form 1–4, an A-Level school never offers Standard 1–7.
   const availableTiers: readonly string[] = schoolLevel.tiers
@@ -378,7 +394,7 @@ export default function SettingsPage() {
                    <p className="text-xs font-bold text-orange-800 tracking-tight">{t("Taarifa ya Mazingira ya Sandbox", "Sandbox Environment Notice")}</p>
                  </div>
                  <p className="text-[13px] leading-relaxed text-orange-700 font-medium tracking-tighter">
-                   {t("Zana hii kujaza ", "These tools populate ")}<b>school-001</b>{t(" wanafunzi 150 wa O-level (Kidato 1–4), alama zinazolingana na NECTA, daftari kamili la ada, rekodi za bweni na usafiri. Tumia kwa majukwaa ya wadau au majaribio ya kiunganisho ya ndani.", " with 150 O-level learners (Form 1–4), NECTA-aligned grades, a full fee ledger, boarding and fleet records. Use for stakeholder presentations or local integration testing.")}
+                   {t("Zana hii kujaza ", "These tools populate ")}<b>school-001</b>{t(` wanafunzi ${seedStudents} wa ${seedLabel} (${seedSublabelSw}), ${seedGradesSw}, daftari kamili la ada, rekodi za bweni na usafiri. Tumia kwa majukwaa ya wadau au majaribio ya kiunganisho ya ndani.`, ` with ${seedStudents} ${seedLabel} learners (${seedSublabelEn}), ${seedGradesEn}, a full fee ledger, boarding and fleet records. Use for stakeholder presentations or local integration testing.`)}
                  </p>
                </div>
 
@@ -404,7 +420,7 @@ export default function SettingsPage() {
                      <AlertDialogHeader>
                        <AlertDialogTitle className="text-xl font-semibold tracking-tight">{t("Kupanda kwa data ya majaribio?", "Seed demo data?")}</AlertDialogTitle>
                        <AlertDialogDescription className="text-xs font-medium tracking-tighter leading-relaxed">
-                         {t("Hii itaingiza wanafunzi 150 wa O-level (Kidato 1–4), walimu 16, rekodi 2,932 za tathmini za NECTA na daftari kamili la fedha ndani ya ", "This will inject 150 O-level learners (Form 1–4), 16 faculty members, 2,932 NECTA assessment records and the full financial ledger into ")}<b>school-001</b>.
+                         {t(`Hii itaingiza wanafunzi ${seedStudents} wa ${seedLabel} (${seedSublabelSw}), walimu 16, rekodi ${seedAssessments.toLocaleString("en-GB")} za tathmini ${seedExamSw} na daftari kamili la fedha ndani ya `, `This will inject ${seedStudents} ${seedLabel} learners (${seedSublabelEn}), 16 faculty members, ${seedAssessments.toLocaleString("en-GB")} ${seedExamEn} assessment records and the full financial ledger into `)}<b>school-001</b>.
                        </AlertDialogDescription>
                      </AlertDialogHeader>
                      <AlertDialogFooter className="gap-2 mt-4">
