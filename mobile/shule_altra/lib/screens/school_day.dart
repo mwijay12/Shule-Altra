@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../app/session.dart';
+import '../app/locale_controller.dart';
 import '../data/demo_school_store.dart';
 import '../data/learner.dart';
 import '../data/sample_timetable.dart';
@@ -37,6 +38,36 @@ class SchoolDayScreen extends StatefulWidget {
 
   @override
   State<SchoolDayScreen> createState() => _SchoolDayScreenState();
+}
+
+/// English/Swahili display string for the current locale (stored state stays English).
+String _sd(BuildContext context, String en, String sw) =>
+    ShuleLocaleScope.isSwahiliOf(context) ? sw : en;
+
+/// Display label for filter and status values (stored values stay English).
+String _sdValue(BuildContext context, String value) {
+  if (!ShuleLocaleScope.isSwahiliOf(context)) return value;
+  return switch (value) {
+    'All' => 'Zote',
+    'Truants' => 'Mkwepa',
+    'Absent' => 'Hayupo',
+    'Late' => 'Amchelewa',
+    'Present' => 'Yupo',
+    'Verified' => 'Imethibitishwa',
+    'Pending' => 'Inasubiri',
+    'Disputed' => 'Zinazopingana',
+    'Published' => 'Imechapishwa',
+    'Locked' => 'Imefungwa',
+    'Open Entry' => 'Uandishi Ufunguliwe',
+    'Term 1' => 'Muhula 1',
+    'Term 2' => 'Muhula 2',
+    'Term 3' => 'Muhula 3',
+    'Mid-Term' => 'Katikati ya Muhula',
+    'Terminal' => 'Mwisho wa Muhula',
+    'Annual' => 'Mwaka',
+    'Mock' => 'Jaribio',
+    _ => value,
+  };
 }
 
 class _SchoolDayScreenState extends State<SchoolDayScreen> {
@@ -80,12 +111,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
       builder: (context, _) {
         final access = widget.workspace.access;
         final allowedTabs = <(SchoolDayTab, String)>[
-          (SchoolDayTab.attendance, 'Attendance'),
-          if (access.canViewFinance) (SchoolDayTab.finance, 'Finance'),
-          if (access.canViewAcademics) (SchoolDayTab.academics, 'Academics'),
+          (SchoolDayTab.attendance, _sd(context, 'Attendance', 'Hudhuria')),
+          if (access.canViewFinance) (SchoolDayTab.finance, _sd(context, 'Finance', 'Fedha')),
+          if (access.canViewAcademics) (SchoolDayTab.academics, _sd(context, 'Academics', 'Masomo')),
           if (access.canViewAcademics) (SchoolDayTab.library, 'Maktaba'),
-          if (access.canViewAcademics) (SchoolDayTab.duties, 'Duties'),
-          if (access.canViewAcademics) (SchoolDayTab.timetable, 'Timetable'),
+          if (access.canViewAcademics) (SchoolDayTab.duties, _sd(context, 'Duties', 'Wajibu')),
+          if (access.canViewAcademics) (SchoolDayTab.timetable, _sd(context, 'Timetable', 'Ratiba')),
         ];
         final activeTab = allowedTabs.any((e) => e.$1 == _tab)
             ? _tab
@@ -95,7 +126,9 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.dockClearance),
           children: [
             Text(
-              allowedTabs.length == 1 ? 'Daily Roll Call' : 'School Day',
+              allowedTabs.length == 1
+                ? _sd(context, 'Daily Roll Call', 'Hudhuria ya Kila Siku')
+                : _sd(context, 'School Day', 'Siku ya Shule'),
               style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
             ),
             Text(
@@ -260,21 +293,21 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     Expanded(
                       child: MetricBlock(
                         value: '${sessionRate.toStringAsFixed(1)}%',
-                        label: 'Presence',
+                        label: _sd(context, 'Presence', 'Uwepo'),
                         caption: _attendanceSession.split(' ').first,
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: '$sessionPresent',
-                        label: 'Present',
+                        label: _sd(context, 'Present', 'Waliopo'),
                       ),
                     ),
                     Expanded(
                       child: MetricBlock(
                         value: '$sessionAbsent',
-                        label: 'Absent',
-                        caption: '$sessionLate late',
+                        label: _sd(context, 'Absent', 'Hawapo'),
+                        caption: _sd(context, '$sessionLate late', '$sessionLate wamechelewa'),
                       ),
                     ),
                   ],
@@ -300,7 +333,11 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                           const SizedBox(width: Space.xs),
                           Expanded(
                             child: Text(
+                              _sd(
+                              context,
                               '$truants truancy alert(s) (Mkwepa Vipindi): Present in Morning, Absent in Afternoon/Prep',
+                              '$truants arufu za ukosefu wa vipindi (Mkwepa Vipindi): Yupo Asubuhi, Hayupo Mchana/Jioni',
+                            ),
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                     color: tokens.warning,
                                     fontWeight: FontWeight.w700,
@@ -308,7 +345,11 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                             ),
                           ),
                           Text(
-                            _attendanceStatusFilter == 'Truants' ? 'Showing' : 'Filter',
+                            _sd(
+                              context,
+                              _attendanceStatusFilter == 'Truants' ? 'Showing' : 'Filter',
+                              _attendanceStatusFilter == 'Truants' ? 'Unaonyesha' : 'Chuja',
+                            ),
                             style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                   color: tokens.warning,
                                   fontWeight: FontWeight.w800,
@@ -340,17 +381,17 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                         );
                       },
                       icon: const Icon(Icons.done_all_rounded, size: 18),
-                      label: Text('Mark $activeClass present'),
+                      label: Text(_sd(context, 'Mark $activeClass present', 'Weka $activeClass kuwa yupo')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => showShulePdfActionSheet(
                         context: context,
-                        title: '$activeClass Attendance Sheet',
-                        subtitle: '$_attendanceSession · ${classLearners.length} learners',
+                        title: _sd(context, '$activeClass Attendance Sheet', 'Karata ya Hudhuria ya $activeClass'),
+                        subtitle: _sd(context, '$_attendanceSession · ${classLearners.length} learners', '$_attendanceSession · wanafunzi ${classLearners.length}'),
                         onShare: () => ShulePdfService.shareDocument(
                           name: 'Attendance_${activeClass.replaceAll(' ', '_')}.pdf',
                           build: () => ShulePdfService.buildClassRegisterPdf(
-                            title: '$activeClass Attendance ($_attendanceSession)',
+                            title: _sd(context, '$activeClass Attendance ($_attendanceSession)', 'Hudhuria ya $activeClass ($_attendanceSession)'),
                             learners: classLearners,
                             attendanceOf: (id) => w.attendanceFor(id, session: _attendanceSession),
                           ),
@@ -358,14 +399,14 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                         onPrint: () => ShulePdfService.printDocument(
                           name: 'Attendance_${activeClass.replaceAll(' ', '_')}.pdf',
                           build: () => ShulePdfService.buildClassRegisterPdf(
-                            title: '$activeClass Attendance ($_attendanceSession)',
+                            title: _sd(context, '$activeClass Attendance ($_attendanceSession)', 'Hudhuria ya $activeClass ($_attendanceSession)'),
                             learners: classLearners,
                             attendanceOf: (id) => w.attendanceFor(id, session: _attendanceSession),
                           ),
                         ),
                       ),
                       icon: const Icon(Icons.share_rounded, size: 18),
-                      label: const Text('Share / Print PDF'),
+                      label: Text(_sd(context, 'Share / Print PDF', 'Shiriki / Chapisha PDF')),
                     ),
                   ],
                 ),
@@ -378,11 +419,11 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           controller: _attendanceSearchCtrl,
           onChanged: (v) => setState(() => _attendanceQuery = v.trim()),
           decoration: InputDecoration(
-            hintText: 'Search learner name or admission ID (500+ ready)…',
+            hintText: _sd(context, 'Search learner name or admission ID (500+ ready)…', 'Tafuta jina la mwanafunzi au kitambulisho (500+ tayari)…'),
             prefixIcon: Icon(Icons.search_rounded, color: tokens.inkMuted),
             suffixIcon: _attendanceQuery.isNotEmpty
                 ? IconButton(
-                    tooltip: 'Clear',
+                    tooltip: _sd(context, 'Clear', 'Ondoa'),
                     onPressed: () {
                       _attendanceSearchCtrl.clear();
                       setState(() => _attendanceQuery = '');
@@ -401,7 +442,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             children: [
               for (final st in <String>['All', ...availableStreams]) ...[
                 ChoicePill(
-                  label: st == 'All' ? 'All Streams' : 'Stream $st',
+                  label: _sd(context, st == 'All' ? 'All Streams' : 'Stream $st', st == 'All' ? 'Mikondo Yote' : 'Kondo $st'),
                   compact: true,
                   selected: _attendanceStream == st,
                   onSelected: () => setState(() => _attendanceStream = st),
@@ -412,8 +453,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               for (final status in const ['All', 'Truants', 'Absent', 'Late', 'Present']) ...[
                 ChoicePill(
                   label: status == 'All'
-                      ? 'All Status'
-                      : (status == 'Truants' ? 'Mkwepa ($truants)' : status),
+                      ? _sd(context, 'All Status', 'Hali Zote')
+                      : (status == 'Truants' ? 'Mkwepa ($truants)' : _sdValue(context, status)),
                   compact: true,
                   selected: _attendanceStatusFilter == status,
                   onSelected: () => setState(() => _attendanceStatusFilter = status),
@@ -425,14 +466,14 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         ),
         const SizedBox(height: Space.md),
         SectionHead(
-          title: '$activeClass Roll Call',
-          trailing: '${classLearners.length} learners · ${_attendanceSession.split(' ').first}',
+          title: _sd(context, '$activeClass Roll Call', 'Hudhuria ya $activeClass'),
+          trailing: _sd(context, '${classLearners.length} learners · ${_attendanceSession.split(' ').first}', 'wanafunzi ${classLearners.length} · ${_attendanceSession.split(' ').first}'),
         ),
         const SizedBox(height: Space.sm),
         if (classLearners.isEmpty)
           ShuleGlassCard(
             child: Text(
-              'No learners match this roll call filter.',
+              _sd(context, 'No learners match this roll call filter.', 'Hakuna wanafunzi walio na kichujio hiki cha hudhuria.'),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           )
@@ -481,43 +522,43 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   Expanded(
                     child: MetricBlock(
                       value: '${widget.workspace.feeCollectionRate.toStringAsFixed(1)}%',
-                      label: 'Collection rate',
+                      label: _sd(context, 'Collection rate', 'Kiwango cha ukusanyaji'),
                       caption: formatTzs(widget.workspace.totalCollectedFees),
                     ),
                   ),
                   Expanded(
                     child: MetricBlock(
                       value: formatTzs(widget.workspace.totalOutstandingFees),
-                      label: 'Outstanding',
-                      caption: '${defaulters.length} learners',
+                      label: _sd(context, 'Outstanding', 'Inadaiwa'),
+                      caption: _sd(context, '${defaulters.length} learners', 'wanafunzi ${defaulters.length}'),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: Space.sm),
               FactRow(
-                label: 'Verified receipts',
+                label: _sd(context, 'Verified receipts', 'Risiti zilizothibitishwa'),
                 value: '${widget.workspace.verifiedReceiptCount}',
               ),
               FactRow(
-                label: 'Awaiting confirmation',
+                label: _sd(context, 'Awaiting confirmation', 'Zinasubiri uthibitisho'),
                 value:
                     '${widget.workspace.pendingReceiptCount} (${formatTzs(widget.workspace.pendingPaymentsAmount)})',
               ),
               FactRow(
-                label: 'Audit disputes',
+                label: _sd(context, 'Audit disputes', 'Pingamizi za ukaguzi'),
                 value: '${widget.workspace.disputedReceiptCount}',
               ),
               const SizedBox(height: Space.sm),
               OutlinedButton.icon(
                 onPressed: () => showShulePdfActionSheet(
                   context: context,
-                  title: 'Fee Defaulters Ledger',
-                  subtitle: '${defaulters.length} learners with open balances',
+                  title: _sd(context, 'Fee Defaulters Ledger', 'Daftari la Wadaiwa wa Ada'),
+                  subtitle: _sd(context, '${defaulters.length} learners with open balances', 'wanafunzi ${defaulters.length} wenye salio ambalo halijalipwa'),
                   onShare: () => ShulePdfService.shareDocument(
                     name: 'Fee_Defaulters_Ledger.pdf',
                     build: () => ShulePdfService.buildClassRegisterPdf(
-                      title: 'Fee Balance & Defaulters Report',
+                      title: _sd(context, 'Fee Balance & Defaulters Report', 'Ripoti ya Salio la Ada na Wadaiwa'),
                       learners: defaulters,
                       attendanceOf: widget.workspace.attendanceFor,
                     ),
@@ -525,20 +566,20 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   onPrint: () => ShulePdfService.printDocument(
                     name: 'Fee_Defaulters_Ledger.pdf',
                     build: () => ShulePdfService.buildClassRegisterPdf(
-                      title: 'Fee Balance & Defaulters Report',
+                      title: _sd(context, 'Fee Balance & Defaulters Report', 'Ripoti ya Salio la Ada na Wadaiwa'),
                       learners: defaulters,
                       attendanceOf: widget.workspace.attendanceFor,
                     ),
                   ),
                 ),
                 icon: const Icon(Icons.share_rounded, size: 18),
-                label: const Text('Share / Print defaulters PDF'),
+                label: Text(_sd(context, 'Share / Print defaulters PDF', 'Shiriki / Chapisha PDF ya wadaiwa')),
               ),
             ],
           ),
         ),
         const SizedBox(height: Space.lg),
-        SectionHead(title: 'Outstanding by class', trailing: SchoolProfile.classSpan),
+        SectionHead(title: _sd(context, 'Outstanding by class', 'Inadaiwa kwa darasa'), trailing: SchoolProfile.classSpan),
         const SizedBox(height: Space.sm),
         ShuleGlassCard(
           child: Column(
@@ -549,7 +590,10 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           ),
         ),
         const SizedBox(height: Space.lg),
-        SectionHead(title: 'Global balances', trailing: 'Top ${defaulters.take(8).length} of ${defaulters.length}'),
+        SectionHead(
+          title: _sd(context, 'Global balances', 'Salio jumla'),
+          trailing: _sd(context, 'Top ${defaulters.take(8).length} of ${defaulters.length}', 'Juu ${defaulters.take(8).length} kati ya ${defaulters.length}'),
+        ),
         const SizedBox(height: Space.sm),
         ShuleGlassCard(
           padding: EdgeInsets.zero,
@@ -606,7 +650,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                                         fontFeatures: const [FontFeature.tabularFigures()],
                                       ),
                                 ),
-                                Text('Tap to pay', style: Theme.of(context).textTheme.labelSmall),
+                                Text(_sd(context, 'Tap to pay', 'Gusa kulipa'), style: Theme.of(context).textTheme.labelSmall),
                               ],
                             ),
                           ],
@@ -623,8 +667,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         ),
         const SizedBox(height: Space.md),
         SectionHead(
-          title: 'Payment ledger',
-          trailing: '${filteredTx.length} of ${widget.workspace.transactions.length}',
+          title: _sd(context, 'Payment ledger', 'Daftari la Malipo'),
+          trailing: _sd(context, '${filteredTx.length} of ${widget.workspace.transactions.length}', '${filteredTx.length} kati ya ${widget.workspace.transactions.length}'),
         ),
         const SizedBox(height: Space.xs),
         SingleChildScrollView(
@@ -633,7 +677,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             children: [
               for (final status in const ['All', 'Verified', 'Pending', 'Disputed']) ...[
                 ChoicePill(
-                  label: status,
+                  label: _sdValue(context, status),
                   selected: _ledgerFilter == status,
                   onSelected: () => setState(() => _ledgerFilter = status),
                 ),
@@ -688,7 +732,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     StatusPill(
-                      label: tx.status,
+                      label: _sdValue(context, tx.status),
                       background: tx.status == 'Verified'
                           ? tokens.success.withValues(alpha: 0.14)
                           : tx.status == 'Disputed'
@@ -704,12 +748,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     if (tx.status != 'Verified')
                       TextButton(
                         onPressed: () => widget.workspace.setTransactionStatus(tx.id, 'Verified'),
-                        child: const Text('Verify'),
+                        child: Text(_sd(context, 'Verify', 'Thibitisha')),
                       ),
                     if (tx.status != 'Disputed')
                       TextButton(
                         onPressed: () => widget.workspace.setTransactionStatus(tx.id, 'Disputed'),
-                        child: const Text('Dispute'),
+                        child: Text(_sd(context, 'Dispute', 'Pinga')),
                       ),
                   ],
                 ),
@@ -720,8 +764,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         ],
         const SizedBox(height: Space.lg),
         SectionHead(
-          title: 'Petty cash & expenses',
-          trailing: '${widget.workspace.pettyCash.length} entries',
+          title: _sd(context, 'Petty cash & expenses', 'Fedha Ndogo na Matumizi'),
+          trailing: _sd(context, '${widget.workspace.pettyCash.length} entries', 'kumbukumbu ${widget.workspace.pettyCash.length}'),
         ),
         const SizedBox(height: Space.sm),
         for (final exp in widget.workspace.pettyCash.take(6)) ...[
@@ -886,14 +930,18 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                                 ),
                           ),
                           Text(
-                            '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Academic Master (All Subjects)' : 'Subject Teacher Scope'}',
+                            _sd(
+                              ctx,
+                              '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Academic Master (All Subjects)' : 'Subject Teacher Scope'}',
+                              '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Mwalimu Mkuu wa Masomo (Yote)' : 'Kwa Mwalimu wa Somo Langu}',
+                            ),
                             style: Theme.of(ctx).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: _sd(ctx, 'Close', 'Funga'),
                       onPressed: () => Navigator.pop(ctx),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -904,14 +952,14 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                 Row(
                   children: [
                     ChoicePill(
-                      label: 'Roster List (Swipe)',
+                      label: _sd(ctx, 'Roster List (Swipe)', 'Orodha ya Wanafunzi (Vinjari)'),
                       compact: true,
                       selected: mode == 'roster',
                       onSelected: () => setModalState(() => mode = 'roster'),
                     ),
                     const SizedBox(width: Space.xs),
                     ChoicePill(
-                      label: 'Excel / CSV Import',
+                      label: _sd(ctx, 'Excel / CSV Import', 'Ingiza Excel / CSV'),
                       compact: true,
                       selected: mode == 'excel',
                       onSelected: () => setModalState(() => mode = 'excel'),
@@ -967,7 +1015,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                           onChanged: (v) => setModalState(() => search = v.trim()),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Search learner or ALT-2026-…',
+                            hintText: _sd(ctx, 'Search learner or ALT-2026-…', 'Tafuta mwanafunzi au ALT-2026-…'),
                             prefixIcon: Icon(Icons.search_rounded, size: 18, color: tokens.inkMuted),
                           ),
                         ),
@@ -1098,8 +1146,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     icon: const Icon(Icons.save_rounded, size: 18),
                     label: Text(
                       pendingEdits.isEmpty
-                          ? 'Edit scores above to save'
-                          : 'Save ${pendingEdits.length} $selectedSubject Marks',
+                          ? _sd(ctx, 'Edit scores above to save', 'Hariri alama hapo juu ili kuhifadhi')
+                          : _sd(ctx, 'Save ${pendingEdits.length} $selectedSubject Marks', 'Hifadhi alama ${pendingEdits.length} za $selectedSubject'),
                     ),
                   ),
                 ] else ...[
@@ -1109,7 +1157,11 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Paste columns directly from Excel or Google Sheets (Admission ID or Student Name, followed by Score 0–100):',
+                            _sd(
+                                  ctx,
+                                  'Paste columns directly from Excel or Google Sheets (Admission ID or Student Name, followed by Score 0–100):',
+                                  'Bandika safu moja kwa moja kutoka Excel au Google Sheets (Kitambulisho au Jina la Mwanafunzi, ikifuatiwa na Alama 0–100):',
+                                ),
                             style: Theme.of(ctx).textTheme.bodySmall,
                           ),
                           const SizedBox(height: Space.xs),
@@ -1132,8 +1184,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                                 Expanded(
                                   child: Text(
                                     parsedCsv.isEmpty
-                                        ? 'Paste Excel/CSV lines above to preview matched learners.'
-                                        : '${parsedCsv.length} learners matched for $selectedSubject ($activeClass). Ready to import.',
+                                        ? _sd(ctx, 'Paste Excel/CSV lines above to preview matched learners.', 'Bandika mistari ya Excel/CSV hapo juu kuona wanafunzi walioolingana.')
+                                        : _sd(ctx, '${parsedCsv.length} learners matched for $selectedSubject ($activeClass). Ready to import.', 'wanafunzi ${parsedCsv.length} wameolingana na $selectedSubject ($activeClass). Tayari kuingiza.'),
                                     style: Theme.of(ctx).textTheme.bodySmall,
                                   ),
                                 ),
@@ -1157,7 +1209,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Imported $saved $selectedSubject marks from Excel/CSV!',
+                                  _sd(context, 'Imported $saved $selectedSubject marks from Excel/CSV!', 'Alama $saved za $selectedSubject zimeingizwa kutoka Excel/CSV!'),
                                 ),
                               ),
                             );
@@ -1165,8 +1217,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     icon: const Icon(Icons.upload_rounded, size: 18),
                     label: Text(
                       parsedCsv.isEmpty
-                          ? 'Import Excel / CSV Marks'
-                          : 'Import ${parsedCsv.length} Matched Marks',
+                          ? _sd(ctx, 'Import Excel / CSV Marks', 'Ingiza Alama za Excel / CSV')
+                          : _sd(ctx, 'Import ${parsedCsv.length} Matched Marks', 'Ingiza Alama ${parsedCsv.length} Zilizolingana'),
                     ),
                   ),
                 ],
@@ -1209,9 +1261,9 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                         : 'F';
     final session = widget.workspace.activeExamSession;
     final statusLabel = switch (session.status) {
-      'published' => 'Published',
-      'locked' => 'Locked',
-      _ => 'Open Entry',
+      'published' => _sd(context, 'Published', 'Imechapishwa'),
+      'locked' => _sd(context, 'Locked', 'Imefungwa'),
+      _ => _sd(context, 'Open Entry', 'Uandishi Ufunguliwe'),
     };
     final statusColor = switch (session.status) {
       'published' => tokens.success,
@@ -1236,7 +1288,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             children: [
               for (final term in const ['Term 1', 'Term 2', 'Term 3']) ...[
                 ChoicePill(
-                  label: term,
+                  label: _sdValue(context, term),
                   compact: true,
                   selected: widget.workspace.activeTerm == term,
                   onSelected: () => widget.workspace.setActiveExam(
@@ -1249,7 +1301,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               const SizedBox(width: Space.xs),
               for (final exam in const ['Mid-Term', 'Terminal', 'Annual', 'Mock']) ...[
                 ChoicePill(
-                  label: exam,
+                  label: _sdValue(context, exam),
                   compact: true,
                   selected: widget.workspace.activeExamType == exam,
                   onSelected: () => widget.workspace.setActiveExam(
@@ -1296,21 +1348,21 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   Expanded(
                     child: MetricBlock(
                       value: classGpa > 0 ? classGpa.toStringAsFixed(4) : '0.0000',
-                      label: '$activeClass GPA',
+                      label: _sd(context, '$activeClass GPA', 'GPA ya $activeClass'),
                       caption: 'Grade $gpaLetter · NECTA',
                     ),
                   ),
                   Expanded(
                     child: MetricBlock(
                       value: '$divOne',
-                      label: 'Division I',
-                      caption: 'of ${classLearners.length} candidates',
+                      label: _sd(context, 'Division I', 'Daraja I'),
+                      caption: _sd(context, 'of ${classLearners.length} candidates', 'kati ya wanafunzi ${classLearners.length}'),
                     ),
                   ),
                   Expanded(
                     child: MetricBlock(
                       value: '${passRate.toStringAsFixed(1)}%',
-                      label: 'Pass rate',
+                      label: _sd(context, 'Pass rate', 'Kiwango cha kufaulu'),
                       caption: 'Div I–IV',
                     ),
                   ),
@@ -1334,13 +1386,13 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                       onPressed: () =>
                           _openMarkEntrySheet(context, activeClass, classLearners),
                       icon: const Icon(Icons.edit_note_rounded, size: 18),
-                      label: const Text('Enter / Import Marks'),
+                      label: Text(_sd(context, 'Enter / Import Marks', 'Weka / Ingiza Alama')),
                     ),
                   if (widget.workspace.activeStaff.role == 'TEACHER')
                     ChoicePill(
                       label: widget.workspace.isAcademicMaster
-                          ? 'Academic Master (All)'
-                          : 'Subject Teacher (Mine)',
+                          ? _sd(context, 'Academic Master (All)', 'Mwalimu Mkuu (Yote)')
+                          : _sd(context, 'Subject Teacher (Mine)', 'Mwalimu wa Somo Langu'),
                       compact: true,
                       selected: widget.workspace.isAcademicMaster,
                       onSelected: () => widget.workspace.setTeacherAcademicMasterMode(
@@ -1354,30 +1406,30 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Published ${widget.workspace.activeTerm} ${widget.workspace.activeExamType} results.',
+                              _sd(context, 'Published ${widget.workspace.activeTerm} ${widget.workspace.activeExamType} results.', 'Matokeo ya ${widget.workspace.activeTerm} ${widget.workspace.activeExamType} yamechapishwa.'),
                             ),
                           ),
                         );
                       },
                       icon: const Icon(Icons.publish_rounded, size: 18),
-                      label: const Text('Publish Results'),
+                      label: Text(_sd(context, 'Publish Results', 'Chapisha Matokeo')),
                     ),
                   if (canManageExam && session.status == 'published')
                     OutlinedButton.icon(
                       onPressed: () {
                         widget.workspace.publishActiveExamSession(lock: true);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Exam session locked.')),
+                          SnackBar(content: Text(_sd(context, 'Exam session locked.', 'Kipindi cha mtihani kimefungwa.'))),
                         );
                       },
                       icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                      label: const Text('Lock Marks'),
+                      label: Text(_sd(context, 'Lock Marks', 'Funga Alama')),
                     ),
                   if (canManageExam && session.status != 'open_entry')
                     TextButton.icon(
                       onPressed: () => widget.workspace.reopenActiveExamSession(),
                       icon: const Icon(Icons.lock_open_rounded, size: 16),
-                      label: const Text('Reopen Entry'),
+                      label: Text(_sd(context, 'Reopen Entry', 'Fungua Uandishi Upya')),
                     ),
                 ],
               ),
@@ -1388,8 +1440,8 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         if (subjectStats.isNotEmpty) ...[
           const SizedBox(height: Space.md),
           SectionHead(
-            title: 'Subject Performance',
-            trailing: '${subjectStats.length} subjects',
+            title: _sd(context, 'Subject Performance', 'Utendaji wa Masomo'),
+            trailing: _sd(context, '${subjectStats.length} subjects', 'masomo ${subjectStats.length}'),
           ),
           const SizedBox(height: Space.sm),
           SizedBox(
@@ -1457,7 +1509,10 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           ),
         ],
         const SizedBox(height: Space.md),
-        SectionHead(title: '$activeClass NECTA Ranking', trailing: 'Tap for report card'),
+        SectionHead(
+          title: _sd(context, '$activeClass NECTA Ranking', 'Uorodhaji wa NECTA wa $activeClass'),
+          trailing: _sd(context, 'Tap for report card', 'Gusa ripoti ya mwanafunzi'),
+        ),
         const SizedBox(height: Space.sm),
         for (var i = 0; i < classLearners.length; i++) ...[
           Builder(
@@ -1508,7 +1563,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Print ${learner.name} report card',
+                      tooltip: _sd(context, 'Print ${learner.name} report card', 'Chapisha ripoti ya ${learner.name}'),
                       onPressed: () => ShulePdfService.printDocument(
                         name: 'ReportCard_${learner.id}.pdf',
                         build: () => ShulePdfService.buildReportCardPdf(
@@ -1561,14 +1616,18 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                 ),
               ),
               const SizedBox(height: Space.md),
-              Text('Timetable PDF (A4 Landscape)', style: Theme.of(ctx).textTheme.headlineSmall),
+              Text(_sd(ctx, 'Timetable PDF (A4 Landscape)', 'PDF ya Ratiba (A4 mlalo)'), style: Theme.of(ctx).textTheme.headlineSmall),
               Text(
+                _sd(
+                ctx,
                 'Export either $activeClass Stream $_selectedStream OR the Whole-School Master Booklet (Forms 1–4 × Streams A–C).',
+                'Hamisha $activeClass Kondo $_selectedStream AU Kitabu kikuu cha shule nzima (Darasa 1–4 × Mikondo A–C).',
+              ),
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: Space.md),
               GradientButton(
-                label: 'Share / Save $activeClass $_selectedStream PDF',
+                label: _sd(ctx, 'Share / Save $activeClass $_selectedStream PDF', 'Shiriki / Hifadhi PDF ya $activeClass Kondo $_selectedStream'),
                 icon: Icons.share_rounded,
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -1596,7 +1655,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   );
                 },
                 icon: const Icon(Icons.print_rounded, size: 18),
-                label: Text('Print $activeClass Stream $_selectedStream (Landscape)'),
+                label: Text(_sd(ctx, 'Print $activeClass Stream $_selectedStream (Landscape)', 'Chapisha $activeClass Kondo $_selectedStream (mlalo)')),
               ),
               const SizedBox(height: Space.md),
               FilledButton.tonalIcon(
@@ -1608,7 +1667,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   );
                 },
                 icon: const Icon(Icons.table_chart_rounded, size: 18),
-                label: const Text('Share Whole-School Master PDF (Forms 1–4 · A–C)'),
+                label: Text(_sd(ctx, 'Share Whole-School Master PDF (Forms 1–4 · A–C)', 'Shiriki PDF kuu ya shule nzima (Darasa 1–4 · A–C)')),
               ),
               const SizedBox(height: Space.xs),
               TextButton.icon(
@@ -1620,7 +1679,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   );
                 },
                 icon: const Icon(Icons.print_outlined, size: 18),
-                label: const Text('Print Whole-School Master Booklet (Landscape)'),
+                label: Text(_sd(ctx, 'Print Whole-School Master Booklet (Landscape)', 'Chapisha kitabu kikuu cha shule nzima (mlalo)')),
               ),
             ],
           ),
@@ -1703,7 +1762,9 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   ),
                   const SizedBox(height: Space.md),
                   Text(
-                    editIndex != null ? 'Edit Timetable Period' : 'Add Timetable Period',
+                    editIndex != null
+                        ? _sd(ctx, 'Edit Timetable Period', 'Hariri Kipindi cha Ratiba')
+                        : _sd(ctx, 'Add Timetable Period', 'Ongeza Kipindi cha Ratiba'),
                     style: Theme.of(ctx).textTheme.headlineSmall,
                   ),
                   Text(
@@ -1711,7 +1772,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: Space.md),
-                  Text('Subject', style: Theme.of(ctx).textTheme.labelMedium),
+                  Text(_sd(ctx, 'Subject', 'Somo'), style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Space.xs),
                   Wrap(
                     spacing: Space.xs,
@@ -1733,7 +1794,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                     ],
                   ),
                   const SizedBox(height: Space.md),
-                  Text('Quick Time Slot', style: Theme.of(ctx).textTheme.labelMedium),
+                  Text(_sd(ctx, 'Quick Time Slot', 'Muda wa Haraka'), style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Space.xs),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1755,12 +1816,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   TextField(
                     controller: timeCtrl,
                     onChanged: (_) => setModalState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Period Time (e.g. 10:20 - 11:00)',
+                    decoration: InputDecoration(
+                      labelText: _sd(ctx, 'Period Time (e.g. 10:20 - 11:00)', 'Muda wa Kipindi (mf. 10:20 - 11:00)'),
                     ),
                   ),
                   const SizedBox(height: Space.sm),
-                  Text('Assign Subject Teacher', style: Theme.of(ctx).textTheme.labelMedium),
+                  Text(_sd(ctx, 'Assign Subject Teacher', 'Pega Mwalimu wa Somo'), style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Space.xs),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1784,13 +1845,13 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                   TextField(
                     controller: teacherCtrl,
                     onChanged: (_) => setModalState(() {}),
-                    decoration: const InputDecoration(labelText: 'Teacher Name'),
+                    decoration: InputDecoration(labelText: _sd(ctx, 'Teacher Name', 'Jina la Mwalimu')),
                   ),
                   if (clash != null) ...[
                     const SizedBox(height: Space.sm),
                     Notice(
                       tone: NoticeTone.caution,
-                      title: 'Teacher double-booking warning',
+                      title: _sd(ctx, 'Teacher double-booking warning', 'Onyo: mwalimu amepangwa mahali pahali pili'),
                       body: clash,
                     ),
                   ],
@@ -1830,7 +1891,11 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                             editIndex != null ? Icons.save_rounded : Icons.add_rounded,
                             size: 18,
                           ),
-                          label: Text(editIndex != null ? 'Save Changes' : 'Add Period'),
+                          label: Text(
+                            editIndex != null
+                                ? _sd(ctx, 'Save Changes', 'Hifadhi Mabadiliko')
+                                : _sd(ctx, 'Add Period', 'Ongeza Kipindi'),
+                          ),
                         ),
                       ),
                       if (editIndex != null) ...[
@@ -1846,7 +1911,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                             Navigator.pop(ctx);
                           },
                           icon: Icon(Icons.delete_outline_rounded, size: 18, color: tokens.danger),
-                          label: Text('Remove', style: TextStyle(color: tokens.danger)),
+                          label: Text(_sd(ctx, 'Remove', 'Ondoa'), style: TextStyle(color: tokens.danger)),
                         ),
                       ],
                     ],
@@ -1882,12 +1947,12 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           children: [
             Expanded(child: _classBar()),
             IconButton(
-              tooltip: 'Add period',
+              tooltip: _sd(context, 'Add period', 'Ongeza kipindi'),
               onPressed: () => _openEditLessonSheet(context, activeClass),
               icon: Icon(Icons.add_circle_outline_rounded, color: tokens.blueInk),
             ),
             IconButton(
-              tooltip: 'Share or print landscape timetable PDF',
+              tooltip: _sd(context, 'Share or print landscape timetable PDF', 'Shiriki au chapisha PDF ya ratiba mlalo'),
               onPressed: () => _openTimetableExportSheet(context, activeClass),
               icon: Icon(Icons.print_rounded, color: tokens.blueInk),
             ),
@@ -1900,7 +1965,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             children: [
               for (final st in SchoolWorkspace.streamNames) ...[
                 ChoicePill(
-                  label: 'Stream $st',
+                  label: _sd(context, 'Stream $st', 'Kondo $st'),
                   compact: true,
                   selected: _selectedStream == st,
                   onSelected: () => setState(() => _selectedStream = st),
@@ -1909,7 +1974,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
               ],
               const SizedBox(width: Space.xs),
               ChoicePill(
-                label: 'My Subjects',
+                label: _sd(context, 'My Subjects', 'Masomo Yangu'),
                 compact: true,
                 selected: _myTimetableOnly,
                 onSelected: () => setState(() => _myTimetableOnly = !_myTimetableOnly),
@@ -1937,7 +2002,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
         const SizedBox(height: Space.md),
         SectionHead(
           title: '$activeClass · $_selectedDay',
-          trailing: 'Stream $_selectedStream · ${indexedLessons.length} periods',
+          trailing: _sd(context, 'Stream $_selectedStream · ${indexedLessons.length} periods', 'Kondo $_selectedStream · vipindi ${indexedLessons.length}'),
         ),
         const SizedBox(height: Space.xs),
         Wrap(
@@ -1947,7 +2012,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
             OutlinedButton.icon(
               onPressed: () => _openTimetableExportSheet(context, activeClass),
               icon: const Icon(Icons.share_rounded, size: 16),
-              label: Text('Export $activeClass $_selectedStream / Whole School PDF'),
+              label: Text(_sd(context, 'Export $activeClass $_selectedStream / Whole School PDF', 'Hamisha PDF ya $activeClass $_selectedStream / Shule Nzima')),
             ),
           ],
         ),
@@ -2092,7 +2157,11 @@ class _AttendanceTile extends StatelessWidget {
                   ],
                 ),
                 Text(
+                  _sd(
+                  context,
                   '${learner.id} · ${learner.className} ${learner.stream} · ${learner.type}',
+                  '${learner.id} · ${learner.className} ${learner.stream} · ${learner.type == 'Boarder' ? 'Bweni' : 'Mchana'}',
+                ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 4),
