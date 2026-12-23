@@ -144,7 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ukusanyaji Ada'), findsOneWidget);
     await tapText(tester, '90D');
-    expect(find.textContaining('90D dirisha'), findsOneWidget);
+    expect(find.textContaining('dirisha la 90D'), findsOneWidget);
     await gateway.dispose();
   });
 
