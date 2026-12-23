@@ -74,13 +74,13 @@ void main() {
         await _tap(tester, 'School Day');
         await _expectNoOverflow(tester, 'school day attendance');
 
-        await _tap(tester, 'Finance');
+        await _tap(tester, 'Fedha');
         await _expectNoOverflow(tester, 'school day finance');
 
-        await _tap(tester, 'Academics');
+        await _tap(tester, 'Masomo');
         await _expectNoOverflow(tester, 'school day academics');
 
-        await _tap(tester, 'Timetable');
+        await _tap(tester, 'Ratiba');
         await _expectNoOverflow(tester, 'school day timetable');
 
         await _tap(tester, 'More');

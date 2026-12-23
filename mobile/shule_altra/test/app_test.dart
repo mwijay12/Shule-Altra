@@ -124,7 +124,7 @@ void main() {
     await tester.tap(find.descendant(of: dock, matching: find.text('AI')));
     await tester.pumpAndSettle();
     expect(find.text('Shule Altra AI'), findsOneWidget);
-    expect(find.text('Protected · n8n EC2'), findsOneWidget);
+    expect(find.text('Imelindwa · n8n EC2'), findsOneWidget);
 
     // Tap Boarders tab -> pre-filtered to 101 boarders
     await tester.tap(find.descendant(of: dock, matching: find.text('Boarders')));
@@ -214,15 +214,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapText(tester, 'School Day');
-    expect(find.text('Form 4 Roll Call'), findsOneWidget);
+    expect(find.text('Hudhuria ya Form 4'), findsOneWidget);
 
-    await tapText(tester, 'Finance');
-    expect(find.text('Global balances'), findsOneWidget);
+    await tapText(tester, 'Fedha');
+    expect(find.text('Salio jumla'), findsOneWidget);
 
-    await tapText(tester, 'Academics');
-    expect(find.text('Form 4 NECTA Ranking'), findsOneWidget);
+    await tapText(tester, 'Masomo');
+    expect(find.text('Uorodhaji wa NECTA wa Form 4'), findsOneWidget);
 
-    await tapText(tester, 'Timetable');
+    await tapText(tester, 'Ratiba');
     expect(find.text('Form 4 · Monday'), findsOneWidget);
     await gateway.close();
   });
