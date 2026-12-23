@@ -933,7 +933,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
                             _sd(
                               ctx,
                               '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Academic Master (All Subjects)' : 'Subject Teacher Scope'}',
-                              '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Mwalimu Mkuu wa Masomo (Yote)' : 'Kwa Mwalimu wa Somo Langu}',
+                              '${widget.workspace.activeTerm} · ${widget.workspace.activeExamType} · ${isAcademic ? 'Mwalimu Mkuu wa Masomo (Yote)' : 'Kwa Mwalimu wa Somo Langu'}',
                             ),
                             style: Theme.of(ctx).textTheme.bodySmall,
                           ),
