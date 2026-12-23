@@ -199,11 +199,11 @@ void main() {
     expect(find.text('FARAJA MUSSA SHAYO'), findsOneWidget);
 
     await tapText(tester, 'FARAJA MUSSA SHAYO');
-    expect(find.text('Gallery photo'), findsOneWidget);
-    expect(find.text('Take photo'), findsOneWidget);
-    expect(find.text('Report card'), findsOneWidget);
-    expect(find.text('Fee statement'), findsOneWidget);
-    expect(find.text('Student ID'), findsOneWidget);
+    expect(find.text('Picha ya Ghala'), findsOneWidget);
+    expect(find.text('Piga Picha'), findsOneWidget);
+    expect(find.text('Kitabu cha Matokeo'), findsOneWidget);
+    expect(find.text('Taarifa ya ada'), findsOneWidget);
+    expect(find.text('Kitambulisho cha Mwanafunzi'), findsOneWidget);
     await gateway.close();
   });
 
