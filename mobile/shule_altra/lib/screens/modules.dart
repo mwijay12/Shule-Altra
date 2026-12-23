@@ -39,6 +39,10 @@ String formatCompactTzs(double amount) {
 String _sd(BuildContext context, String en, String sw) =>
     ShuleLocaleScope.isSwahiliOf(context) ? sw : en;
 
+/// Maintenance-priority display word for Kiswahili (stored values stay English).
+String _prioritySw(String value) =>
+    value == 'Urgent' ? 'haraka' : value == 'Normal' ? 'kawaida' : value;
+
 /* -------------------------------------------------------------------------- */
 /*  Reusable Animated Analytics Primitives                                    */
 /* -------------------------------------------------------------------------- */
@@ -2949,7 +2953,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     );
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(_sd(ctx, 'Logged $priority maintenance ticket for $facility.', 'Imerekodiwa tiketi ya matengenezo ya ${const {'Urgent': 'haraka', 'Normal': 'kawaida'}[$priority] ?? $priority} kwa $facility.'))),
+                      SnackBar(content: Text(_sd(ctx, 'Logged $priority maintenance ticket for $facility.', 'Imerekodiwa tiketi ya matengenezo ya ${_prioritySw(priority)} kwa $facility.'))),
                     );
                   },
                   icon: const Icon(Icons.build_rounded, size: 18),
