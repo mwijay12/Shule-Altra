@@ -1099,7 +1099,7 @@ void showHostelWingSheet({
                   const SizedBox(height: Space.sm),
                   TextField(
                     onChanged: (v) => setSheetState(() => query = v.trim()),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: _sd(ctx, 'Search boarder in this wing…', 'Tafuta mwenyeji katika bweni hili…'),
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
@@ -1236,7 +1236,7 @@ void _openTransferBoarderSheet({
               const SizedBox(height: Space.md),
               TextField(
                 controller: roomCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: _sd(ctx, 'Room & Bed Number', 'Chumba na Namba ya Kitanda'),
                   hintText: _sd(ctx, 'e.g. Room 08 · Bed 2', 'k.m. Chumba 08 · Kitanda 2'),
                 ),
@@ -1343,7 +1343,7 @@ class HostelHubView extends StatelessWidget {
                 TextField(
                   controller: noteCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: _sd(ctx, 'Inspection notes (beds, hygiene, lights-out)', 'Maelezo ya ukaguzi (vitanda, usafi, kuzima taa)'),
                   ),
                 ),
@@ -1969,7 +1969,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                       const SizedBox(height: Space.sm),
                       TextField(
                         controller: _title,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: _sd(context, 'Subject', 'Kichwa'),
                           hintText: _sd(context, 'e.g. Term 2 Fee Balance Reminder', 'k.m. Kikumbusho cha Ada Muhula 2'),
                         ),
@@ -1978,7 +1978,7 @@ class _CommunicationsScreenState extends State<CommunicationsScreen> {
                       TextField(
                         controller: _body,
                         maxLines: 3,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: _sd(context, 'Message', 'Ujumbe'),
                           hintText: _sd(context, 'Write your guardian or staff announcement…', 'Andika tangazo lako kwa wazazi au wafanyakazi…'),
                         ),
@@ -2218,7 +2218,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 const SizedBox(height: Space.md),
                 TextField(
                   controller: supplierCtrl,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: _sd(ctx, 'Supplier Name', 'Jina la Msambazaji'),
                     hintText: 'e.g. Kariakoo Grain Traders / Taifa Gas',
                   ),
@@ -2232,7 +2232,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 const SizedBox(height: Space.sm),
                 TextField(
                   controller: itemCtrl,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: _sd(ctx, 'Food / Fuel Item', 'Bidhaa ya Chakula / Mafuta'),
                     hintText: 'Mchele, Maharage, Gesi (LPG), Mkaa, Mafuta…',
                   ),
@@ -2650,7 +2650,7 @@ class _CanteenScreenState extends State<CanteenScreen> {
                 ],
               ],
             ] else if (_tab == 'menu') ...[
-              const SectionHead(
+              SectionHead(
                 title: _sd(context, 'Weekly School Meal Menu', 'Menyu ya Wiki ya Milio ya Shule'),
                 trailing: _sd(context, 'Tap day to edit', 'Gusa siku ili kuhariri'),
               ),
@@ -2911,7 +2911,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 TextField(
                   controller: issueCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: _sd(ctx, 'Describe fault / repair needed', 'Eleza hitilafu / matengenezo yanayohitajika'),
                     hintText: _sd(ctx, 'e.g. 8 broken student desks / Leaking dorm pipe…', 'k.m. viti 8 vya wanafunzi vilivyovunjika / mabomba ya bweni yanayotiririka…'),
                   ),
@@ -3008,7 +3008,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               const SizedBox(height: Space.sm),
               TextField(
                 controller: bookingCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: _sd(ctx, 'Next Practical / Session Booking', 'Uwekaji Nafasi Uliyofuata'),
                   hintText: _sd(ctx, 'e.g. Form 4A Physics Practical · Fri 10:20', 'k.m. Kidato 4A Vitendo vya Fizikia · Iju 10:20'),
                 ),
@@ -3409,7 +3409,7 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
                     spacing: Space.xs,
                     runSpacing: Space.xs,
                     children: [
-                      for (final prompt in const [
+                      for (final prompt in [
                         _sd(context, 'Who owes the highest balances?', 'Nani anadaiwa deni kubwa zaidi?'),
                         _sd(context, 'Who is absent today?', 'Nani hayupo leo?'),
                         _sd(context, 'How many disputed ledger entries?', 'Kiasi gani cha kumbukumbu zinazopingwa?'),
@@ -3433,7 +3433,7 @@ class _ShuleGuideScreenState extends State<ShuleGuideScreen> {
                         child: TextField(
                           controller: _input,
                           onSubmitted: _ask,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: _sd(context, 'Ask about balances, attendance, hostels…', 'Uliza kuhusu madeni, mahudhurio, mabweni…'),
                           ),
                         ),
