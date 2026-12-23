@@ -41,7 +41,7 @@ class SchoolDayScreen extends StatefulWidget {
 
 class _SchoolDayScreenState extends State<SchoolDayScreen> {
   late SchoolDayTab _tab;
-  String _selectedClass = 'Form 4';
+  String _selectedClass = SchoolProfile.classTiers.last;
   String _selectedStream = 'A';
   String _selectedDay = 'Monday';
   String _ledgerFilter = 'All';
@@ -167,9 +167,10 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   }
 
   Widget _classBar({bool includeAll = false}) {
+    // Newest class first, following the school's active level tiers.
     final classes = includeAll
-        ? const ['All', 'Form 4', 'Form 3', 'Form 2', 'Form 1']
-        : const ['Form 4', 'Form 3', 'Form 2', 'Form 1'];
+        ? <String>['All', ...SchoolProfile.classTiers.reversed]
+        : <String>[...SchoolProfile.classTiers.reversed];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -537,7 +538,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
           ),
         ),
         const SizedBox(height: Space.lg),
-        const SectionHead(title: 'Outstanding by class', trailing: 'Form 1–4'),
+        SectionHead(title: 'Outstanding by class', trailing: SchoolProfile.classSpan),
         const SizedBox(height: Space.sm),
         ShuleGlassCard(
           child: Column(
@@ -1178,7 +1179,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   }
 
   Widget _buildAcademics(BuildContext context, ShuleTokens tokens) {
-    final activeClass = _selectedClass == 'All' ? 'Form 4' : _selectedClass;
+    final activeClass = _selectedClass == 'All' ? SchoolProfile.classTiers.last : _selectedClass;
     final classLearners = widget.workspace.learners
         .where((l) => l.className == activeClass)
         .toList()
@@ -1860,7 +1861,7 @@ class _SchoolDayScreenState extends State<SchoolDayScreen> {
   }
 
   Widget _buildTimetable(BuildContext context, ShuleTokens tokens) {
-    final activeClass = _selectedClass == 'All' ? 'Form 4' : _selectedClass;
+    final activeClass = _selectedClass == 'All' ? SchoolProfile.classTiers.last : _selectedClass;
     final allLessons = widget.workspace.lessonsForDay(
       _selectedDay,
       className: activeClass,

@@ -21,6 +21,7 @@ import 'demo_account.g.dart';
 import 'demo_credentials.dart';
 import 'learner.dart';
 import 'sample_timetable.dart';
+import 'school_level.dart';
 import 'school_repository.dart';
 
 enum SyncStatus { demo, synced, syncing, offline, error }
@@ -1551,6 +1552,12 @@ abstract final class NectaGrading {
     'Commerce',
   ];
 
+  /// Subject pool for a school level — Primary gets the PSLE set, Chekechea
+  /// its early-learning activities; `subjects` above stays the O-Level pool
+  /// so existing callers keep their behaviour.
+  static List<String> subjectsFor(SchoolLevel level) =>
+      kLevelSubjects[level] ?? subjects;
+
   static String gradeLetter(int score) {
     if (score >= 75) return 'A';
     if (score >= 65) return 'B';
@@ -1602,12 +1609,23 @@ abstract final class SchoolProfile {
   static const String motto = 'Elimu Kwanza · Excellence & Discipline';
   static const String termLabel = '2026 Academic Year';
 
-  static const Map<String, double> annualFeeByClass = <String, double>{
-    'Form 1': 450000,
-    'Form 2': 450000,
-    'Form 3': 600000,
-    'Form 4': 600000,
-  };
+  /// The level this build runs at. Registers, roll call, fee scales and
+  /// subject pools read their classes from here — mirrors the website's
+  /// Settings switcher (`src/lib/academics/level.ts`).
+  static const SchoolLevel level = SchoolLevel.oLevel;
+
+  /// Classes the active level enrolls (Form 1–4 for the O-Level demo).
+  static const List<String> classTiers =
+      kClassTiers[SchoolLevel.oLevel] ?? <String>[];
+
+  /// `O-Level` short label for headers and captions.
+  static String get levelLabel => kLevelLabels[level]!;
+
+  /// `Form 1–4` class-span caption.
+  static String get classSpan => kLevelSublabels[level]!;
+
+  static const Map<String, double> annualFeeByClass =
+      kAnnualFeesByLevel[SchoolLevel.oLevel] ?? <String, double>{};
 
   static const List<DemoRoleAccount> demoRoles = <DemoRoleAccount>[
     DemoRoleAccount(

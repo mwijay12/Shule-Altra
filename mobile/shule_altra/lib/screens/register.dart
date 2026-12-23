@@ -35,6 +35,18 @@ String _registerLabel(String value, bool sw) {
     'Form 2' => 'Darasa 2',
     'Form 3' => 'Darasa 3',
     'Form 4' => 'Darasa 4',
+    'Form 5' => 'Darasa 5',
+    'Form 6' => 'Darasa 6',
+    'Standard 1' => 'Darasa la 1',
+    'Standard 2' => 'Darasa la 2',
+    'Standard 3' => 'Darasa la 3',
+    'Standard 4' => 'Darasa la 4',
+    'Standard 5' => 'Darasa la 5',
+    'Standard 6' => 'Darasa la 6',
+    'Standard 7' => 'Darasa la 7',
+    'Baby Class' => 'Darasa la Bebi',
+    'Middle Class' => 'Darasa la Kati',
+    'Pre-Primary' => 'Elimu ya Awali',
     'Present' => 'Yupo',
     'Absent' => 'Hayupo',
     'Late' => 'Amchelewa',
@@ -70,7 +82,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _selectedClass = 'All';
   late String _statusFilter = widget.initialStatusFilter;
 
-  static const _classFilters = <String>['All', 'Form 1', 'Form 2', 'Form 3', 'Form 4'];
+  // Class filters follow the school's active level (Form 1–4 for the demo).
+  static List<String> get _classFilters =>
+      <String>['All', ...SchoolProfile.classTiers];
   static const _statusFilters = <String>['All', 'Owes fees', 'Cleared', 'Boarder', 'Day', 'Absent / Late'];
 
   @override
@@ -114,7 +128,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final guardianCtrl = TextEditingController();
     final phoneCtrl = TextEditingController(text: '+255 7');
     final emailCtrl = TextEditingController();
-    var cls = 'Form 1';
+    var cls = SchoolProfile.classTiers.first;
     var stream = 'A';
     var type = 'Boarder';
     Uint8List? photoBytes;
@@ -224,7 +238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             child: DropdownButtonFormField<String>(
                               value: cls,
                               decoration: InputDecoration(labelText: sw ? 'Darasa' : 'Form'),
-                              items: const ['Form 1', 'Form 2', 'Form 3', 'Form 4']
+                              items: SchoolProfile.classTiers
                                   .map((c) => DropdownMenuItem(value: c, child: Text(_registerLabel(c, sw))))
                                   .toList(),
                               onChanged: (v) => setSheetState(() => cls = v ?? cls),
@@ -378,7 +392,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 28),
                               ),
                               Text(
-                                sw ? '${SchoolProfile.schoolName} · ${all.length} wanafunzi wa O-Level' : '${SchoolProfile.schoolName} · ${all.length} O-Level learners',
+                                sw ? '${SchoolProfile.schoolName} · ${all.length} wanafunzi wa ${SchoolProfile.levelLabel}' : '${SchoolProfile.schoolName} · ${all.length} ${SchoolProfile.levelLabel} learners',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
